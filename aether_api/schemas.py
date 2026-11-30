@@ -8,7 +8,7 @@ TypeScript generation from /api/v1/openapi.json. Timestamps are the core's naive
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, field_validator
 
 HistoryFileState = Literal["ok", "missing", "damaged", "unreadable"]   # missing = no file yet (a healthy, empty history)
 ContextState = Literal["ok", "missing", "unreadable"]
@@ -34,7 +34,9 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
     api_version: str
     schema_version: int
-    read_only: bool
+    read_only: bool           # the opposite of writes_enabled (kept for existing clients)
+    writes_enabled: bool      # false when the server was started with --read-only
+    instance_id: str          # random per server process: a changed value means every earlier job id is gone
 
 
 class PlannerOption(BaseModel):
@@ -71,6 +73,7 @@ class ConfigResponse(BaseModel):
     examples: list[ExampleRequirement]
     locations: Locations
     warnings: list[ConfigWarning]
+    writes_enabled: bool
 
 
 class OllamaStatusResponse(BaseModel):
@@ -336,6 +339,45 @@ class JobView(BaseModel):
     progress: JobProgress
     result: JobResult | None
     error: JobError | None
+
+
+# ------------------------------------------------------------------ writes (task 014.5: POST /runs)
+
+MAX_REQUIREMENT_CHARS = 2000  # the same limit as presenters.REQUIREMENT_MAX_CHARS (a test keeps them equal)
+
+
+class CreateRunRequest(BaseModel):
+    """Start planning a requirement. Unknown fields are refused. The requirement is trimmed before it is checked."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    requirement: str
+    planner: Literal["rule", "ollama"] | None = None   # null: the server's default planner
+
+    @field_validator("requirement")
+    @classmethod
+    def _requirement_is_usable(cls, value: str) -> str:
+        value = value.strip()
+        if "\x00" in value:
+            raise ValueError("must not contain NUL characters")
+        if not value:
+            raise ValueError("must not be empty")
+        if len(value) > MAX_REQUIREMENT_CHARS:
+            raise ValueError(f"must be at most {MAX_REQUIREMENT_CHARS} characters")
+        return value
+
+
+class RunAccepted(BaseModel):
+    """202 of POST /runs. run_id (and run_url) are null only if the run was not saved yet when the answer was sent:
+    poll status_url, whose run_id is filled in as soon as the first save happened."""
+
+    run_id: str | None
+    job_id: str
+    kind: JobKind
+    state: JobState                  # normally "running"; a very fast job may already be finished
+    status_url: str
+    run_url: str | None
+    instance_id: str
 
 
 class FileContentResponse(BaseModel):

@@ -19,11 +19,13 @@ INVALID_RUNS_FOLDER = SOURCE_ROOT / "__invalid_runs_folder_for_api_tests__"  # i
 
 
 class HealthTests(ApiTestCase):
-    def test_health_reports_the_versions_and_that_the_api_is_read_only(self):
+    def test_health_reports_the_versions_and_whether_writes_are_enabled(self):
         response = self.get("/health")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"status": "ok", "api_version": "v1", "schema_version": SCHEMA_VERSION,
-                                           "read_only": True})
+        body = response.json()
+        self.assertEqual(body.pop("instance_id"), self.app.state.jobs.instance_id)
+        self.assertEqual(body, {"status": "ok", "api_version": "v1", "schema_version": SCHEMA_VERSION,
+                                "read_only": False, "writes_enabled": True})  # Task 014.5: POST /runs exists
 
     def test_health_does_not_touch_the_disk(self):
         with mock.patch("aether_api.repository.RunStore", side_effect=AssertionError("opened the runs folder")), \

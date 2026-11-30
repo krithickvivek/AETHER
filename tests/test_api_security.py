@@ -97,8 +97,10 @@ class OriginValidationTests(ApiTestCase):
                 self.assertEqual(response.headers["allow"], "GET")
 
     def test_the_planned_write_endpoints_do_not_exist_yet(self):
+        # POST /runs exists since Task 014.5 (tests/test_api_create_run.py); approve, reject and DELETE /history do not.
         origin = {"Origin": "http://localhost:8765"}
-        for method, path in (("POST", "/runs"), ("POST", "/runs/abc/decision"), ("DELETE", "/history")):
+        for method, path in (("POST", "/runs/abc/decision"), ("POST", "/runs/abc/approve"),
+                             ("POST", "/runs/abc/reject"), ("DELETE", "/history")):
             with self.subTest(path=path):
                 self.assert_error(self.client.request(method, API + path, headers=origin), 405, "method_not_allowed")
 
@@ -132,8 +134,8 @@ class DevelopmentModeTests(ApiTestCase):
             with self.subTest(origin=origin):
                 self.assert_error(self.client.get(HEALTH, headers={"Origin": origin}), 403, "origin_not_allowed")
 
-    def test_development_does_not_make_writes_possible(self):
-        response = self.client.post(f"{API}/runs", headers={"Origin": f"http://localhost:{DEV_PORT}"})
+    def test_development_does_not_make_the_unimplemented_writes_possible(self):
+        response = self.client.delete(f"{API}/history", headers={"Origin": f"http://localhost:{DEV_PORT}"})
         self.assert_error(response, 405, "method_not_allowed")
 
     def test_the_vite_host_is_refused_when_not_in_development(self):

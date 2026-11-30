@@ -341,8 +341,10 @@ class JobEndpointContractTests(JobsApiTestCase):
         self.make_run()
         for path in ("/health", "/config", "/history", "/planners/ollama/status"):
             self.assertEqual(self.get(path).status_code, 200, path)
-        self.assertEqual(self.get("/health").json(), {"status": "ok", "api_version": "v1", "schema_version": 1,
-                                                      "read_only": True})
+        body = self.get("/health").json()
+        self.assertEqual(body.pop("instance_id"), self.app.state.jobs.instance_id)
+        self.assertEqual(body, {"status": "ok", "api_version": "v1", "schema_version": 1, "read_only": False,
+                                "writes_enabled": True})  # Task 014.5: POST /runs exists
 
 
 if __name__ == "__main__":

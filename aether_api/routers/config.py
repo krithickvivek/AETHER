@@ -35,7 +35,7 @@ class StatusCache:
 
 
 @router.get("/config", response_model=schemas.ConfigResponse, responses=ERRORS, operation_id="getConfig")
-def get_config(repository: RunRepository = Depends(get_repository)) -> schemas.ConfigResponse:
+def get_config(request: Request, repository: RunRepository = Depends(get_repository)) -> schemas.ConfigResponse:
     """Planner choices, limits, examples and where data is kept (short ~/ paths only)."""
     warnings = []
     try:
@@ -54,7 +54,7 @@ def get_config(repository: RunRepository = Depends(get_repository)) -> schemas.C
         examples=[schemas.ExampleRequirement(label=label, text=text) for label, text in EXAMPLES],
         locations=schemas.Locations(runs=display_path(folder.root) if folder.valid else None,
                                    history=display_path(history.history_path()), runs_folder_valid=folder.valid),
-        warnings=warnings)
+        warnings=warnings, writes_enabled=not request.app.state.settings.read_only)
 
 
 @router.get("/planners/ollama/status", response_model=schemas.OllamaStatusResponse, responses=ERRORS,

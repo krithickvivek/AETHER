@@ -461,6 +461,31 @@ exists, `history.save_run(result)` (own lock). A `HistoryError` does not fail th
 `result.warnings = ["history_not_saved"]`. An empty requirement is `422` (no failed run is saved; D9); a runs folder that is not
 usable is `503 runs_folder_invalid` before any job exists (D8).
 
+**Implemented (task 014.5).** `POST /api/v1/runs` (`routers/runs.py`, `planning.py`, `security.py`, `observed_store.py`). Delivered as
+specified, with these points to know:
+- The write-security parts that POST /runs needs were built here, in the guard (`security.py`): Origin required on every non-GET (403),
+  the `--read-only` gate (`405 writes_disabled`, `Allow: GET`, before the body is read; `--read-only` or `AETHER_API_READ_ONLY=1`),
+  the method allow-list (`WRITE_ROUTES`: only `POST /api/v1/runs`; other methods `405 method_not_allowed` with an `Allow` header; a `GET
+  /runs` is now `405` with `Allow: POST` instead of `404`), Content-Type `application/json` (415, parameters and case ignored), a 16 KiB
+  body cap (413, checked by `Content-Length` and by counting a streamed body), then the route's own schema check (422). Method and
+  path rules for approve, reject and `DELETE /history` are added with those endpoints.
+- `GET /health` now returns `writes_enabled`, `read_only` (= not writes_enabled) and `instance_id`; `GET /config` returns
+  `writes_enabled` (additive; the existing exact-match tests were updated deliberately).
+- Flow: validate (`CreateRunRequest`: requirement trimmed, 1-2000 characters, no NUL, `planner` rule|ollama, unknown fields refused)
+  -> runs folder valid or `503 runs_folder_invalid` -> atomic admission in the registry (`429 too_many_jobs` / `planner_busy`,
+  `503 shutting_down`, `Idempotency-Key` replay or `422 idempotency_key_reused`) -> worker runs `start_project(requirement, planner,
+  ObservedRunStore)` then `history.save_run` (`OSError` -> warning `history_not_saved`) -> the request waits up to 2 s (50 ms slices,
+  ends early if the job ends) for the first save and answers `202 RunAccepted` with `Location` and `Cache-Control: no-store`.
+  `RunAccepted.state` is the job's state at that moment (normally `running`; a job that already ended is reported as it is).
+  A job's progress comes from the observer after every save; a FINISHED job reports stage `finished` (the run itself waits at
+  Checkpoint A: see `result.run_status`).
+- Not done in this task (by scope): approve, reject, `DELETE /history`, `RunView.active_job` / `stale` / `approval_pending_resume`,
+  `JobSummary`. Read-only mode still constructs the in-memory `JobRegistry` object (an empty dictionary set, a lock and a random
+  `instance_id`; `GET /health` reports that id and `GET /jobs/{id}` answers 404). It holds no filesystem state: `jobs.py` imports no
+  filesystem module (pinned by the 014.2 static guard test), no lock folder or file is created, and a directory snapshot is unchanged
+  after write attempts (tested). Section 8.7's "no job registry is created" therefore holds in substance: nothing is created on disk
+  and no job slot is used.
+
 ### 8.5 POST /runs/{run_id}/approve and /reject
 Approve request (all optional): `{"checkpoint": "A", "note": "Looks good", "override": null, "acknowledged": false}`.
 Server steps (in this order; a failure at any step undoes everything before it):

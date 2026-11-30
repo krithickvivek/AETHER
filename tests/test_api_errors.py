@@ -18,14 +18,15 @@ class ErrorShapeTests(ApiTestCase):
         context, entry = self.make_run(CALCULATOR)
         cases = [
             (self.get("/no-such-endpoint"), 404, "not_found"),
-            (self.get("/runs"), 404, "not_found"),  # no list endpoint for runs; the list is /history
+            (self.get("/runs"), 405, "method_not_allowed"),  # no list endpoint: /runs only accepts POST (the list is /history)
             (self.get("/runs/abcdef123456"), 404, "run_not_found"),
             (self.get("/runs/bad.id"), 404, "run_not_found"),
             (self.get("/history/nothing"), 404, "history_entry_not_found"),
             (self.get(f"/runs/{context.run_id}/files/content"), 422, "invalid_request"),
             (self.get(f"/runs/{context.run_id}/files/content?path=../x.py"), 404, "file_not_found"),  # no files yet
             (self.get(f"/runs/{context.run_id}/checkpoint?override=nonsense"), 422, "invalid_override"),
-            (self.client.post(f"{API}/runs", headers={"Origin": "http://localhost:8765"}), 405, "method_not_allowed"),
+            (self.client.put(f"{API}/runs", headers={"Origin": "http://localhost:8765"}), 405, "method_not_allowed"),
+            (self.client.post(f"{API}/runs", headers={"Origin": "http://localhost:8765"}), 415, "unsupported_media_type"),
             (self.client.get(f"{API}/health", headers={"Host": "evil.example"}), 403, "host_not_allowed"),
             (self.client.get(f"{API}/health", headers={"Origin": "http://evil.example"}), 403, "origin_not_allowed"),
             (self.client.delete(f"{API}/history"), 403, "origin_required"),
