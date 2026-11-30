@@ -22,8 +22,8 @@ from aether.templates import AMBIGUOUS, POOR_FIT, TemplateChoice
 from aether.workspace import Workspace
 from aether_ui import history, theme
 from aether_ui.workflow import (
-    FEATURE_LABELS, RunResult, decide_plan, format_duration, group_by_phase, plan_to_markdown, progress_steps,
-    start_project,
+    FEATURE_LABELS, RunLockBusy, RunResult, RunStateChanged, RunUnreadable, decide_plan, format_duration,
+    group_by_phase, plan_to_markdown, progress_steps, start_project,
 )
 
 PLANNER_LABELS = {
@@ -209,6 +209,9 @@ def render_result(result: RunResult) -> None:
         cols[3].metric("Run time", format_duration(result.duration_ms))
 
     context: ProjectContext | None = st.session_state.get("context")
+    notice = st.session_state.pop("decision_notice", None)  # set when a decision found the run already decided
+    if notice:
+        st.warning(notice, icon=":material/sync_problem:")
 
     # The decision comes first (Checkpoint A, or the files it produced), then the plan it is about.
     if context is not None and context.plan is not None:
@@ -283,6 +286,29 @@ def render_fit(choice: TemplateChoice) -> None:
     st.markdown("**Template fit**\n\n" + "\n".join(lines))
 
 
+def decide(context: ProjectContext, approved: bool, store: RunStore, note: str = "", override: str = "") -> None:
+    """Checkpoint A decision, made under the run's lock (see decide_plan). A conflict is a warning, never a crash and
+    never a silent overwrite: a run decided elsewhere is replaced by its fresh saved state; a busy lock changes nothing."""
+    try:
+        if approved:
+            with st.spinner("Developer is writing the project files..."):
+                st.session_state["context"] = decide_plan(context, approved=True, store=store, override=override,
+                                                          note=note)
+        else:
+            st.session_state["context"] = decide_plan(context, approved=False, store=store, note=note)
+    except RunStateChanged as changed:
+        st.session_state["context"] = changed.context
+        st.session_state["decision_notice"] = f"{changed} Nothing was changed by this click; this is the run as it is now."
+    except RunLockBusy:
+        st.warning("This run is busy: another window or program is working on it. Nothing was changed. "
+                   "Try again in a moment.", icon=":material/lock_clock:")
+        return
+    except RunUnreadable as error:
+        st.error(str(error), icon=":material/error:")
+        return
+    st.rerun()
+
+
 def render_override(context: ProjectContext, choice: TemplateChoice, store: RunStore) -> None:
     """An explicit, acknowledged override for when no template was chosen automatically."""
     with st.expander("Override: build a template anyway (not recommended)", icon=":material/warning:"):
@@ -304,10 +330,7 @@ def render_override(context: ProjectContext, choice: TemplateChoice, store: RunS
                                    key=f"override_ack_{context.run_id}")
         if st.button(f"Override and generate {titles[key]}", key="override_plan", disabled=not acknowledged,
                      icon=":material/warning:"):
-            with st.spinner("Developer is writing the project files..."):
-                st.session_state["context"] = decide_plan(context, approved=True, store=store, override=key,
-                                                          note="Explicit template override in the web app")
-            st.rerun()
+            decide(context, approved=True, store=store, override=key, note="Explicit template override in the web app")
 
 
 def fit_badge(plan_preview) -> tuple[str, str]:
@@ -362,14 +385,10 @@ def render_checkpoint(context: ProjectContext) -> None:
         approve_col, reject_col, note_col = st.columns([2, 2, 3], vertical_alignment="center")
         if approve_col.button("Approve and generate files", key="approve_plan", type="primary",
                               disabled=template is None or store is None, icon=":material/check:", width="stretch"):
-            with st.spinner("Developer is writing the project files..."):
-                st.session_state["context"] = decide_plan(context, approved=True, store=store)
-            st.rerun()
+            decide(context, approved=True, store=store)
         if reject_col.button("Reject plan", key="reject_plan", disabled=store is None, icon=":material/close:",
                              width="stretch"):
-            st.session_state["context"] = decide_plan(context, approved=False, store=store,
-                                                      note="Rejected in the web app")
-            st.rerun()
+            decide(context, approved=False, store=store, note="Rejected in the web app")
         note_col.caption(f"Review the {plan_steps} plan steps below before deciding. "
                          "Rejecting cancels the run and writes nothing.")
         if plan_preview.choice.can_override and store is not None:

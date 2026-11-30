@@ -5,156 +5,145 @@ Project: AETHER (AI-Enabled Team for Hierarchical Engineering and Reasoning)
 Rule (owner): after every task this file is OVERWRITTEN with only the latest status
 and the latest task's results (owner decisions and known issues are carried over).
 Nothing is appended. Never include secrets. Planned features are kept separate from
-implemented ones. Earlier records are in git history (Task 013: commit 20c4cea).
+implemented ones. Earlier records are in git history (Task 013: 20c4cea; Task 014.2:
+d76d656; license and README: 6531a55).
 
-Last updated: 2026-11-28
-Current task: TASK 014.2 - BACKGROUND JOB REGISTRY AND GET /api/v1/jobs/{job_id}, plus
-              submission-readiness fixes (LICENSE, README, history read fix)
-Task state: IMPLEMENTED, awaiting the owner's review before Task 014.3. Nothing staged,
-            committed or pushed. Base: branch main, commit 20c4cea; origin/main has no
-            newer local commits.
-Tests: 656 passing, 0 skipped (full suite, 76 s). The same 656 also pass in a fresh
-temporary virtual environment built from requirements.txt and requirements-api.txt
-(Python 3.11.9; newer Streamlit 1.67 and FastAPI 0.135.4 than the development machine).
-
---------------------------------------------------------------------------------
-1. TASK 014.2: WHAT WAS BUILT (scope: registry and status endpoint only)
---------------------------------------------------------------------------------
-No run creation, approval, rejection or Developer execution exists. Nothing creates a
-job yet, so GET /api/v1/jobs/{job_id} currently always answers 404 job_not_found
-(outside tests). The existing Streamlit app and every existing endpoint are unchanged.
-  * aether_api/jobs.py (new, standard library only; no filesystem, FastAPI or aether
-    imports): JobRegistry(max_jobs 2, max_ollama_jobs 1, finished_ttl 3600 s,
-    max_finished 200, shutdown_grace 5 s, instance_id random per process). One atomic
-    admission under the registry mutex, checked in this order: shutting down, idempotent
-    replay, run already busy, too many jobs, AI planner busy. States: queued (reserved,
-    never produced), running, succeeded, failed, interrupted. Terminal states are
-    immutable (compare-and-set); an interrupted job has result null and error
-    server_shutdown. Workers are daemon threads and always reach a terminal state; a
-    dead worker is reported failed (worker_lost) when read. The mutex is never held
-    across work, logging, thread start or waits. Jobs live in memory only.
-  * aether_api/routers/jobs.py (new): GET /jobs/{job_id} (operation getJob), response
-    Cache-Control: no-store, messages scrubbed.
-  * aether_api/schemas.py: JobKind, JobState, JobStage, LastEvent, JobProgress,
-    JobResult, JobError, JobView. aether_api/deps.py: get_jobs. aether_api/errors.py:
-    404 job_not_found whose details carry the CURRENT instance_id (so a client can tell
-    a restart from a purged job). aether_api/app.py: lifespan shuts the registry down;
-    create_app accepts an optional job_registry.
-  * tests/test_api_contract.py: one deliberate change, the expected endpoint list gained
-    GET /api/v1/jobs/{job_id}.
-  * New tests: tests/test_api_jobs_registry.py (68 tests: lifecycle, admission and
-    limits, simultaneous submissions with barrier-released threads, idempotency,
-    retention with a fake clock, shutdown, worker failure, mutex discipline including a
-    static import guard, instance identity) and tests/test_api_jobs_endpoint.py (26
-    tests: status views, 404 and instance ids after a simulated restart, lifespan
-    shutdown, OpenAPI contents, Host/Origin, no disk side effects, existing endpoints
-    unchanged).
-Deferred on purpose: health.instance_id (014.4; adding it now would break the existing
-exact-equality health test) and the JobSummary schema (014.6, unused until then).
+Last updated: 2026-11-30
+Current task: TASK 014.8 - STREAMLIT DECISION LOCKING
+Task state: IMPLEMENTED, awaiting the owner's review. Nothing staged, committed or
+            pushed. Base: branch main, commit 6531a55. The working tree ALSO still
+            holds Task 014.3 (aether/runlock.py, fileio.acquire_lock, RunStore.lock_path,
+            tests/test_runlock.py), which is not committed yet; 014.8 builds on it.
+Tests: 735 passing, 0 skipped (full suite, 95 s) = 704 before (656 + 48 run-lock tests)
+plus 31 new (tests/test_decision_locking.py). The new module passed 3 consecutive runs
+(11-12 s each). Task 014.2 and 014.3 tests are part of the 735 and pass.
 
 --------------------------------------------------------------------------------
-2. MUTATION CHECKS (on a scratch copy only; real files never mutated)
+1. WHAT WAS BUILT (scope: Streamlit decision path only; no API write endpoint)
 --------------------------------------------------------------------------------
-23 deliberate faults (admission not atomic, terminal states mutable, leaked job slot,
-mutex held during work, shutdown ignoring the grace period, interrupted job reported
-succeeded, no purging, constant instance id, reused job ids, replay starting a new job,
-no per-run or AI-planner limit, dead worker unnoticed, imports of filesystem modules,
-cacheable responses, leaked exception text, non-daemon workers, no shutdown, late
-progress overwriting a finished job, and others): 22 were caught by the tests.
-M16 (a log line written while the mutex is held) was NOT caught by the first version of
-the logging test, because the effective logger level was WARNING. The test
-test_the_mutex_is_not_held_while_logging was then strengthened (logger and handler at
-DEBUG with both levels and propagation restored afterwards; the worker thread is awaited
-with an Event and join before any other registry call, so the global Lock.locked()
-reading cannot overlap other logging). It passes on the real code. NOT YET DONE: the
-re-run of mutation M16 against the strengthened test. The scratch-copy script
-(mutate_t014_2.py in the session scratchpad) was updated to verify the copy byte for
-byte and to refuse any path outside the copy; the hash-before, run, hash-after
-sequence has not been executed, so "M16 is now caught" is unproven.
+Before this task a Streamlit approval or rejection decided on whatever copy of the run the
+browser session held, with no lock and no reload, so two windows (or Streamlit and a future
+API) could both decide one run, or a stale window could overwrite a newer decision.
+  * aether_ui/workflow.py: decide_plan(context, approved, store, note, override,
+    lock_timeout=None) keeps its signature (one optional argument added) and its in-place
+    behaviour. Now: take the run lock (acquire_run_lock, default 5 s, owner "streamlit");
+    RELOAD the run from disk; refuse if it already has a checkpoint-A decision or is not
+    awaiting_approval (RunStateChanged, a ValueError that carries the fresh context;
+    nothing written); refuse if the saved run cannot be read (RunUnreadable; nothing
+    written); otherwise approve and resume ON THE FRESH STATE (never the caller's possibly
+    stale copy), release the lock (a `with` block: success, conflict and every exception),
+    and copy the result into the caller's own object, so existing callers and tests that rely
+    on the object being updated are unchanged. A busy lock raises RunLockBusy (nothing
+    written). RunLockBusy is re-exported for app.py. Developer failures ("no fitting
+    template") are still recorded exactly as before.
+  * app.py: one decide() helper replaces the three call sites (approve, reject, override;
+    same spinner, notes and rerun). RunStateChanged: the fresh context replaces the stale one
+    in st.session_state, a one-shot "decision_notice" warns (for example "This run was
+    already approved (in another window or program). Nothing was changed by this click; this
+    is the run as it is now.") and the page reruns. RunLockBusy: a warning, no change, no
+    rerun, retry works. RunUnreadable: st.error. No crash, no double decision, no silent
+    acceptance of stale state.
+  * A run whose approval was recorded but whose Developer step has not run (an interrupted
+    approval) is refused by Streamlit as "already approved"; resuming it is the API's job
+    (014.6).
+  * docs/phase-3-api-write-architecture.md (section 10) and README.md (one sentence, the
+    runlock layout line, test count 735) updated.
+Lock order is unchanged and tested: decide_plan takes ONLY the run lock (no history lock);
+history is still saved separately by the page.
 
 --------------------------------------------------------------------------------
-3. SUBMISSION-READINESS CHANGES (same working tree)
+2. TESTS (tests/test_decision_locking.py, 31 tests, real threads and processes)
 --------------------------------------------------------------------------------
-  * LICENSE (root, untracked until the owner adds it): standard MIT text, "Copyright
-    (c) 2026 Krithick Vivek". README links to it.
-  * README.md: added problem and motivation, objectives, workflow diagram, technologies,
-    jobs endpoint, future improvements, license section, a real clone URL; corrected the
-    project layout, the "Extending AETHER" path (feature_detection.py) and the test
-    counts (656 tests, 250 of them API tests). No screenshots exist and none were made.
-  * INTERMITTENT TEST FAILURE FIXED. Symptom: once in a loaded full run,
-    test_reading_while_writers_are_saving_never_sees_a_damaged_or_unreadable_history saw
-    file_state "unreadable". Root cause (a real defect in aether_api/repository.py
-    read_history): it read the history file twice (a probe that counts entries, then
-    the load) and reported "unreadable" if the counts differed, so a writer saving
-    between the two reads made a healthy history look unreadable. Fix: the pair of
-    reads is retried up to HISTORY_READ_ATTEMPTS (3) times; a file that keeps changing,
-    or cannot be read, is still reported "unreadable". Two deterministic regression tests
-    in tests/test_api_history_persistence.py: a save between the two reads gives ok with
-    both entries and two loads (failed before the fix: unreadable); a file changing on
-    every attempt gives unreadable after exactly 3 loads. The original test is unchanged
-    and passed on normal runs afterwards; no artificial load test was run.
-  * Security review (pattern based, no values printed): no tokens or private keys in the
-    tracked files; no env, key or certificate files; no tracked generated files;
-    .gitignore adequate. .claude/launch.json (harmless Streamlit launch config) was
-    committed in two early commits and is untracked now. Three commits carry a personal
-    gmail author address (not rewritten). No dedicated secret scanner was run.
-  * Clean-install check (temporary venv inside the session scratchpad, project copied
-    without ignored files): pip install of both requirements files succeeded; full suite
-    656 OK; python main.py with the sample requirement exited 0 and wrote no files;
-    python -m aether_api and python -m streamlit run app.py were NOT started live (the
-    API and Streamlit are covered only by the test suite).
+Behaviour kept (4): approval generates the 4 files and updates the caller's object;
+rejection cancels and writes no project files; a no-template run still records the
+Developer failure; the run lock is the only lock taken. Stale state (6): a second approval
+from a stale copy is refused and the run folder is byte-for-byte unchanged; a stale
+rejection cannot cancel an approved run; a stale approval cannot override a rejection;
+"approved, Developer pending" is not approved twice; a non-waiting run is refused; the
+decision is applied to the fresh state (a field written elsewhere survives). Concurrency
+(3): six simultaneous approvals give exactly one decision and five refusals; approve versus
+reject (4 rounds) never both win; different runs decide independently. Timeout and cleanup
+(8): busy run times out in about the requested time, changes nothing and works afterwards;
+the default 5 s wait is used when no timeout is given; a short operation is waited for;
+the lock is released after a conflict, a damaged run, a missing run, an unexpected error
+(the caller's object is not half-updated) and repeated timeouts. Cross-process (4): a
+decision made in a child process is not overwritten by this process's stale copy; a lock
+held by another process times out without writing, then works; a killed holder does not
+block; two child processes plus this one racing (approve, reject, approve) give exactly
+one decision. Web (6, Streamlit AppTest): stale approve and stale reject after an approval
+elsewhere, and approve after a rejection elsewhere, each show the warning, show the fresh
+run, write nothing and do not crash; a busy lock warns, changes nothing and a retry then
+succeeds; a damaged saved run shows an error; normal approve and reject still work and
+release the lock.
+Mutation checks (in-memory only, scratchpad script mutate_decide.py; no file was changed):
+the unmodified code passes all 31; removing the lock is killed (11 failures, 2 errors);
+removing the reload is killed (20 failures); removing the re-check is killed (9 failures,
+6 errors); deciding on the stale copy is killed (2 failures). The cross-process child
+scripts run the real, unmutated code. (The script's own exit code is always 0; the verdict
+is its printed MUTANT line.)
 
 --------------------------------------------------------------------------------
-4. WORKING TREE (nothing staged, committed or pushed)
+3. LIMITATIONS AND RISKS
 --------------------------------------------------------------------------------
-Modified: AETHER_DEVELOPMENT_LOG.txt, README.md, aether_api/app.py, aether_api/deps.py,
-aether_api/errors.py, aether_api/repository.py, aether_api/schemas.py,
-docs/react-frontend-plan.md, tests/test_api_contract.py,
-tests/test_api_history_persistence.py.
-New (untracked): LICENSE, aether_api/jobs.py, aether_api/routers/jobs.py,
-docs/phase-3-api-write-architecture.md, tests/test_api_jobs_endpoint.py,
-tests/test_api_jobs_registry.py.
+  * Gate G1 ("safe for concurrent Streamlit and API use") is still NOT met: the API has no
+    write endpoint yet, and the full Streamlit-versus-API concurrency suite, the README
+    statement and the mutation checks for the API side belong to 014.6/014.7.
+  * The lock is held while the Developer writes files inside decide_plan (milliseconds to a
+    few seconds, no AI); another window waits up to 5 s, then sees the busy warning.
+  * Streamlit's own page flow is not locked beyond the decision: History "Delete all" and
+    saving history are separate (history has its own lock from Task 013).
+  * A decision in progress when the browser tab is closed continues (Streamlit finishes the
+    script run); it is safe because the lock is released in a `with`.
+  * Windows verified only; the POSIX lock branch is unchanged from Task 013 and not run here.
+  * ObservedRunStore and its early-run-id tests are still outstanding (before 014.5).
+  * Pending from 014.2: the M0/M16 mutation re-run for the strengthened logging test.
+
+--------------------------------------------------------------------------------
+4. FILES (nothing staged, committed or pushed)
+--------------------------------------------------------------------------------
+This task modified: aether_ui/workflow.py, app.py, README.md,
+docs/phase-3-api-write-architecture.md, AETHER_DEVELOPMENT_LOG.txt; new:
+tests/test_decision_locking.py. Still uncommitted from 014.3: aether/runlock.py,
+aether/fileio.py, aether/context.py, tests/test_runlock.py.
 
 --------------------------------------------------------------------------------
 5. OWNER DECISIONS AND PROJECT STATE (carried over)
 --------------------------------------------------------------------------------
-Phase 3 architecture (docs/phase-3-api-write-architecture.md, revision 2) was approved
-with decisions D1-D23 (D1 ObservedRunStore with protective tests; D2 approve as a
-background job, record first; D5/D21 Streamlit decision locking, task 014.8, required;
-D17 lock hand-off to the job; D19 planning holds no run lock; D20 shared stdlib-only
-aether/runlock.py; D22 writes enabled by default with a --read-only startup option, 405
-writes_disabled; D23 instance_id; no queue; no job cancellation; Idempotency-Key on POST
-/runs and approve; limits 2 jobs, 1 AI job, 1 h TTL, 200 finished; no per-launch token).
-Extra requirements: repeated rejection must not overwrite the first decision; job ids
-from an earlier server instance must not be confusable; verify lock hand-off between
-threads and processes on Windows; never hold the registry mutex across I/O or AI calls;
-preserve the Streamlit app and the read-only API contracts.
-Implementation order: 014.2 (this), 014.3 run lock + observed store, 014.8 Streamlit
-decision locking, 014.4 write-ready security and contract, 014.5 POST /runs, 014.6
-approve and reject, 014.7 DELETE /history and release gate. Do not combine them.
+Phase 3 architecture (docs/phase-3-api-write-architecture.md, revision 2) approved with
+decisions D1-D23 (D1 ObservedRunStore with protective tests; D2 approve as a background
+job, record first; D5/D21 Streamlit decision locking, required, done in this task; D17
+lock hand-off to the job; D19 planning holds no run lock; D20 shared stdlib-only
+aether/runlock.py; D22 writes on by default with --read-only (405 writes_disabled); D23
+instance_id; no queue; no job cancellation; Idempotency-Key on POST /runs and approve;
+limits 2 jobs, 1 AI job, 1 h TTL, 200 finished; no per-launch token). Extra requirements:
+repeated rejection must not overwrite the first decision; old job ids must not be
+confusable with current ones; verify lock hand-off between threads and processes on
+Windows; never hold the registry mutex across I/O or AI calls; preserve the Streamlit app
+and read-only API contracts.
+Implementation order: 014.2 (done), 014.3 (done, uncommitted), 014.8 (this), 014.4
+write-ready security and contract, 014.5 POST /runs, 014.6 approve and reject, 014.7
+DELETE /history and release gate. Do not combine them.
 Product decisions: D1 Ollama default provider; D2 Docker preferred sandbox; D3 keep
 Streamlit until React reaches parity; D4 SQLite as the future central store. React
-architecture approved (2026-11-25): FastAPI in aether_api/, port 8765, Vite 5173,
-background jobs with polling, Host/Origin validation with localhost binding, no token.
-Not implemented: React UI, write endpoints, job creation, SQLite, Docker sandbox, new
-agents.
+architecture approved (2026-11-25). Not implemented: React UI, write endpoints, job
+creation, SQLite, Docker sandbox, new agents.
 Done: Phase 0 (003-007), tests (008-010), K40 (011), read-only API (012, c593998),
-history hardening (013, 20c4cea), Phase 3 architecture (014.1), job registry (014.2).
+history hardening (013, 20c4cea), history read fix (04fd5f5), architecture (014.1), job
+registry (014.2, d76d656), license and README (6531a55), run lock (014.3), Streamlit
+decision locking (014.8, this).
 Known issues (behaviour unchanged by owner decision): K34 tests use Streamlit internals;
 K35 a saved run whose context cannot be loaded opens silently in Streamlit; K36 a damaged
 history.json looks empty in Streamlit; K37 real-data check is metadata only; K38 a partial
 write failure shows files but no message in Streamlit; K39 the invalid-runs-folder error
-shows once in Streamlit; K40 flaky timing; K41 the planner fallback reason is not stored
-in runs from start_project; K28-K32 smoke-test isolation, suite time, fixed templates,
-coverage hygiene. Task 013 limitations: advisory lock, RunStore has atomic writes but no
-lock (014.3), Workspace.write_text keeps a fixed temp name, POSIX lock branch not run on
-a real POSIX system, Streamlit "Delete all" not wrapped in a try. New: the API history
-read now retries (above); the Streamlit history page still reads once and is unaffected.
+shows once in Streamlit; K40 flaky timing; K41 the planner fallback reason is not stored in
+runs from start_project; K28-K32 smoke-test isolation, suite time, fixed templates,
+coverage hygiene. Task 013 limitations: advisory lock; Workspace.write_text keeps a fixed
+temp name; POSIX lock branch not run on a real POSIX system; Streamlit "Delete all" not
+wrapped in a try. Three early commits carry a personal author email (not rewritten).
 
 --------------------------------------------------------------------------------
 6. NEXT STEP
 --------------------------------------------------------------------------------
-Owner review of Task 014.2. Pending small item: run the M0 and M16 mutation sequence
-(hash before, mutate the scratch copy, hash after, compare) to prove the strengthened
-logging test catches M16. Then Task 014.3 (aether/runlock.py, lease, hand-off,
-ObservedRunStore, early run-id tests, cross-process lock tests on Windows).
+Owner review of Task 014.8 (and the still-uncommitted 014.3). Then Task 014.4
+(write-ready security and contract: --read-only gate, method allow-list, JSON-only, size
+cap, health.instance_id). ObservedRunStore and the early-id tests before 014.5.

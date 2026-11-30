@@ -323,6 +323,14 @@ Approve must record the approval in the request but run the Developer in the job
 tied to the file handle, which the lease closes). 014.3 must verify cross-thread release with tests; if it cannot be guaranteed the
 fallback is an explicit `acquire()/release()` pair added to `fileio` (additive).
 
+**Implemented in 014.3.** `exclusive_lock` is a `with` block and cannot be handed to another thread, so the fallback was used:
+`fileio.acquire_lock(path, timeout) -> FileLock` (idempotent `release()` from any thread) and `exclusive_lock` now delegates to it with
+unchanged behaviour. `aether/runlock.py` adds `acquire_run_lock(store, run_id, timeout=5.0, owner)`, `RunLease` (`release()` idempotent,
+`hand_off(owner)` returns a new owning handle and turns the old one into a no-op, so each side can release in its own `finally`),
+`RunLockBusy` (a `fileio.LockTimeout`), `RunLockUnavailable` and `LeaseNotOwned`. `RunStore.lock_path(run_id)` holds the placement rule.
+Not part of 014.3: `ObservedRunStore` and its early-run-id tests (listed in the 014.3 row of the task table) were left out of this
+task by the owner's scope for 014.3; they remain to be scheduled before POST /runs (014.5).
+
 ### 7.5 Release guarantees
 - Exceptions: `finally` in the request (before hand-off) and in the worker (after); the planning job and reject use a plain `with`.
 - Process termination: the OS releases the byte-range lock when the process dies (Task 013 tests this); the thread lock lives in
@@ -578,6 +586,14 @@ Design (no change to the agents or to the existing tested paths):
   window" / "The run is busy, try again"), put the fresh context into `st.session_state`, and rerun. No crash, no double decision.
 - Tests: existing Streamlit tests unchanged and passing; new AppTest cases for a busy lock and for a run decided elsewhere; a
   concurrency test between the Streamlit path and the API-style approve (threads and processes) proving one approval, one Developer run.
+
+**Implemented in 014.8.** `aether_ui/workflow.decide_plan` keeps its signature (plus an optional `lock_timeout`) and its in-place
+behaviour: under `acquire_run_lock` it reloads the run, raises `RunStateChanged` (carrying the fresh context) if the run already has a
+checkpoint-A decision or is not `awaiting_approval`, raises `RunUnreadable` if the saved run cannot be read, decides on the FRESH
+state and copies the result into the caller's object; `RunLockBusy` propagates. `app.py` has one `decide()` helper for the three call
+sites: conflicts become `st.warning` (a one-shot `decision_notice` survives the rerun), a busy lock warns and can be retried, an
+unreadable run shows `st.error`. Approval recorded but Developer not yet run is also refused by Streamlit ("already approved"); resuming
+it is for the API (014.6). Mutation checks: no lock, no reload, no re-check and deciding on the stale copy are all caught.
 
 Release gate G1 ("safe for concurrent Streamlit and API use"): 014.8 merged, the full concurrency suite (Streamlit path versus API
 approve/reject, threads and processes) passing, mutation checks catching removal of the lock or the reload, and the README stating
