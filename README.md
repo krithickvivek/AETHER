@@ -42,7 +42,7 @@ Agents never change the shared context directly: they return results, and the Ma
 | Language | Python 3.10 or newer (developed with 3.11) |
 | Core library, command line, generated projects | Python standard library only |
 | Web interface | [Streamlit](https://streamlit.io) 1.57 or newer |
-| Web API (read-only) | [FastAPI](https://fastapi.tiangolo.com) with Pydantic and Starlette, served by [Uvicorn](https://www.uvicorn.org); [httpx](https://www.python-httpx.org) for the API tests |
+| Web API | [FastAPI](https://fastapi.tiangolo.com) with Pydantic and Starlette, served by [Uvicorn](https://www.uvicorn.org); [httpx](https://www.python-httpx.org) for the API tests |
 | Experimental local AI planner | [Ollama](https://ollama.com) with the `llama3.2:1b` model (optional) |
 | Tests | Python `unittest`, Streamlit `AppTest` |
 | Generated project data | SQLite, in the to-do and library templates only |
@@ -121,9 +121,9 @@ python main.py "Build a to-do website where users can log in and save tasks"
 
 Or run `python main.py` and type the requirement when asked. The command line prints the plan only; generating files needs the web app's approval checkpoint.
 
-## Web API (read-only preview for the planned React interface)
+## Web API (preview for the planned React interface)
 
-AETHER also has a small web API (FastAPI) that shows saved runs, history and generated files to the planned React interface. It is **read-only**: it cannot create, approve, reject or change anything yet. The Streamlit app does not depend on it.
+AETHER also has a small web API (FastAPI) that shows saved runs, history and generated files to the planned React interface. Apart from one endpoint, `POST /api/v1/runs`, which starts planning, it is **read-only**: it cannot yet approve, reject or delete anything. The Streamlit app does not depend on it.
 
 ```bash
 python -m pip install -r requirements-api.txt    # FastAPI, Uvicorn and httpx (httpx is used by the tests)
@@ -133,9 +133,12 @@ python -m aether_api                              # then open http://127.0.0.1:8
 - It listens only on `127.0.0.1`, port 8765 (`--port` changes the port; there is no option to change the address). Requests whose `Host` or `Origin` is not localhost are refused, and there is no CORS.
 - `python -m aether_api --dev` also accepts the Vite development server (`localhost:5173`), for the React interface.
 - `python -m aether_api --dump-openapi` prints the OpenAPI document (used later to generate TypeScript types).
-- It reads the same data as the Streamlit app (`AETHER_RUNS_DIR`, `AETHER_HISTORY_FILE`) and writes nothing.
-- Endpoints, all `GET` under `/api/v1`: `health`, `config`, `planners/ollama/status`, `history`, `history/{entry_id}`, `runs/{run_id}`, `runs/{run_id}/checkpoint`, `runs/{run_id}/files`, `runs/{run_id}/files/content?path=...`, `runs/{run_id}/plan.md` and `jobs/{job_id}`.
-- `jobs/{job_id}` reports the status of a background job from an in-memory job registry. Nothing creates jobs yet (run creation and approval over the API are planned, see `docs/phase-3-api-write-architecture.md`), so every lookup currently answers `404 job_not_found`.
+- `python -m aether_api --read-only` (or `AETHER_API_READ_ONLY=1`) refuses every write: `POST /runs` then answers `405 writes_disabled` and nothing is created. `GET /health` reports `writes_enabled`.
+- It reads and writes the same data as the Streamlit app (`AETHER_RUNS_DIR`, `AETHER_HISTORY_FILE`).
+- Endpoints under `/api/v1`, all `GET` except the first: `POST runs`, `health`, `config`, `planners/ollama/status`, `history`, `history/{entry_id}`, `runs/{run_id}`, `runs/{run_id}/checkpoint`, `runs/{run_id}/files`, `runs/{run_id}/files/content?path=...`, `runs/{run_id}/plan.md` and `jobs/{job_id}`.
+- `POST /runs` takes `{"requirement": "...", "planner": "rule" | "ollama"}` (`planner` is optional; the requirement is 1 to 2000 characters after trimming) as `application/json` of at most 16 KiB, with an allowed `Origin` header (for example `-H "Origin: http://localhost:8765"` with curl). It starts the Manager and Planner on a background job and answers `202` with `job_id`, `status_url`, and `run_id` as soon as the run has been saved (before planning finishes; `null` if that takes longer than about two seconds, in which case `GET /jobs/{job_id}` shows it later). The run stops at Checkpoint A: nothing is approved and no project files are written. At most two jobs run at once (`429 too_many_jobs`) and one with the local AI planner (`429 planner_busy`). An optional `Idempotency-Key` header makes a repeated request return the same job.
+- `jobs/{job_id}` reports the status of a background job from an in-memory job registry. Jobs are not kept across a server restart (`404 job_not_found`).
+- Approving and rejecting a run over the API, and deleting history, are planned (see `docs/phase-3-api-write-architecture.md`) and do not exist yet.
 - The OpenAPI description is served at `/api/v1/openapi.json` while the API is running. FastAPI's `/docs` page is switched off on purpose, because it loads scripts from a CDN and this API stays offline.
 - Errors always look like `{"error": {"code": "...", "message": "...", "details": ...}}`. Paths in responses are short `~/...` forms, never absolute.
 - Tests: `python -m unittest discover -s tests -p "test_api_*.py" -v`. They need the packages above and **fail (they never skip)** if those are missing.
@@ -187,7 +190,7 @@ ollama pull llama3.2:1b
 python -m unittest discover -s tests -v
 ```
 
-The suite has 765 tests (250 of them test the web API, which needs `requirements-api.txt`) and takes between one and two minutes.
+The suite has 819 tests (304 of them test the web API, which needs `requirements-api.txt`) and takes between one and two minutes.
 
 - The web interface is tested without a browser using Streamlit's `AppTest`. Those tests are skipped if Streamlit is not installed.
 - Tests use temporary folders for history, runs and generated files, so they never touch your real data.
@@ -200,7 +203,7 @@ The suite has 765 tests (250 of them test the web API, which needs `requirements
 app.py                      Web interface (Streamlit): pages, layout and navigation
 main.py                     Command-line entry point (planning only)
 requirements.txt            Dependency for the web interface (streamlit)
-requirements-api.txt        Dependencies for the read-only web API and its tests (fastapi, uvicorn, httpx)
+requirements-api.txt        Dependencies for the web API and its tests (fastapi, uvicorn, httpx)
 .streamlit/config.toml      Local-only server, no usage statistics, dark and light themes
 LICENSE                     MIT License
 AETHER_DEVELOPMENT_LOG.txt  Status of the latest development task
@@ -227,13 +230,14 @@ aether_ui/                  Web interface helpers
   history.py                Run history in .aether/history.json
   theme.py                  Styling and small HTML components
 
-aether_api/                 Read-only web API (FastAPI) over the same core: no agent logic, no writes
+aether_api/                 Web API (FastAPI) over the same core: no agent logic; one write endpoint (POST /runs)
   app.py                    create_app(): routers, security middleware, error handlers
-  security.py               Host allow-list and Origin checks (localhost only, no CORS)
+  security.py               Host allow-list and Origin checks (localhost only, no CORS), the read-only gate, Content-Type and 16 KiB body limits for writes
   repository.py             Reads runs, history and files through RunStore / history / Workspace
   presenters.py, schemas.py Response models (the API contract) and the mapping from core objects
-  jobs.py                   In-memory registry of background jobs (standard library only; nothing starts jobs yet)
-  observed_store.py         A RunStore that reports when a new run is first saved (the API will use it to learn a run id early; not used yet)
+  jobs.py                   In-memory registry of background jobs (standard library only)
+  observed_store.py         A RunStore that reports when a new run is first saved (how POST /runs learns the run id early)
+  planning.py               The background job behind POST /runs: the existing Manager and Planner on an observed store
   routers/                  health, config, history, runs, files, jobs
 docs/                       Planning documents (react-frontend-plan.md, phase-3-api-write-architecture.md)
 

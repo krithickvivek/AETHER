@@ -17,6 +17,7 @@ except ImportError as error:
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPECTED_ENDPOINTS = {
+    ("POST", f"{API}/runs"),   # Task 014.5: the first write endpoint (starts planning in the background)
     ("GET", f"{API}/health"),
     ("GET", f"{API}/config"),
     ("GET", f"{API}/planners/ollama/status"),
@@ -85,13 +86,15 @@ class ApiSurfaceTests(ApiTestCase):
     def test_the_api_exposes_exactly_the_approved_read_only_endpoints(self):
         found = {(method.upper(), path) for path, methods in self.openapi()["paths"].items() for method in methods}
         self.assertEqual(found, EXPECTED_ENDPOINTS)
-        self.assertTrue(all(method == "GET" for method, _ in found), "Phase 2 has no write endpoint")
+        self.assertEqual({(m, p) for m, p in found if m != "GET"}, {("POST", f"{API}/runs")},
+                         "the only write endpoint so far is POST /runs (Task 014.5)")
 
-    def test_no_route_is_registered_for_any_method_but_get(self):
+    def test_no_route_is_registered_for_any_method_but_get_except_post_runs(self):
         for route in self.app.routes:
             methods = getattr(route, "methods", None)
             if methods and route.path.startswith(API):
-                self.assertEqual(set(methods) - {"HEAD"}, {"GET"}, route.path)
+                expected = {"POST"} if route.path == f"{API}/runs" else {"GET"}
+                self.assertEqual(set(methods) - {"HEAD"}, expected, route.path)
 
     def test_every_endpoint_has_an_operation_id_and_documents_its_errors(self):
         operation_ids = []

@@ -5,136 +5,154 @@ Project: AETHER (AI-Enabled Team for Hierarchical Engineering and Reasoning)
 Rule (owner): after every task this file is OVERWRITTEN with only the latest status
 and the latest task's results (owner decisions and known issues are carried over).
 Nothing is appended. Never include secrets. Planned features are kept separate from
-implemented ones. Earlier records are in git history (Task 014.2: d76d656; run lock
-014.3: 74b869f; Streamlit decision locking 014.8: 9e0cc3b).
+implemented ones. Earlier records are in git history (job registry 014.2: d76d656; run
+lock 014.3: 74b869f; Streamlit decision locking 014.8: 9e0cc3b; observed run store
+(owner's 014.4): 6f136db).
 
 Last updated: 2026-11-30
-Current task: TASK 014.4 (owner's numbering) - OBSERVED RUN STORE
+Current task: TASK 014.5 - POST /api/v1/runs (the first write endpoint)
 Task state: IMPLEMENTED, awaiting the owner's review. Nothing staged, committed or
-            pushed. Base: branch main, commit 9e0cc3b (pushed).
-Tests: 765 passing, 0 skipped (full suite, 113 s) = 735 before plus 30 new
-(tests/test_observed_store.py; 3 consecutive runs of the new module, 1.6 s each).
-Mutation checks: control passes (30), all 7 mutants killed (section 3).
+            pushed. Base: branch main, commit 6f136db (pushed).
+Tests: 819 passing, 0 skipped (full suite, 120 s) = 765 before plus 54 new
+(tests/test_api_create_run.py, 3 consecutive runs, 9 s each). All 250 existing API tests
+pass; 8 of them were updated deliberately (section 3). No mutation campaign was run.
 
 --------------------------------------------------------------------------------
-1. WHAT WAS BUILT (scope: the store only; no endpoint, no job creation)
+1. WHAT WAS BUILT (scope: POST /runs only; no approve, reject or DELETE /history)
 --------------------------------------------------------------------------------
-Why: ManagerAgent.run_pipeline creates the run's context itself, so a caller cannot know
-the new run id until the whole pipeline returns, and the planner may take minutes. The
-Manager saves the run right after "Understand requirement", before the planner is called
-(verified in aether/manager.py and pinned by the new tests), so the first successful
-save is the earliest moment the id is real and the run is on disk.
-  * aether_api/observed_store.py (new; stdlib and aether only):
-    ObservedRunStore(root=None, *, on_new_run=None, observer=None), a RunStore subclass
-    that overrides only save() and returns what RunStore.save returns (the run folder).
-      - on_new_run(run_id): once per run that was NEW when this store first tried to save
-        it, strictly AFTER super().save() succeeded. "New" = context.json did not exist at
-        the first attempt, asked once outside the lock and REMEMBERED, so a first save
-        that fails half way (context.json written, events.jsonl not) and is retried still
-        counts as new. A failed save publishes nothing. A run that was already on disk
-        (approve and reject find saved runs) is never announced; a run is never announced
-        twice (also under 12 simultaneous saves).
-      - observer(context): after every successful save, for the live progress the
-        architecture plans (not used yet).
-      - run_id (first new run), new_run_ids (all, in order) and wait_for_run_id(timeout)
-        (a threading.Event set AFTER the callback, so a waiter also sees what the callback
-        did; None if nothing was saved in time) for other threads.
-      - Callback exceptions are logged (aether_api.observed_store, warning) and ignored:
-        they cannot break a save or the pipeline.
-      - The internal mutex is a leaf: two small dicts, never held across file I/O, a
-        callback or a wait, so a callback may call back into the store. The store takes NO
-        run lock and NO history lock: it adds nothing to the lock order and cannot
-        deadlock with an approve job that holds a run lease while its own saves run.
-  * No core change: aether/, aether_ui/, app.py, the run-lock code and the Streamlit
-    decision locking are untouched.
-  * README.md (layout line, test count 765) and docs/phase-3-api-write-architecture.md
-    (section 4: what was implemented, plus a note that this was delivered under the
-    owner's task number 014.4 while the table's "014.4 write-ready security and contract"
-    row is still to do).
+POST /api/v1/runs takes {"requirement", "planner" (rule|ollama, optional)}, starts the
+EXISTING Manager and Planner on a background job and answers 202 at once.
+  * aether_api/security.py (guard): Origin required on every non-GET (403); the read-only
+    gate (405 writes_disabled, Allow GET, before the body is read; python -m aether_api
+    --read-only or AETHER_API_READ_ONLY=1); the method allow-list WRITE_ROUTES (only POST
+    /api/v1/runs; other methods 405 method_not_allowed with an Allow header); Content-Type
+    application/json (415; parameters and case ignored); body limit 16 KiB (413; by
+    Content-Length and by counting a streamed body; the body is read once and replayed
+    to the route). Order: Host, Origin, read-only, method, Content-Type, size, then the
+    route's schema (422). No CORS added.
+  * aether_api/schemas.py: CreateRunRequest (unknown fields refused; requirement trimmed,
+    1-2000 characters, no NUL), RunAccepted (run_id, job_id, kind, state, status_url,
+    run_url, instance_id); HealthResponse gains writes_enabled and instance_id (read_only
+    is now "not writes_enabled"); ConfigResponse gains writes_enabled.
+  * aether_api/planning.py (new): PlanningJob = an ObservedRunStore plus the work function:
+    start_project(requirement, build_planner(kind), observed store), then history.save_run
+    (an OSError becomes the warning history_not_saved and never fails the job); progress
+    from the observer after every save (four-step strip, stage). start_planning submits to
+    the registry (Idempotency-Key and request hash) and waits up to 2 s, in 50 ms slices
+    and not past the end of the job, for the first save; a replayed request returns the
+    original job at once.
+  * aether_api/routers/runs.py: the endpoint (operation createRun); 503
+    runs_folder_invalid before any job exists; invalid AETHER_PLANNER falls back to the rule
+    planner as GET /config reports; headers Location, Cache-Control no-store,
+    Idempotent-Replay.
+  * aether_api/errors.py: the registry's AdmissionError mapped to 429 too_many_jobs
+    (Retry-After 2), 429 planner_busy (5), 503 shutting_down (5), 422
+    idempotency_key_reused, 503 job_start_failed, 409 run_busy (for later); fixed messages.
+    The generic 405 message no longer says "read-only".
+  * __main__.py: --read-only and AETHER_API_READ_ONLY. app.py: app.state.settings.
 
 --------------------------------------------------------------------------------
-2. TESTS (tests/test_observed_store.py, 30 tests; real files, threads and jobs)
+2. EARLY RUN ID (how the id reaches the 202 and the job)
 --------------------------------------------------------------------------------
-First save (4): the correct id is published; the run is already on disk (both files, and
-loadable) at the moment of publication; the return value is the run folder; the observer
-sees every save. Failed saves (4): a failed first save publishes nothing and a later save
-does; a half-failed first save is still new on retry; a failed save of an announced run
-notifies nobody; an invalid id fails exactly like RunStore. Repeated and multiple runs
-(4): no duplicate announcement over 5 saves; runs are independent and in order; an
-already-saved run is not announced; two stores do not share state. Concurrency (4): 12
-simultaneous saves of one new run announce it once; 10 runs x 3 saves from 10 threads
-announce each run once; a waiting thread learns the id when another thread saves; waiting
-gives up with None. Isolation and locks (4): raising callbacks never break a save and the
-id is still published; a callback may re-enter the store (including a nested save) without
-deadlock; a save takes no run lock and no history lock (spy); a save works while the run
-lock is held. Compatibility (4): same bytes on disk as a plain RunStore; load, load_events,
-list_runs, workspace_dir and lock_path equal; the runs-folder rule is unchanged; .locks is
-ignored by list_runs. Core order (3, the architecture's protective tests): with the real
-pipeline the id is published and context.json holds "Understand requirement" BEFORE the
-planner runs; a refused (empty) requirement still saves and publishes; the id is
-published and the run readable (status running) while the planner is still blocked.
-Job integration (3, real JobRegistry): a planning job learns its run_id through
-JobContext.set_run_id while its planner is blocked, the id never changes, and equals the
-final context's; a job whose first save fails has run_id null and fails with
-internal_error; two simultaneous planning jobs get different run ids.
+The Manager saves the run right after "Understand requirement", before the planner is
+called. The ObservedRunStore (made in the request, used by the worker) calls on_new_run
+after that first save succeeded; that sets the job's run_id (JobContext.set_run_id) and
+only then wakes the request, so the job and the response always agree. If the first save
+takes longer than the wait, the 202 carries run_id null (and run_url null) and the job's
+run_id fills in later. A job that ends before any save (for example a planner that cannot
+be built) returns at once with run_id null and its state (failed). RunAccepted.state is
+the job's state at that moment (normally running).
 
 --------------------------------------------------------------------------------
-3. NOT VERIFIED / LIMITATIONS
+3. TESTS
 --------------------------------------------------------------------------------
-  * MUTATION CHECKS (in-memory only: the scratchpad script mutate_observed.py rewrites one
-    module's source inside a running process and writes no file). The unmodified code
-    passes all 30 tests. Every mutant is KILLED: publish-before-persist (16 failures; the
-    on-disk-at-publication test sees the missing context.json); announce-every-save (6);
-    newness-not-remembered, i.e. a half-failed first save makes the run look old (1);
-    callback-errors-escape (1 error); callback-under-the-lock, a deadlock caught by the
-    re-entrancy test (1); existing-runs-announced (2); and the architecture's protective
-    check, the Manager's first save moved after the planner (4: the core-order test, the
-    blocked-planner test and both job tests). The script's exit code is always 0; the
-    verdict is its printed MUTANT line.
-  * The HTTP-level protective tests (POST /runs returns 202 with run_id while the
-    planner is blocked; the id in the 202, the job and the final run are equal; the
-    degraded run_id null path) wait for POST /runs (014.5). The job-level equivalents
-    are covered here.
-  * ObservedRunStore cannot serve a queued job (no queue exists: D3) and relies on the
-    Manager saving before the planner; the core-order tests fail loudly if that changes,
-    and the additive core parameter remains the documented fallback.
-  * Windows only verified here; the store itself has no platform-specific code.
-  * Pending from 014.2: the M0/M16 mutation re-run for the strengthened logging test.
-  * Gate G1 ("safe for concurrent Streamlit and API use") is still not met (needs the API
-    write endpoints and the Streamlit-versus-API concurrency suite).
+New (54, real app, registry, Manager, stores; gated planner and events, no sleep-based
+synchronisation): valid request, trimming, default and invalid-setting planner; saved run
+at Checkpoint A with a history entry, no approval, no files, no lock folder; the real rule
+planner end to end; run id readable while the planner is still blocked (run status
+running, job running with the same id, progress strip); id null while the first save is
+blocked and appearing later; a job that ends early does not make the request wait;
+validation (empty, blank, missing, null, wrong type, 2000 vs 2001 characters, NUL, unknown
+field and planner, non-object bodies, no echo of input, bad Idempotency-Key, invalid runs
+folder) each leaving no run and no job; security (Origin and Host before everything, both
+allowed origins, Content-Type cases, 16 KiB limit by length and by streaming and exactly
+at the limit, documented check order, 405 Allow headers, no CORS and no private text,
+dev origin only in dev); read-only mode (six kinds of attempt all 405 writes_disabled with
+directory snapshot unchanged and no planner built, guard still first, health and config
+flags, flag and environment variable); capacity (third request 429 and slot freed
+afterwards, 6 simultaneous requests give exactly 2 accepted and a peak of 2 planners, the
+single AI slot, refused requests leak nothing); idempotency (same key and body returns the
+same job, different body 422, different or no key a new job, 6 simultaneous same-key
+requests make one job); failures (a crashing planner is run state and the job succeeds, an
+unexpected job failure and a failed first save give fixed messages with no exception text
+and no run id, a history problem is a warning); shutdown (503 shutting_down with
+Retry-After, running job interrupted, reads still work, a late worker cannot change the
+interrupted job, the app lifespan interrupts a running job, the run stays readable as
+running).
+Existing tests changed deliberately (they encoded the read-only surface): test_api_basic
+and test_api_jobs_endpoint (health now has writes_enabled and instance_id, read_only
+false), test_api_contract (POST /runs in the endpoint list; only that route may be
+non-GET), test_api_errors (GET /runs is now 405 with Allow POST instead of 404; a POST
+without a content type is 415), test_api_security (POST /runs removed from the "does not
+exist yet" list; the development-mode check now uses DELETE /history). Nothing weakened.
+A cleanup detail worth knowing: tests that interrupt a job must wait for the abandoned
+worker thread (aether-job-*), otherwise it writes into the next test's temp folders.
 
 --------------------------------------------------------------------------------
-4. FILES (nothing staged, committed or pushed)
+4. LIMITATIONS AND NOT VERIFIED
 --------------------------------------------------------------------------------
-New: aether_api/observed_store.py, tests/test_observed_store.py. Modified: README.md,
-docs/phase-3-api-write-architecture.md, AETHER_DEVELOPMENT_LOG.txt.
+  * No live server was started (uvicorn) for this task; the endpoint is covered through
+    FastAPI's TestClient only. No mutation campaign was run for the new code.
+  * Read-only mode still constructs the in-memory JobRegistry object (empty, never used by a
+    write; it only supplies instance_id to /health). It creates NO filesystem state: jobs.py
+    imports no filesystem module (014.2 static guard test), and the read-only test shows an
+    unchanged directory snapshot with no lock folder. No refactoring was done or is needed.
+  * GET /runs/{id} does not yet show active_job, stale or approval_pending_resume, and the
+    JobSummary schema does not exist yet (approve and reject tasks).
+  * The registry limits are per API process (run one server). Idempotency keys and jobs
+    live in memory and are lost on restart.
+  * A request holds its thread for up to 2 s waiting for the first save (FastAPI thread
+    pool; at most two jobs exist, so this is bounded).
+  * Gate G1 ("safe for concurrent Streamlit and API use") is still NOT met: approve and
+    reject over the API, the Streamlit-versus-API concurrency suite and the README
+    statement are still to do. The AI planner path was tested with a fake planner only.
+  * Windows only verified. Pending from 014.2: the M0/M16 mutation re-run.
 
 --------------------------------------------------------------------------------
-5. OWNER DECISIONS AND PROJECT STATE (carried over)
+5. FILES (nothing staged, committed or pushed)
+--------------------------------------------------------------------------------
+New: aether_api/planning.py, tests/test_api_create_run.py. Modified: aether_api/__main__.py,
+app.py, errors.py, routers/__init__.py, routers/config.py, routers/health.py,
+routers/runs.py, schemas.py, security.py; tests/test_api_basic.py, test_api_contract.py,
+test_api_errors.py, test_api_jobs_endpoint.py, test_api_security.py; README.md,
+docs/phase-3-api-write-architecture.md (section 8.4 note), AETHER_DEVELOPMENT_LOG.txt.
+
+--------------------------------------------------------------------------------
+6. OWNER DECISIONS AND PROJECT STATE (carried over)
 --------------------------------------------------------------------------------
 Phase 3 architecture (docs/phase-3-api-write-architecture.md, revision 2) approved with
 decisions D1-D23 (D1 ObservedRunStore with protective tests; D2 approve as a background
-job, record first; D5/D21 Streamlit decision locking, done in 014.8; D17 lock hand-off to
-the job; D19 planning holds no run lock; D20 shared stdlib-only aether/runlock.py; D22
-writes on by default with --read-only (405 writes_disabled); D23 instance_id; no queue; no
-job cancellation; Idempotency-Key on POST /runs and approve; limits 2 jobs, 1 AI job, 1 h
-TTL, 200 finished; no per-launch token). Extra requirements: repeated rejection must not
-overwrite the first decision; old job ids must not be confusable with current ones; verify
-lock hand-off between threads and processes on Windows (done); never hold the registry
-mutex across I/O or AI calls; preserve the Streamlit app and read-only API contracts.
-Implementation order so far: 014.2 job registry (done), 014.3 run lock (done), 014.8
-Streamlit decision locking (done), ObservedRunStore (this, the owner's "014.4"). Still to
-do: write-ready security and contract (read-only gate, method allow-list, JSON-only, size
-cap, health.instance_id), POST /runs, approve and reject, DELETE /history and the release
-gate. Do not combine them.
+job, record first; D5/D21 Streamlit decision locking; D17 lock hand-off to the job; D19
+planning holds no run lock; D20 shared stdlib-only aether/runlock.py; D22 writes on by
+default with --read-only (405 writes_disabled); D23 instance_id; no queue; no job
+cancellation; Idempotency-Key on POST /runs and approve; limits 2 jobs, 1 AI job, 1 h TTL,
+200 finished; no per-launch token). Extra requirements: repeated rejection must not
+overwrite the first decision; old job ids must not be confusable with current ones; never
+hold the registry mutex across I/O or AI calls; preserve the Streamlit app and read-only
+API contracts.
+Implementation so far: 014.2 job registry, 014.3 run lock, 014.8 Streamlit decision
+locking, observed run store (owner's 014.4), POST /runs (this). Still to do: approve and
+reject (with RunView.active_job / stale / approval_pending_resume), DELETE /history and the
+release gate G1. Do not combine them. (The architecture table's "014.4 write-ready
+security and contract" content was built here, in the guard, for POST /runs only.)
 Product decisions: D1 Ollama default provider; D2 Docker preferred sandbox; D3 keep
 Streamlit until React reaches parity; D4 SQLite as the future central store. React
-architecture approved (2026-11-25). Not implemented: React UI, write endpoints, job
-creation, SQLite, Docker sandbox, new agents.
+architecture approved (2026-11-25). Not implemented: React UI, approve and reject over the
+API, SQLite, Docker sandbox, new agents.
 Done: Phase 0 (003-007), tests (008-010), K40 (011), read-only API (012, c593998),
 history hardening (013, 20c4cea), history read fix (04fd5f5), architecture (014.1), job
-registry (014.2, d76d656), license and README (6531a55), run lock (014.3, 74b869f),
-Streamlit decision locking (014.8, 9e0cc3b), observed run store (this).
+registry (014.2), license and README (6531a55), run lock (014.3), Streamlit decision
+locking (014.8), observed run store (6f136db), POST /runs (this).
 Known issues (behaviour unchanged by owner decision): K34 tests use Streamlit internals;
 K35 a saved run whose context cannot be loaded opens silently in Streamlit; K36 a damaged
 history.json looks empty in Streamlit; K37 real-data check is metadata only; K38 a partial
@@ -146,9 +164,7 @@ temp name; POSIX lock branch not run on a real POSIX system; Streamlit "Delete a
 wrapped in a try. Three early commits carry a personal author email (not rewritten).
 
 --------------------------------------------------------------------------------
-6. NEXT STEP
+7. NEXT STEP
 --------------------------------------------------------------------------------
-Owner review of this task (and, if wanted, the mutation checks listed in section 3).
-Then the write-ready security and contract task (health.instance_id, read-only gate,
-method allow-list), followed by POST /runs, which will use ObservedRunStore to return the
-run id at once.
+Owner review of POST /runs. Then approve and reject over the API (run lease hand-off to the
+Developer job, RunView additions), then DELETE /history and the G1 release gate.

@@ -11,7 +11,9 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from aether_api import repository as repo
-from aether_api.jobs import JobNotFound
+from aether_api.jobs import (
+    AdmissionError, IdempotencyKeyReused, JobNotFound, JobsShuttingDown, JobStartFailed, PlannerBusy, RunBusy, TooManyJobs,
+)
 from aether_api.presenters import InvalidOverride, scrub
 
 # domain exception -> (HTTP status, error code, default message)
@@ -26,7 +28,8 @@ DOMAIN_ERRORS = {
     repo.FileNotText: (422, "file_not_text", "The file is not valid UTF-8 text."),
     InvalidOverride: (422, "invalid_override", "That template cannot be chosen for this requirement."),
 }
-HTTP_CODES = {404: ("not_found", "No such API resource."), 405: ("method_not_allowed", "This API is read-only: only GET is supported.")}
+HTTP_CODES = {404: ("not_found", "No such API resource."),
+              405: ("method_not_allowed", "This method is not supported on this path (see the Allow header).")}
 
 
 def error_response(status: int, code: str, message: str, details=None, headers: dict | None = None) -> JSONResponse:
@@ -53,6 +56,23 @@ async def _job_not_found(request: Request, error: JobNotFound) -> JSONResponse:
     return error_response(404, "job_not_found", "There is no job with this id.", details)
 
 
+# admission refusals (docs/phase-3-api-write-architecture.md, 6.2 and 8.6): (status, fixed message, Retry-After seconds)
+ADMISSION_ERRORS = {
+    JobsShuttingDown: (503, "The server is stopping and is not starting new work.", 5),
+    TooManyJobs: (429, "Too many operations are running. Try again shortly.", 2),
+    PlannerBusy: (429, "The local AI planner is already busy. Try again shortly.", 5),
+    RunBusy: (409, "This run already has an operation in progress.", None),
+    IdempotencyKeyReused: (422, "This Idempotency-Key was already used with a different request.", None),
+    JobStartFailed: (503, "The background job could not be started. Nothing was changed.", None),
+}
+
+
+async def _admission_refused(request: Request, error: AdmissionError) -> JSONResponse:
+    status, message, retry_after = ADMISSION_ERRORS.get(type(error), (503, "The request could not be accepted.", None))
+    headers = None if retry_after is None else {"Retry-After": str(retry_after)}
+    return error_response(status, error.code, message, getattr(error, "details", None), headers)
+
+
 async def _validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
     details = [{"location": ".".join(str(part) for part in item["loc"]), "message": item["msg"]}
                for item in error.errors()]  # the offending input is deliberately not echoed back
@@ -73,6 +93,7 @@ def install_error_handlers(app: FastAPI) -> None:
         app.add_exception_handler(exception, _domain_handler(status, code, default))
     app.add_exception_handler(repo.HistoryUnavailable, _history_unavailable)
     app.add_exception_handler(JobNotFound, _job_not_found)
+    app.add_exception_handler(AdmissionError, _admission_refused)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _unexpected)

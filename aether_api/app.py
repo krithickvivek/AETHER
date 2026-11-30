@@ -29,9 +29,11 @@ def create_app(settings: SecuritySettings | None = None, repository: RunReposito
         title="AETHER API", version=API_VERSION, openapi_url=f"{API_PREFIX}/openapi.json",
         docs_url=None, redoc_url=None,  # the bundled docs pages load scripts from a CDN; this API stays offline
         description="API over AETHER's saved runs, history, generated files and background jobs. Phase 3 is adding "
-                    "write operations step by step; so far every endpoint is a read.",
+                    "write operations step by step; so far one endpoint writes (POST /runs, which starts planning) and "
+                    "every other endpoint is a read.",
         lifespan=lifespan,
     )
+    app.state.settings = settings
     app.state.repository = repository or FileRunRepository()
     app.state.jobs = job_registry or JobRegistry()   # one registry per app = per server instance (its instance_id)
     app.state.ollama_cache = StatusCache()
