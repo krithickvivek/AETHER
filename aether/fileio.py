@@ -10,6 +10,8 @@ Used by the run history (aether_ui/history.py) and by RunStore (aether/context.p
   exclusive_lock     A cross-process, cross-thread mutual-exclusion lock on a sidecar lock file. It uses an OS
                      byte-range lock (msvcrt on Windows, fcntl elsewhere), which the operating system releases
                      when the holder dies, so a crash can never leave a stale lock behind.
+  acquire_lock       The same lock as an explicit acquire/release pair: it returns a FileLock whose release() is
+                     idempotent and can be called from any thread (aether/runlock.py uses it to hand a lock over).
 
 Nothing here knows about history or runs. The constants are module-level so tests can shorten them.
 """
@@ -21,6 +23,7 @@ import sys
 import threading
 import time
 import uuid
+import warnings
 from pathlib import Path
 from typing import Callable, TypeVar
 
@@ -103,13 +106,54 @@ def _thread_lock(key: str) -> threading.Lock:
         return _THREAD_LOCKS.setdefault(key, threading.Lock())
 
 
-@contextlib.contextmanager
-def exclusive_lock(lock_path: Path, timeout: float | None = None):
-    """Hold an exclusive lock on `lock_path` (a sidecar file, created if needed) for the `with` block.
+class FileLock:
+    """An exclusive lock that is HELD (returned by acquire_lock). release() is idempotent and may be called from ANY
+    thread, which is what lets one thread take a lock and a different thread give it back (a hand-off).
 
-    Threads of this process queue on a thread lock; other processes are kept out by the OS lock. Raises LockTimeout
-    if the lock is not free within `timeout` seconds (default LOCK_TIMEOUT), or another OSError if the lock file
-    cannot be created or opened. The folder must exist."""
+    The lock is two things: a per-process thread lock (a plain threading.Lock, which any thread may release) and an
+    OS byte-range lock tied to this object's open file handle. Closing the handle releases the OS lock, and the
+    operating system does the same if the process dies, so a crash cannot leave a stale lock behind."""
+
+    def __init__(self, path: Path, thread_lock: threading.Lock, handle):
+        self.path = path
+        self._thread_lock = thread_lock
+        self._handle = handle
+        self._guard = threading.Lock()  # makes concurrent release() calls take turns; held only while releasing
+        self._released = False
+
+    @property
+    def released(self) -> bool:
+        return self._released
+
+    def release(self) -> bool:
+        """Release the lock. Returns True if this call released it, False if it was already released."""
+        with self._guard:
+            if self._released:
+                return False
+            self._released = True
+            handle, self._handle = self._handle, None
+            try:
+                with contextlib.suppress(OSError):
+                    _unlock(handle)
+                with contextlib.suppress(OSError):
+                    handle.close()  # also releases the OS lock
+            finally:
+                self._thread_lock.release()
+            return True
+
+    def __del__(self):  # a safety net for a lock that was never released; that is a bug in the caller
+        if not getattr(self, "_released", True):
+            warnings.warn(f"Lock on {self.path} was garbage collected without being released", ResourceWarning,
+                          stacklevel=2)
+            with contextlib.suppress(Exception):
+                self.release()
+
+
+def acquire_lock(lock_path: Path, timeout: float | None = None) -> FileLock:
+    """Take an exclusive lock on `lock_path` (a sidecar file, created if needed) and return it HELD. The caller must
+    call release() when done (calling it again is harmless). Raises LockTimeout if the lock is not free within
+    `timeout` seconds (default LOCK_TIMEOUT), or another OSError if the lock file cannot be created or opened.
+    The folder must exist. Nothing is held when an exception is raised."""
     lock_path = Path(lock_path)
     deadline = time.monotonic() + (LOCK_TIMEOUT if timeout is None else timeout)
     thread_lock = _thread_lock(os.path.normcase(os.path.abspath(lock_path)))
@@ -128,12 +172,24 @@ def exclusive_lock(lock_path: Path, timeout: float | None = None):
                     if time.monotonic() >= deadline:
                         raise LockTimeout("Another program is still using this file.") from error
                     time.sleep(LOCK_POLL)
-            try:
-                yield
-            finally:
-                with contextlib.suppress(OSError):
-                    _unlock(handle)
-        finally:
-            handle.close()  # also releases the OS lock
-    finally:
+        except BaseException:
+            handle.close()
+            raise
+    except BaseException:
         thread_lock.release()
+        raise
+    return FileLock(lock_path, thread_lock, handle)
+
+
+@contextlib.contextmanager
+def exclusive_lock(lock_path: Path, timeout: float | None = None):
+    """Hold an exclusive lock on `lock_path` (a sidecar file, created if needed) for the `with` block.
+
+    Threads of this process queue on a thread lock; other processes are kept out by the OS lock. Raises LockTimeout
+    if the lock is not free within `timeout` seconds (default LOCK_TIMEOUT), or another OSError if the lock file
+    cannot be created or opened. The folder must exist."""
+    lock = acquire_lock(lock_path, timeout)
+    try:
+        yield
+    finally:
+        lock.release()

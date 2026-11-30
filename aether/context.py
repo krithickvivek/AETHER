@@ -202,6 +202,12 @@ class RunStore:
     def workspace_dir(self, run_id: str) -> Path:
         return self.run_dir(run_id) / "workspace"
 
+    def lock_path(self, run_id: str) -> Path:
+        """Where the per-run lock file lives (see aether/runlock.py): <runs folder>/.locks/<run id>.lock, never inside a
+        run's own folder. Nothing is created here. `.locks` has no context.json, so list_runs ignores it, and no run id
+        can be named `.locks` (ids are letters and digits only)."""
+        return self.root / ".locks" / f"{self.run_dir(run_id).name}.lock"
+
     def save(self, context: ProjectContext) -> Path:
         folder = self.run_dir(context.run_id)
         folder.mkdir(parents=True, exist_ok=True)
