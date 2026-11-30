@@ -187,7 +187,7 @@ ollama pull llama3.2:1b
 python -m unittest discover -s tests -v
 ```
 
-The suite has 735 tests (250 of them test the web API, which needs `requirements-api.txt`) and takes between one and two minutes.
+The suite has 765 tests (250 of them test the web API, which needs `requirements-api.txt`) and takes between one and two minutes.
 
 - The web interface is tested without a browser using Streamlit's `AppTest`. Those tests are skipped if Streamlit is not installed.
 - Tests use temporary folders for history, runs and generated files, so they never touch your real data.
@@ -233,6 +233,7 @@ aether_api/                 Read-only web API (FastAPI) over the same core: no a
   repository.py             Reads runs, history and files through RunStore / history / Workspace
   presenters.py, schemas.py Response models (the API contract) and the mapping from core objects
   jobs.py                   In-memory registry of background jobs (standard library only; nothing starts jobs yet)
+  observed_store.py         A RunStore that reports when a new run is first saved (the API will use it to learn a run id early; not used yet)
   routers/                  health, config, history, runs, files, jobs
 docs/                       Planning documents (react-frontend-plan.md, phase-3-api-write-architecture.md)
 
