@@ -15,6 +15,7 @@ from aether.context import ProjectContext, RunStore
 from aether.developer import DeveloperAgent
 from aether.manager import ManagerAgent
 from aether.models import Plan, PlanStep, TaskBrief
+from aether.runlock import RunLockBusy, acquire_run_lock  # noqa: F401 (RunLockBusy is re-exported for app.py)
 from aether.schema import (
     KIND_RUN_RESULT, SCHEMA_VERSION, VERSION_KEY, SchemaError, brief_from_dict, build, check_items, check_type,
     plan_from_dict, upgrade,
@@ -131,14 +132,55 @@ def project_agents(store: RunStore) -> list:
     return [PlannerAgent(RuleBasedPlanner()), DeveloperAgent(store)]
 
 
+class RunStateChanged(ValueError):
+    """The run was decided (or otherwise changed) by someone else since the caller last looked at it. Nothing was
+    written. `context` is the fresh state read from disk, for the caller to show instead of its stale copy."""
+
+    def __init__(self, message: str, context: ProjectContext):
+        super().__init__(message)
+        self.context = context
+
+
+class RunUnreadable(RuntimeError):
+    """The saved run could not be read under the lock, so no decision was made (and nothing was written)."""
+
+
+def _require_undecided(fresh: ProjectContext) -> None:
+    decisions = [a for a in fresh.approvals if a.checkpoint == "A"]
+    if decisions:
+        raise RunStateChanged(f"This run was already {decisions[-1].decision} (in another window or program).", fresh)
+    if fresh.status != AWAITING_APPROVAL:
+        raise RunStateChanged(f"This run is no longer waiting for approval (it is {fresh.status}).", fresh)
+
+
 def decide_plan(context: ProjectContext, approved: bool, store: RunStore, note: str = "",
-                override: str = "") -> ProjectContext:
+                override: str = "", lock_timeout: float | None = None) -> ProjectContext:
     """Checkpoint A: record the user's decision, then generate files (approved) or cancel (rejected).
+
+    The whole decision runs under the run's lock (aether.runlock), so another window, another Streamlit session or
+    the API cannot decide the same run at the same time. Under the lock the run is RELOADED from disk and checked
+    again, and the decision is applied to that fresh state, never to the caller's copy, which may be stale:
+      * RunLockBusy      another operation holds the lock for longer than `lock_timeout` (default 5 s); nothing written.
+      * RunStateChanged  the run is no longer awaiting approval, or already has a decision; nothing written. Its
+                         `context` is the fresh state.
+      * RunUnreadable    the saved run could not be read; nothing written.
+    Returns the decided context: the object passed in, updated from the fresh state, exactly as before. The lock is
+    released on every path, and before the caller's object is touched.
 
     `override` is a template key the user explicitly chose when no template fitted automatically."""
     manager = ManagerAgent(planner=RuleBasedPlanner(), log=lambda message: None)
-    manager.approve(context, "A", approved, note, store, choice=override)
-    return manager.resume(context, project_agents(store), store)
+    with acquire_run_lock(store, context.run_id, lock_timeout, owner="streamlit"):
+        try:
+            fresh = store.load(context.run_id)
+        except (OSError, SchemaError) as error:
+            raise RunUnreadable(f"The saved run could not be read, so no decision was made "
+                                f"({type(error).__name__}).") from error
+        _require_undecided(fresh)
+        manager.approve(fresh, "A", approved, note, store, choice=override)
+        decided = manager.resume(fresh, project_agents(store), store)
+    for item in fields(context):  # as before, the caller's own object now shows the decision (it was stale: replace it)
+        setattr(context, item.name, getattr(decided, item.name))
+    return context
 
 
 CURRENT, PENDING = "current", "pending"  # progress statuses, alongside DONE and FAILED

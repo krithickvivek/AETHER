@@ -61,7 +61,7 @@ Agents never change the shared context directly: they return results, and the Ma
 ## Features
 
 - **Requirement → plan.** A phased plan (Requirements, Design, Setup, Implementation, Testing, Documentation). With the rule-based planner, each step is tagged with the rule that added it.
-- **Checkpoint A (human approval).** The run pauses before any file is written. You see the template that would be used, how well it fits, and which file carries out which plan step, then approve or reject.
+- **Checkpoint A (human approval).** The run pauses before any file is written. You see the template that would be used, how well it fits, and which file carries out which plan step, then approve or reject. A run can be decided only once: if it was already decided in another browser window or program, the web interface shows a warning and the run's current state instead of deciding it a second time.
 - **Conservative template selection.** A template is chosen only when the requirement names its project type (for example "to-do", "library" or "calculator") and the template supports at least as many of the requested features as it lacks. Ambiguous requirements and poor fits are not built automatically. You can still force a template through an explicit, acknowledged override, which is recorded in the activity log.
 - **Generated project files.** Written to a separate folder outside AETHER, each with a SHA-256 checksum and the plan steps it covers. The file viewer warns if a file changed on disk afterwards.
 - **Honest activity log.** Every status shown comes from what really happened in the run, including approvals, fallbacks and failures.
@@ -187,7 +187,7 @@ ollama pull llama3.2:1b
 python -m unittest discover -s tests -v
 ```
 
-The suite has 656 tests (250 of them test the web API, which needs `requirements-api.txt`) and takes between one and two minutes.
+The suite has 735 tests (250 of them test the web API, which needs `requirements-api.txt`) and takes between one and two minutes.
 
 - The web interface is tested without a browser using Streamlit's `AppTest`. Those tests are skipped if Streamlit is not installed.
 - Tests use temporary folders for history, runs and generated files, so they never touch your real data.
@@ -219,6 +219,7 @@ aether/                     Core library (no UI)
   developer.py              DeveloperAgent: Checkpoint A preview and template generation
   workspace.py              Workspace: the only safe way to write project files (path checks, size limits)
   fileio.py                 Atomic file writes, retrying reads and a cross-process lock (used by history and RunStore)
+  runlock.py                Per-run lock (one writer at a time per run) that can be handed from one thread to another; the web interface takes it when you approve or reject a plan
   templates/                The three project templates (*.tmpl) and the template-fit rules
 
 aether_ui/                  Web interface helpers
