@@ -134,6 +134,18 @@ Protective tests (they fail loudly if the order ever changes):
 5. **Degraded path:** a store whose first save blocks beyond the wait gives `202` with `run_id: null`, and the job later reports it.
 6. **Mutation check (scratch copy):** move the first save after the planner in the core copy: tests 1 and 2 must fail.
 
+**Implemented (owner's task number 014.4).** `aether_api/observed_store.py`: `ObservedRunStore(root=None, *, on_new_run=None, observer=None)`
+subclasses `RunStore` and overrides only `save()`. `on_new_run(run_id)` fires once per run that was NEW when the store first tried to save it
+(decided by whether `context.json` existed at the first attempt and remembered, so a first save that fails half way and is retried still
+counts as new), strictly after `super().save()` succeeded; a failed save publishes nothing. `observer(context)` fires after every
+successful save (live progress later). `run_id`, `new_run_ids` and `wait_for_run_id(timeout)` let another thread learn the id (an Event,
+set after the callback). Callback exceptions are logged and ignored. The internal mutex is a leaf (two small dicts, never held across
+I/O, a callback or a wait); the store takes no run lock and no history lock, so it cannot deadlock with an approve job that holds a run
+lease. Tests 1, 3 (same id in the job, the store and the final context), 4 and 5 (a failed first save leaves the job with `run_id` null)
+are in `tests/test_observed_store.py` (30 tests, including real `JobRegistry` jobs with a gated planner). The HTTP parts of tests 2
+and 5 wait for `POST /runs`. Numbering: this was delivered as task 014.4; the table's "014.4 write-ready security and contract" row
+(read-only gate, method allow-list, JSON-only, size cap, `health.instance_id`) is still to do and keeps that content.
+
 ---------------------------------------------------------------------------------------------------
 
 ## 5. Run lifecycle
