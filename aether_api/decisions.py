@@ -1,0 +1,263 @@
+"""Approve or reject the plan at Checkpoint A over the API (Task 014.6).
+
+No decision logic is written here. The core records decisions (ManagerAgent.approve / resume) and the Streamlit path
+already wraps them in the run lock, a reload and a re-check (aether_ui.workflow.decide_plan). This module adds what an API
+needs on top: the HTTP-shaped refusals, the background job for the Developer, and the hand-off of the run lock to it.
+
+  reject   synchronous. decide_plan(approved=False): lock, reload, re-check, record the rejection, cancel the run.
+  approve  1. lock-free pre-checks (a job already holds the run? state? does a template fit?), 2. the run lock (5 s),
+           3. RELOAD and re-check under the lock, 4. submit the job with the lock HANDED to it (no gap in which another
+           window could decide), 5. the job records the approval, runs the Developer (ManagerAgent.resume) and releases the
+           lock in a `finally`. If the registry refuses the job (too many jobs, shutting down, the run is busy), nothing was
+           recorded and the lock is released. If the job fails, the lock is released and the run is still resumable.
+A run whose approval was recorded but whose Developer never finished (a crash, a shutdown) is `approval_pending_resume`:
+approving it again only RESUMES; a second approval is never recorded.
+"""
+
+import threading
+from datetime import datetime, timedelta
+from typing import Optional
+
+from aether.context import AWAITING_APPROVAL, RunStore
+from aether.developer import preview
+from aether.manager import ManagerAgent
+from aether.planner import RuleBasedPlanner
+from aether.runlock import RunLockBusy, RunLockUnavailable, RunLease, acquire_run_lock
+from aether.schema import SchemaError
+from aether_api import API_PREFIX, repository as repo, schemas
+from aether_api.jobs import JobFailure, JobOutcome, JobRegistry, JobSnapshot, RunBusy
+from aether_api.observed_store import ObservedRunStore
+from aether_api.planning import progress_of, request_hash
+from aether_api.presenters import (
+    InvalidOverride, display_path, run_view, scrub, synthesize_result,
+)
+from aether_ui import workflow
+from aether_ui.workflow import project_agents
+
+STALE_AFTER = timedelta(minutes=15)
+RECORD_WAIT_SECONDS = 5.0   # how long the request waits for the job to record the approval before it answers
+STORAGE_MESSAGE = "The data could not be read from disk."
+
+
+class NotWaitingForApproval(Exception):
+    """The run cannot be decided: it is not at Checkpoint A, or it was already decided. Nothing was written."""
+
+    def __init__(self, status: str, decision: Optional[str]):
+        super().__init__("This run is not waiting for approval.")
+        self.details = {"status": status, "decision": decision}
+
+
+class NoTemplateFits(Exception):
+    def __init__(self, reason: str):
+        super().__init__("No template clearly fits this requirement, so it cannot be approved as it is.")
+        self.details = {"reason": reason}
+
+
+class OverrideNotAcknowledged(Exception):
+    def __init__(self):
+        super().__init__("A template override must be acknowledged (acknowledged: true).")
+        self.details = None
+
+
+# ------------------------------------------------------------------ reading a run with its job state
+
+def decision_of(context) -> Optional[str]:
+    """'approved' or 'rejected' if Checkpoint A has a decision, else None."""
+    decisions = [a.decision for a in context.approvals if a.checkpoint == "A"]
+    return decisions[-1] if decisions else None
+
+
+def is_stale(context, job: Optional[JobSnapshot], now: Optional[datetime] = None) -> bool:
+    """Still `running`, no job working on it, and nothing recorded for 15 minutes (a planning job that died with the server)."""
+    if context.status != "running" or job is not None:
+        return False
+    last = context.events[-1].time if context.events else context.created_at
+    try:
+        return (now or datetime.now()) - datetime.fromisoformat(last) > STALE_AFTER
+    except ValueError:
+        return False
+
+
+def with_job_state(view: schemas.RunView, context, job: Optional[JobSnapshot]) -> schemas.RunView:
+    """Add what the API knows beyond the saved run: the job working on it, an approval waiting to be resumed, staleness."""
+    pending = context.status == AWAITING_APPROVAL and decision_of(context) == "approved"
+    view.active_job = None if job is None else schemas.JobSummary(
+        job_id=job.job_id, kind=job.kind, state=job.state, status_url=f"{API_PREFIX}/jobs/{job.job_id}")
+    view.approval_pending_resume = pending
+    view.stale = is_stale(context, job)
+    if job is not None:
+        reason = "The Developer is generating the project files." if job.kind == "approve" \
+            else "The plan is still being created."
+        view.actions = schemas.Actions(can_approve=False, can_reject=False, can_override=False, disabled_reason=reason)
+    elif pending:  # approving again only resumes; rejecting an approved plan is refused
+        view.actions = schemas.Actions(can_approve=True, can_reject=False, can_override=False, disabled_reason=None)
+    if pending and len(view.progress) == 4:
+        view.progress[2] = schemas.ProgressStepView(title="Approval", status="done", detail="Approved")
+        view.progress[3] = schemas.ProgressStepView(title="Generated files", status="current" if job else "pending", detail="")
+    return view
+
+
+def load_run_view(repository: repo.RunRepository, jobs: JobRegistry, run_id: str, context=None) -> schemas.RunView:
+    """One stored run as the API shows it (the same view GET /runs/{id} returns), with its job state."""
+    context = context or repository.load_run(run_id)  # 404 / 422 / 503 happen here
+    snapshot = repository.snapshot_for_run(run_id)
+    folder = repository.runs_folder()
+    workspace_display = display_path(folder.root / context.run_id / "workspace") if folder.valid else None
+    view = run_view(source="run", result=synthesize_result(context, snapshot), context=context, context_state="ok",
+                    folder_valid=folder.valid, snapshot=snapshot,
+                    workspace_exists=repository.workspace_exists(context.run_id), workspace_display=workspace_display)
+    return with_job_state(view, context, jobs.active_job_for_run(context.run_id))
+
+
+# ------------------------------------------------------------------ checks shared by approve and reject
+
+def _check_waiting(context) -> None:
+    decision = decision_of(context)
+    if decision == "rejected" or context.status != AWAITING_APPROVAL or context.brief is None or context.plan is None:
+        raise NotWaitingForApproval(context.status, decision)
+
+
+def _check_approvable(context, override: Optional[str], acknowledged: bool) -> None:
+    """The template guard the Streamlit page applies by disabling its buttons: only a template that clearly fits, or an
+    explicit, acknowledged choice of one of the candidates, may be built."""
+    if override is not None and not acknowledged:
+        raise OverrideNotAcknowledged()
+    plan_preview = preview(context)
+    choice = plan_preview.choice
+    if override is not None:
+        if choice.template is not None or override not in {t.key for t in choice.candidates}:
+            raise InvalidOverride("That template cannot be chosen for this run.")
+    elif plan_preview.template is None:
+        raise NoTemplateFits(scrub(choice.reason) or "No template clearly fits this requirement.")
+
+
+def _active_job_check(jobs: JobRegistry, run_id: str) -> None:
+    active = jobs.active_job_for_run(run_id)
+    if active is not None:
+        raise RunBusy(active.job_id)
+
+
+def _load_fresh(store: RunStore, run_id: str):
+    try:
+        return store.load(run_id)
+    except FileNotFoundError as error:
+        raise repo.RunNotFound() from error
+    except SchemaError as error:
+        raise repo.RunUnreadable() from error
+    except OSError as error:
+        raise repo.StorageUnavailable() from error
+
+
+def _store(repository: repo.RunRepository) -> RunStore:
+    folder = repository.runs_folder()
+    if not folder.valid:
+        raise repo.RunsFolderInvalid()
+    return RunStore(folder.root)
+
+
+# ------------------------------------------------------------------ reject
+
+def reject_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str, note: str) -> schemas.RunView:
+    """Record the rejection and cancel the run, synchronously: nothing long runs, so there is no job."""
+    store = _store(repository)
+    context = repository.load_run(run_id)
+    _active_job_check(jobs, run_id)
+    _check_waiting(context)
+    try:
+        decided = workflow.decide_plan(context, approved=False, store=store, note=note)  # lock, reload, re-check, decide
+    except workflow.RunLockBusy as error:
+        raise RunBusy(None) from error
+    except workflow.RunStateChanged as changed:
+        raise NotWaitingForApproval(changed.context.status, decision_of(changed.context)) from changed
+    except workflow.RunUnreadable as error:
+        raise repo.RunUnreadable() from error
+    except RunLockUnavailable as error:
+        raise repo.StorageUnavailable() from error
+    return load_run_view(repository, jobs, run_id, decided)
+
+
+# ------------------------------------------------------------------ approve
+
+class ApproveJob:
+    """The background half of an approval: record it (unless it is already recorded), run the Developer, release the lock."""
+
+    def __init__(self, root, context, lease: RunLease, note: str, override: Optional[str], resume_only: bool):
+        self.root, self.context, self.lease = root, context, lease
+        self.note, self.override, self.resume_only = note, override, resume_only
+        self.recorded = threading.Event()   # set once the approval is durable (or has failed): the request may answer
+        self.record_failed = False
+        self._job_context = None
+
+    def _saved(self, context) -> None:
+        stage, steps, count, last = progress_of(context)
+        self._job_context.set_progress(stage, steps, count, last)
+
+    def work(self, ctx) -> JobOutcome:
+        self._job_context = ctx
+        try:
+            store = ObservedRunStore(self.root, observer=self._saved)
+            manager = ManagerAgent(planner=RuleBasedPlanner(), log=lambda message: None)
+            if not self.resume_only:
+                try:
+                    manager.approve(self.context, "A", True, self.note, store, choice=self.override or "")
+                except OSError as error:
+                    self.record_failed = True  # nothing durable: the run is exactly as it was
+                    raise JobFailure("storage_unavailable", STORAGE_MESSAGE) from error
+            self.recorded.set()
+            manager.resume(self.context, project_agents(store), store)
+            return JobOutcome(run_status=self.context.status, ok=True, files_count=len(self.context.files))
+        finally:
+            self.recorded.set()
+            self.lease.release()  # the request's own handle was handed off, so this is the only release that matters
+
+
+def approve_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str, body: schemas.ApproveRequest,
+                idempotency_key: Optional[str] = None) -> tuple[schemas.RunView, JobSnapshot, bool]:
+    """Returns (the run as it now is, the job, replayed). Raises the API's refusals; nothing is recorded on any of them."""
+    store = _store(repository)
+    key = None if idempotency_key is None else f"POST approve:{idempotency_key}"
+    digest = request_hash(run_id, f"{body.note}|{body.override}|{body.acknowledged}")
+
+    def replay() -> Optional[JobSnapshot]:
+        return None if key is None else jobs.find_replay("approve", run_id, key, digest)
+
+    original = replay()
+    if original is not None:
+        return load_run_view(repository, jobs, run_id), original, True
+
+    context = repository.load_run(run_id)  # lock-free pre-checks: cheap early refusals
+    _active_job_check(jobs, run_id)
+    _check_waiting(context)
+    if decision_of(context) is None:
+        _check_approvable(context, body.override, body.acknowledged)
+
+    try:
+        lease = acquire_run_lock(store, run_id, owner="request")
+    except RunLockBusy as error:
+        raise RunBusy(None) from error
+    except RunLockUnavailable as error:
+        raise repo.StorageUnavailable() from error
+    job: Optional[ApproveJob] = None
+    try:
+        original = replay()  # a simultaneous request with the same key may have won the lock first
+        if original is not None:
+            return load_run_view(repository, jobs, run_id), original, True
+        context = _load_fresh(store, run_id)  # RELOAD under the lock and decide on the fresh state
+        _check_waiting(context)
+        resume_only = decision_of(context) == "approved"
+        if not resume_only:
+            _check_approvable(context, body.override, body.acknowledged)
+        job = ApproveJob(store.root, context, lease.hand_off("job"), body.note, body.override, resume_only)
+        admission = jobs.submit("approve", job.work, run_id=run_id, idempotency_key=key, request_hash=digest)
+    except BaseException:
+        if job is not None:
+            job.lease.release()  # the job never started: give the lock back
+        raise
+    finally:
+        lease.release()  # a no-op once handed off; the job releases its own handle
+
+    job.recorded.wait(RECORD_WAIT_SECONDS)
+    if job.record_failed:
+        raise repo.StorageUnavailable()
+    snapshot = jobs.get(admission.job.job_id) or admission.job
+    return load_run_view(repository, jobs, run_id), snapshot, False

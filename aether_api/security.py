@@ -27,6 +27,7 @@ MAX_BODY_BYTES = 16 * 1024  # every request body, in bytes (the requirement itse
 # (method, path pattern): the only non-GET routes that exist. Everything else is 405 method_not_allowed.
 WRITE_ROUTES = (
     ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/runs$")),
+    ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/runs/[^/]+/(?:approve|reject)$")),
 )
 
 

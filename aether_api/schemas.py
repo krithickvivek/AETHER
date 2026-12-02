@@ -8,7 +8,7 @@ TypeScript generation from /api/v1/openapi.json. Timestamps are the core's naive
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 HistoryFileState = Literal["ok", "missing", "damaged", "unreadable"]   # missing = no file yet (a healthy, empty history)
 ContextState = Literal["ok", "missing", "unreadable"]
@@ -168,6 +168,19 @@ class Actions(BaseModel):
 
 # ------------------------------------------------------------------ run view
 
+JobKind = Literal["plan", "approve"]
+JobState = Literal["queued", "running", "succeeded", "failed", "interrupted"]   # "queued" is reserved, never produced
+
+
+class JobSummary(BaseModel):
+    """A job in one line: enough for a client to poll it."""
+
+    job_id: str
+    kind: JobKind
+    state: JobState
+    status_url: str
+
+
 class RunView(BaseModel):
     """One run: from its stored context (source "run") or from a history snapshot (source "snapshot")."""
 
@@ -199,6 +212,10 @@ class RunView(BaseModel):
     warnings: list[str]              # things the loader noticed but tolerated, e.g. unknown fields
     stages: list[StageView] | None   # a snapshot's stages, shown when there is no stored run
     manager_log: list[str] | None    # only from a history snapshot
+    # Derived while a run is being worked on (Task 014.6); the defaults keep every other use of this model unchanged.
+    active_job: JobSummary | None = None      # the job planning this run or generating its files, if one is running
+    approval_pending_resume: bool = False     # approved and recorded, but the Developer has not finished (resume = approve again)
+    stale: bool = False                       # still "running" with no job and no activity for 15 minutes
 
 
 # ------------------------------------------------------------------ history
@@ -287,8 +304,6 @@ class FileListResponse(BaseModel):
 
 # ------------------------------------------------------------------ jobs (task 014.2: read-only status of a job)
 
-JobKind = Literal["plan", "approve"]
-JobState = Literal["queued", "running", "succeeded", "failed", "interrupted"]   # "queued" is reserved, never produced
 JobStage = Literal["understanding", "planning", "awaiting_approval", "generating", "finished"]
 
 
@@ -365,6 +380,39 @@ class CreateRunRequest(BaseModel):
         if len(value) > MAX_REQUIREMENT_CHARS:
             raise ValueError(f"must be at most {MAX_REQUIREMENT_CHARS} characters")
         return value
+
+
+class ApproveRequest(BaseModel):
+    """Approve the plan at Checkpoint A. `override` (a template key) builds a template that did not fit automatically and
+    needs `acknowledged: true`; `acknowledged` without an `override` is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    checkpoint: Literal["A"] = "A"
+    note: str = Field("", max_length=500)
+    override: str | None = Field(None, min_length=1, max_length=64)
+    acknowledged: bool = False
+
+    @model_validator(mode="after")
+    def _acknowledged_needs_an_override(self):
+        if self.acknowledged and self.override is None:
+            raise ValueError("acknowledged is only meaningful together with an override")
+        return self
+
+
+class RejectRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    checkpoint: Literal["A"] = "A"
+    note: str = Field("", max_length=500)
+
+
+class ApproveAccepted(BaseModel):
+    """202 of approve: the decision is accepted and the Developer runs on `job`. Poll `job.status_url`."""
+
+    run: RunView
+    job: JobSummary
+    instance_id: str
 
 
 class RunAccepted(BaseModel):

@@ -487,6 +487,34 @@ specified, with these points to know:
   and no job slot is used.
 
 ### 8.5 POST /runs/{run_id}/approve and /reject
+
+**Implemented (task 014.6)** in `aether_api/decisions.py` and `routers/runs.py`; the contract below holds, with these differences:
+- *Where the approval is recorded.* The registry has no separate "reserve, then start" step (`submit` admits and starts at once), so
+  the order is: lock-free pre-checks (a job already holds the run: `409 run_busy` with its id; state: `409 not_waiting_for_approval`
+  with `{status, decision}`; template guard: `422 no_template_fits` / `invalid_override` / `override_not_acknowledged`) -> run lease (5 s,
+  else `409 run_busy`) -> RELOAD and re-check under the lease -> `hand_off` of the lease to the job -> `jobs.submit("approve", run_id=...)`
+  (admission refusals `429`/`503`/`409` happen here, so NOTHING is recorded and the lease is released) -> the JOB records the approval
+  (`ManagerAgent.approve`), runs `ManagerAgent.resume` with the Developer, and releases the lease in `finally`. The request waits (up to
+  5 s) only until the approval is durable, then answers `202` with the run as saved at that moment (`approval_pending_resume: true`,
+  `active_job` set) and the job. If the approval cannot be saved the job fails with `storage_unavailable` and the request answers `503`
+  with nothing recorded. If the approval is NOT yet durable when the 5 s wait ends (a very slow disk, `decisions.RECORD_WAIT_SECONDS`),
+  the request still answers `202` with the job and the run as it is on disk at that moment, that is BEFORE the approval:
+  `approval_pending_resume: false`, empty `approvals`, `active_job` set, `actions` all false. The job records the approval when it can
+  (or ends `failed` with `storage_unavailable`, nothing recorded), so the client must read the job and `GET /runs/{id}`, not rely on
+  the 202 body alone. This path is tested (`RecordingTimeoutTests`, with the wait patched to 0 and the save held by an event). A start failure (`503 job_start_failed`) therefore also records nothing (the design allowed a recorded
+  approval there).
+- *Reject* is `aether_ui.workflow.decide_plan(approved=False)` (the Streamlit path: lease, reload, re-check, record, cancel), so the
+  decision logic exists once; `RunStateChanged` becomes `409 not_waiting_for_approval`, a busy lock `409 run_busy`.
+- *Resume.* A run with an approved decision and status `awaiting_approval` is resumed by approving again (no second approval, the body's
+  note and override are ignored); rejecting it is `409 not_waiting_for_approval` (`decision: "approved"`). `Idempotency-Key` on approve
+  is supported (replay checked before the checks and again under the lease, so simultaneous same-key requests make one job).
+- *RunView additions:* `active_job` (`JobSummary`), `approval_pending_resume`, `stale` (a `running` run with no job whose last event is
+  more than 15 minutes old); `actions` are all false while a job holds the run and `can_approve` only while resuming; the progress strip
+  shows Approval done and Generated files current for an approved run (`planning.progress_of`, also used by jobs). New schemas:
+  `JobSummary`, `ApproveRequest`, `RejectRequest`, `ApproveAccepted`. `JobRegistry` gained two read-only helpers,
+  `active_job_for_run` and `find_replay`.
+- *Not done:* `DELETE /history` (014.7). A Developer failure's text is recorded by the core in the run's own event log (existing
+  behaviour, shown by `GET /runs/{id}` and by Streamlit); the job view never carries it.
 Approve request (all optional): `{"checkpoint": "A", "note": "Looks good", "override": null, "acknowledged": false}`.
 Server steps (in this order; a failure at any step undoes everything before it):
 1. schema and guard checks; 2. run exists (404); 3. lock-free pre-check: active job (409 `run_busy`), state (409), template fits or valid

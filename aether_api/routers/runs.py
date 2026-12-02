@@ -2,10 +2,11 @@ from fastapi import APIRouter, Depends, Header, Path, Query, Response
 
 from aether.config import planner_setting
 from aether_api import API_PREFIX, schemas
+from aether_api.decisions import approve_run, load_run_view, reject_run
 from aether_api.deps import get_jobs, get_repository
 from aether_api.jobs import JobRegistry
 from aether_api.planning import start_planning
-from aether_api.presenters import checkpoint_preview, display_path, run_view, synthesize_result
+from aether_api.presenters import checkpoint_preview
 from aether_api.repository import RunRepository, RunsFolderInvalid
 from aether_api.routers import ERRORS, WRITE_ERRORS
 
@@ -43,16 +44,44 @@ def create_run(body: schemas.CreateRunRequest, response: Response,
 
 
 @router.get("/runs/{run_id}", response_model=schemas.RunView, responses=ERRORS, operation_id="getRun")
-def get_run(run_id: str = RunId, repository: RunRepository = Depends(get_repository)) -> schemas.RunView:
+def get_run(run_id: str = RunId, repository: RunRepository = Depends(get_repository),
+            jobs: JobRegistry = Depends(get_jobs)) -> schemas.RunView:
     """A stored run: status, plan, progress, activity, approvals, files and what Checkpoint A would allow.
     A failed or cancelled run is returned as run state (status), not as an error."""
-    context = repository.load_run(run_id)  # 404/422/503 happen here, before anything else is touched
-    snapshot = repository.snapshot_for_run(run_id)  # run time and Manager log live only in history
-    folder = repository.runs_folder()
-    workspace_display = display_path(folder.root / context.run_id / "workspace") if folder.valid else None
-    return run_view(source="run", result=synthesize_result(context, snapshot), context=context, context_state="ok",
-                    folder_valid=folder.valid, snapshot=snapshot,
-                    workspace_exists=repository.workspace_exists(context.run_id), workspace_display=workspace_display)
+    return load_run_view(repository, jobs, run_id)  # 404/422/503 happen first; adds active_job, stale, approval_pending_resume
+
+
+@router.post("/runs/{run_id}/approve", status_code=202, response_model=schemas.ApproveAccepted, responses=WRITE_ERRORS,
+             operation_id="approveRun")
+def approve_run_endpoint(body: schemas.ApproveRequest, response: Response, run_id: str = RunId,
+                         idempotency_key: str | None = Header(
+                             None, alias="Idempotency-Key", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$",
+                             description="Optional. The same key with the same body returns the same job."),
+                         repository: RunRepository = Depends(get_repository),
+                         jobs: JobRegistry = Depends(get_jobs)) -> schemas.ApproveAccepted:
+    """Approve the plan at Checkpoint A and start the Developer in the background. The approval is recorded and the run's
+    lock is handed to the job, so a second window cannot decide the same run. Poll `job.status_url`; when it has
+    succeeded, `GET /runs/{run_id}` has the files. A run whose approval was recorded but whose Developer did not finish
+    (`approval_pending_resume`) is resumed by approving again; the approval is never recorded twice."""
+    view, job, replayed = approve_run(jobs, repository, run_id, body, idempotency_key)
+    status_url = f"{API_PREFIX}/jobs/{job.job_id}"
+    response.headers["Location"] = status_url
+    response.headers["Cache-Control"] = "no-store"
+    if replayed:
+        response.headers["Idempotent-Replay"] = "true"
+    return schemas.ApproveAccepted(
+        run=view, job=schemas.JobSummary(job_id=job.job_id, kind=job.kind, state=job.state, status_url=status_url),
+        instance_id=jobs.instance_id)
+
+
+@router.post("/runs/{run_id}/reject", response_model=schemas.RunView, responses=WRITE_ERRORS, operation_id="rejectRun")
+def reject_run_endpoint(body: schemas.RejectRequest, response: Response, run_id: str = RunId,
+                        repository: RunRepository = Depends(get_repository),
+                        jobs: JobRegistry = Depends(get_jobs)) -> schemas.RunView:
+    """Reject the plan at Checkpoint A: the decision and note are recorded and the run is cancelled. Nothing is generated.
+    It answers at once with the cancelled run (no job: nothing long runs)."""
+    response.headers["Cache-Control"] = "no-store"
+    return reject_run(jobs, repository, run_id, body.note)
 
 
 @router.get("/runs/{run_id}/checkpoint", response_model=schemas.CheckpointPreview, responses=ERRORS,

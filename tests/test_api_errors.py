@@ -81,7 +81,7 @@ class UnexpectedFailureTests(ApiTestCase):
     def test_an_unexpected_exception_in_a_presenter_is_also_generic(self):
         context, _ = self.make_run(CALCULATOR)
         quiet = TestClient(self.app, base_url=BASE_URL, raise_server_exceptions=False)
-        with mock.patch("aether_api.routers.runs.run_view", side_effect=KeyError("C:\\private")):
+        with mock.patch("aether_api.decisions.run_view", side_effect=KeyError("C:\\private")):  # moved there in Task 014.6
             response = quiet.get(f"{API}/runs/{context.run_id}")
         self.assert_error(response, 500, "internal_error")
         self.assertNotIn("private", response.text)

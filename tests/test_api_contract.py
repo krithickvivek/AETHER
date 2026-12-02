@@ -18,6 +18,8 @@ except ImportError as error:
 ROOT = Path(__file__).resolve().parent.parent
 EXPECTED_ENDPOINTS = {
     ("POST", f"{API}/runs"),   # Task 014.5: the first write endpoint (starts planning in the background)
+    ("POST", f"{API}/runs/{{run_id}}/approve"),   # Task 014.6: approve (records the decision, runs the Developer on a job)
+    ("POST", f"{API}/runs/{{run_id}}/reject"),    # Task 014.6: reject (records the decision and cancels, synchronously)
     ("GET", f"{API}/health"),
     ("GET", f"{API}/config"),
     ("GET", f"{API}/planners/ollama/status"),
@@ -86,14 +88,17 @@ class ApiSurfaceTests(ApiTestCase):
     def test_the_api_exposes_exactly_the_approved_read_only_endpoints(self):
         found = {(method.upper(), path) for path, methods in self.openapi()["paths"].items() for method in methods}
         self.assertEqual(found, EXPECTED_ENDPOINTS)
-        self.assertEqual({(m, p) for m, p in found if m != "GET"}, {("POST", f"{API}/runs")},
-                         "the only write endpoint so far is POST /runs (Task 014.5)")
+        self.assertEqual({(m, p) for m, p in found if m != "GET"},
+                         {("POST", f"{API}/runs"), ("POST", f"{API}/runs/{{run_id}}/approve"),
+                          ("POST", f"{API}/runs/{{run_id}}/reject")},
+                         "the write endpoints so far: POST /runs, approve and reject (DELETE /history is still to come)")
 
-    def test_no_route_is_registered_for_any_method_but_get_except_post_runs(self):
+    def test_no_route_is_registered_for_any_method_but_get_except_the_three_post_routes(self):
+        posts = {f"{API}/runs", f"{API}/runs/{{run_id}}/approve", f"{API}/runs/{{run_id}}/reject"}
         for route in self.app.routes:
             methods = getattr(route, "methods", None)
             if methods and route.path.startswith(API):
-                expected = {"POST"} if route.path == f"{API}/runs" else {"GET"}
+                expected = {"POST"} if route.path in posts else {"GET"}
                 self.assertEqual(set(methods) - {"HEAD"}, expected, route.path)
 
     def test_every_endpoint_has_an_operation_id_and_documents_its_errors(self):

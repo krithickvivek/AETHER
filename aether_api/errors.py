@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from aether_api import repository as repo
+from aether_api.decisions import NoTemplateFits, NotWaitingForApproval, OverrideNotAcknowledged
 from aether_api.jobs import (
     AdmissionError, IdempotencyKeyReused, JobNotFound, JobsShuttingDown, JobStartFailed, PlannerBusy, RunBusy, TooManyJobs,
 )
@@ -61,10 +62,18 @@ ADMISSION_ERRORS = {
     JobsShuttingDown: (503, "The server is stopping and is not starting new work.", 5),
     TooManyJobs: (429, "Too many operations are running. Try again shortly.", 2),
     PlannerBusy: (429, "The local AI planner is already busy. Try again shortly.", 5),
-    RunBusy: (409, "This run already has an operation in progress.", None),
+    RunBusy: (409, "This run already has an operation in progress.", 1),
     IdempotencyKeyReused: (422, "This Idempotency-Key was already used with a different request.", None),
     JobStartFailed: (503, "The background job could not be started. Nothing was changed.", None),
 }
+
+
+async def _decision_refused(request: Request, error: Exception) -> JSONResponse:
+    """Refusals of an approve or reject: a status, a fixed message and optional details (never an exception text)."""
+    status = 409 if isinstance(error, NotWaitingForApproval) else 422
+    code = {NotWaitingForApproval: "not_waiting_for_approval", NoTemplateFits: "no_template_fits",
+            OverrideNotAcknowledged: "override_not_acknowledged"}[type(error)]
+    return error_response(status, code, str(error), error.details)
 
 
 async def _admission_refused(request: Request, error: AdmissionError) -> JSONResponse:
@@ -94,6 +103,8 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(repo.HistoryUnavailable, _history_unavailable)
     app.add_exception_handler(JobNotFound, _job_not_found)
     app.add_exception_handler(AdmissionError, _admission_refused)
+    for refusal in (NotWaitingForApproval, NoTemplateFits, OverrideNotAcknowledged):
+        app.add_exception_handler(refusal, _decision_refused)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(StarletteHTTPException, _http_error)
     app.add_exception_handler(Exception, _unexpected)
