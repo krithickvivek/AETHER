@@ -35,12 +35,16 @@ def progress_of(context: ProjectContext) -> tuple[str, list[ProgressStep], int, 
     progress_steps() marks 'Plan failed' for any brief without a plan, so it is only right for a finished run."""
     status, brief, plan = context.status, context.brief, context.plan
     finished = status in ("completed", "failed", "cancelled")
+    decisions = [a.decision for a in context.approvals if a.checkpoint == "A"]
+    approved, rejected = "approved" in decisions, "rejected" in decisions
     if brief is None:
         stage = "finished" if finished else "understanding"
     elif plan is None:
         stage = "finished" if finished else "planning"
+    elif finished:
+        stage = "finished"
     else:
-        stage = "awaiting_approval" if status == "awaiting_approval" else "finished" if finished else "generating"
+        stage = "generating" if approved else "awaiting_approval" if status == "awaiting_approval" else "generating"
 
     requirement = ProgressStep("Requirement", "done" if brief else "failed" if finished else "current",
                                f"{len(brief.features)} feature{'s' if len(brief.features) != 1 else ''}" if brief else "")
@@ -50,9 +54,21 @@ def progress_of(context: ProjectContext) -> tuple[str, list[ProgressStep], int, 
         plan_step = ProgressStep("Plan", "pending")
     else:
         plan_step = ProgressStep("Plan", "failed" if finished else "current")
-    approval = ProgressStep("Approval", "current" if stage == "awaiting_approval" else "pending",
-                            "Waiting for you" if stage == "awaiting_approval" else "")
-    steps = [requirement, plan_step, approval, ProgressStep("Generated files", "pending")]
+    if approved:
+        approval = ProgressStep("Approval", "done", "Approved")
+    elif rejected:
+        approval = ProgressStep("Approval", "failed", "Rejected")
+    else:
+        approval = ProgressStep("Approval", "current" if stage == "awaiting_approval" else "pending",
+                                "Waiting for you" if stage == "awaiting_approval" else "")
+    if approved and finished:
+        files = ProgressStep("Generated files", "done" if status == "completed" and context.files else "failed",
+                             f"{len(context.files)} files" if context.files else "")
+    elif approved:
+        files = ProgressStep("Generated files", "current")
+    else:
+        files = ProgressStep("Generated files", "pending")
+    steps = [requirement, plan_step, approval, files]
     last = context.events[-1] if context.events else None
     return stage, steps, len(context.events), None if last is None else LastEvent(last.agent, last.action, last.status)
 

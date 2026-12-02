@@ -431,7 +431,7 @@ class SecurityTests(CreateRunTestCase):
                 self.assert_error(response, 405, "method_not_allowed")
                 self.assertEqual(response.headers["allow"], "GET, POST")
         self.assert_error(self.client.get(f"{API}/runs"), 405, "method_not_allowed")  # no list endpoint
-        for path in ("/runs/abc", "/runs/abc/approve", "/runs/abc/reject", "/runs/", "/history", "/jobs/" + "0" * 32):
+        for path in ("/runs/abc", "/runs/", "/runs/abc/checkpoint", "/history", "/jobs/" + "0" * 32):
             with self.subTest(path=path):
                 response = self.client.post(API + path, headers={"Origin": ORIGIN}, json={})
                 self.assertEqual(response.status_code, 405, path)

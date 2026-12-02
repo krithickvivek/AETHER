@@ -97,10 +97,10 @@ class OriginValidationTests(ApiTestCase):
                 self.assertEqual(response.headers["allow"], "GET")
 
     def test_the_planned_write_endpoints_do_not_exist_yet(self):
-        # POST /runs exists since Task 014.5 (tests/test_api_create_run.py); approve, reject and DELETE /history do not.
+        # POST /runs (Task 014.5) and approve / reject (Task 014.6) exist; DELETE /history and any other write do not.
         origin = {"Origin": "http://localhost:8765"}
-        for method, path in (("POST", "/runs/abc/decision"), ("POST", "/runs/abc/approve"),
-                             ("POST", "/runs/abc/reject"), ("DELETE", "/history")):
+        for method, path in (("POST", "/runs/abc/decision"), ("POST", "/runs/abc/approve/extra"),
+                             ("DELETE", "/runs/abc"), ("DELETE", "/history")):
             with self.subTest(path=path):
                 self.assert_error(self.client.request(method, API + path, headers=origin), 405, "method_not_allowed")
 

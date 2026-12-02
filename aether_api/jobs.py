@@ -391,6 +391,26 @@ class JobRegistry:
             logger.error("Job %s: its worker thread ended without finishing the job.", job_id)
         return snapshot
 
+    def active_job_for_run(self, run_id: str) -> Optional[JobSnapshot]:
+        """The job that currently holds this run (planning it, or generating its files), or None."""
+        with self._lock:
+            job_id = self._active_by_run.get(run_id)
+            job = None if job_id is None else self._jobs.get(job_id)
+            return None if job is None or job.state != RUNNING else self._snapshot_locked(job)
+
+    def find_replay(self, kind: str, run_id: Optional[str], idempotency_key: str, request_hash: str) -> Optional[JobSnapshot]:
+        """The job an Idempotency-Key already maps to (the same request again), or None. A key used with a different
+        request raises IdempotencyKeyReused. Nothing is reserved or changed."""
+        with self._lock:
+            known = self._keys.get((kind, run_id, idempotency_key))
+            if known is None:
+                return None
+            job_id, stored_hash = known
+            if stored_hash != request_hash:
+                raise IdempotencyKeyReused("This Idempotency-Key was already used for a different request.")
+            job = self._jobs.get(job_id)
+            return None if job is None else self._snapshot_locked(job)
+
     def stats(self) -> dict:
         with self._lock:
             self._purge_locked()
