@@ -25,9 +25,10 @@ from aether_api import API_PREFIX, DEFAULT_PORT, DEV_PORT
 MAX_BODY_BYTES = 16 * 1024  # every request body, in bytes (the requirement itself is limited to 2000 characters)
 
 # (method, path pattern): the only non-GET routes that exist. Everything else is 405 method_not_allowed.
-WRITE_ROUTES = (
-    ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/runs$")),
-    ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/runs/[^/]+/(?:approve|reject)$")),
+WRITE_ROUTES = (  # (method, path pattern, takes a JSON body)
+    ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/runs$"), True),
+    ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/runs/[^/]+/(?:approve|reject)$"), True),
+    ("DELETE", re.compile(rf"^{re.escape(API_PREFIX)}/history$"), False),   # no body: nothing to type-check or size-limit
 )
 
 
@@ -57,7 +58,7 @@ def _refuse(status: int, code: str, message: str, headers: dict | None = None) -
 
 def _allowed_methods(path: str) -> str:
     """The Allow header for a path: GET, plus the write methods that exist on exactly that path."""
-    writes = sorted({method for method, pattern in WRITE_ROUTES if pattern.match(path)})
+    writes = sorted({method for method, pattern, _ in WRITE_ROUTES if pattern.match(path)})
     return ", ".join(["GET"] + writes)
 
 
@@ -82,7 +83,8 @@ class LocalhostGuard:
         if refusal is not None:
             await refusal(scope, receive, send)
             return
-        if method != "GET":  # an allowed write route: Content-Type, then the body size, then the route
+        if any(method == m and pattern.match(path) and takes_body for m, pattern, takes_body in WRITE_ROUTES):
+            # an allowed write route with a body: Content-Type, then the body size, then the route
             refusal, receive = await self.check_body(headers, receive)
             if refusal is not None:
                 await refusal(scope, receive, send)
@@ -98,7 +100,7 @@ class LocalhostGuard:
             return None
         if origin is None:
             return _refuse(403, "origin_required", "Requests other than GET must come from an allowed origin.")
-        is_write_route = any(method == m and pattern.match(path) for m, pattern in WRITE_ROUTES)
+        is_write_route = any(method == m and pattern.match(path) for m, pattern, _ in WRITE_ROUTES)
         if is_write_route and self.settings.read_only:
             return _refuse(405, "writes_disabled", "This server was started read-only: it does not accept changes.",
                            {"Allow": "GET"})

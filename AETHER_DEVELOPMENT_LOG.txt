@@ -7,171 +7,135 @@ and the latest task's results (owner decisions and known issues are carried over
 Nothing is appended. Never include secrets. Planned features are kept separate from
 implemented ones. Earlier records are in git history (job registry 014.2: d76d656; run
 lock 014.3: 74b869f; Streamlit decision locking 014.8: 9e0cc3b; observed run store:
-6f136db; POST /runs 014.5: b07eca9).
+6f136db; POST /runs 014.5: b07eca9; approve and reject 014.6: 908415e).
 
-Last updated: 2026-12-01
-Current task: TASK 014.6 - API APPROVAL, REJECTION AND DEVELOPER EXECUTION
-Task state: IMPLEMENTED, awaiting the owner's review. Nothing staged, committed or
-            pushed. Base: branch main, commit b07eca9 (pushed).
-Tests: the last FULL suite run was "Ran 871 tests ... OK": 871 run, 871 passed, 0 failures,
-0 errors, 0 skipped = 819 before plus 52 new. Afterwards 3 tests were added
-(RecordingTimeoutTests, see section 3) with no implementation change; the decisions
-module alone (55 tests) passed, the new class 5 times in a row. The full suite was NOT
-rerun, so the expected total of 874 (359 API tests) is 871 + 3, not a measured figure.
-The 52 first new tests are in tests/test_api_decisions.py (4 consecutive runs, 28-32 s each). All 304 earlier API
-tests pass; 7 of them were updated deliberately (section 3). The full run took 368 s,
-much longer than before (120 s): the new module accounts for about 30 s; the rest was
-not investigated (machine load is the likely cause). No mutation campaign was run.
+Last updated: 2026-12-03
+Current task: TASK 014.7 - INTEGRATION, DELETE /history AND THE G1 RELEASE GATE
+Task state: IMPLEMENTED and verified; awaiting the owner's review. Nothing staged,
+            committed or pushed. Base: branch main, commit 908415e (pushed).
+Tests (measured, full suite, "Ran 914 tests in 223.875s ... OK"): 914 run, 914 passed,
+0 failures, 0 errors, 0 skipped = 874 before + 11 (DELETE /history) + 29 (G1 gate).
+New modules passed repeatedly (G1 gate 3 consecutive runs, 23-32 s each).
 
 --------------------------------------------------------------------------------
-1. WHAT WAS BUILT (scope: approve and reject; no DELETE /history)
+1. WHAT WAS BUILT
 --------------------------------------------------------------------------------
-  * POST /api/v1/runs/{run_id}/approve (aether_api/decisions.py, routers/runs.py).
-    Body (all optional): {"checkpoint": "A", "note" (<= 500), "override" (template key),
-    "acknowledged"}; unknown fields refused; acknowledged without override is 422
-    invalid_request; override without acknowledged is 422 override_not_acknowledged.
-    Optional Idempotency-Key. Answers 202 {run: RunView, job: JobSummary, instance_id}
-    with Location, Cache-Control no-store and (on a replay) Idempotent-Replay.
-  * POST /api/v1/runs/{run_id}/reject: body {"checkpoint", "note"}; 200 with the
-    cancelled RunView. Synchronous, no job and no job slot.
-  * Approve flow: lock-free pre-checks (a job already holds the run: 409 run_busy with
-    its job id; state: 409 not_waiting_for_approval with {status, decision}; template
-    guard: 422 no_template_fits / invalid_override) -> run lease (5 s, else 409
-    run_busy) -> RELOAD and re-check under the lease -> hand the lease off to the job
-    -> jobs.submit("approve", run_id) (refusals 429 too_many_jobs, 503 shutting_down,
-    409 run_busy, 503 job_start_failed all happen here, so NOTHING is recorded and the
-    lease is released) -> the JOB records the approval (ManagerAgent.approve), runs the
-    Developer (ManagerAgent.resume with project_agents) and releases the lease in
-    `finally` -> the request waits (up to 5 s) only until the approval is durable and
-    answers. If the approval cannot be saved the job fails (storage_unavailable), the
-    answer is 503 and nothing is recorded.
-  * Reject flow: aether_ui.workflow.decide_plan(approved=False), the Streamlit path
-    (lease, reload, re-check, record, cancel), so the decision logic exists once. A
-    state change is 409 not_waiting_for_approval; a busy lock 409 run_busy; a damaged
-    run 422 run_unreadable.
-  * Resume: a run with an approved decision and status awaiting_approval (a crash or
-    shutdown before the Developer finished) is resumed by approving again; no second
-    approval is recorded and the body's note and override are ignored. Rejecting such a
-    run is 409 not_waiting_for_approval (decision approved). A rejected run, repeated
-    rejection included, keeps its first decision and note.
-  * GET /runs/{id} (and every decision response) now shows active_job (JobSummary),
-    approval_pending_resume and stale (running, no job, last event older than 15 min);
-    actions are all false while a job holds the run and can_approve only while
-    resuming; the progress strip shows Approval done and Generated files current for an
-    approved run. These fields default to null/false everywhere else (history views).
-  * aether_api/planning.py: progress_of understands approval states (also used by
-    planning jobs). aether_api/jobs.py: two read-only helpers, active_job_for_run and
-    find_replay. aether_api/errors.py: NotWaitingForApproval, NoTemplateFits,
-    OverrideNotAcknowledged; run_busy now carries Retry-After 1. security.py: the two
-    paths in WRITE_ROUTES. schemas.py: JobSummary, ApproveRequest, RejectRequest,
-    ApproveAccepted and the three RunView fields.
+  * DELETE /api/v1/history (documented as D14, task 014.7): aether_ui.history.clear_history
+    under the history lock (what the History page's "Delete all" does). 204 with no body and
+    Cache-Control no-store; 503 history_busy (lock timeout, Retry-After 1) and 503
+    storage_unavailable (any other write failure, previous file kept) through a HistoryError
+    handler; 405 writes_disabled in read-only mode; Origin required; no Content-Type or
+    size check (a delete has no body): WRITE_ROUTES entries now carry a takes_body flag.
+    Runs and generated projects are never touched. A damaged history file is replaced by an
+    empty list (same as "Delete all"). Files: routers/history.py, errors.py, security.py.
+  * G1 release gate ("safe for concurrent Streamlit and API use"): tests/test_g1_integration.py
+    (29 tests) plus the README statement of the guarantee and its limits (section "Using the
+    web app and the API together"). The earlier warning not to run both together is lifted.
+  * Defects found by integration testing: none. No existing module was rewritten; the
+    only production changes are DELETE /history and its guard/handler.
+  * Existing tests updated deliberately (they encoded /history as read-only or DELETE
+    /history as "not existing yet"): test_api_contract (endpoint list; four write routes) and
+    test_api_security (the 405 lists now use /config and other paths). Nothing weakened.
 
 --------------------------------------------------------------------------------
-2. LOCKING AND CONCURRENCY GUARANTEES
+2. INTEGRATION AND CONCURRENCY TESTS (tests/test_g1_integration.py; test_api_history_clear.py)
 --------------------------------------------------------------------------------
-The decision runs under the same per-run lock as Streamlit (aether/runlock.py), held
-from the re-check to the last Developer save and handed from request to job without a
-gap. Two decisions cannot both be recorded: simultaneous approves make one decision and
-one Developer run; approve against reject has exactly one winner; a Streamlit window and
-the API exclude each other (tested both ways). Lock order is unchanged: run lock first,
-history lock only inside history saves (the approve job saves no history), registry
-mutex last and never held across I/O. A worker never waits for a lock. Capacity and
-shutdown refusals record nothing and leak no slot or lock.
+Workflow through the API with the REAL Manager, rule planner and Developer: requirement,
+planning job, Checkpoint A, approve, Developer job, files persisted and readable through
+the existing endpoints (files, file content, plan.md, workspace on disk); job and run agree
+at every step; reject builds nothing and uses no job; three runs (calculator, to-do,
+library) approved and rejected together do not interfere (own files, own workspace, 3
+history entries); a failed Developer is run state; history clear and read-only mode after a
+full workflow (runs survive; every write route 405); the guard (no Origin, foreign Origin,
+foreign Host) on all four write routes changes nothing.
+Streamlit decision path (aether_ui.workflow.decide_plan, what the page calls) against the API
+on the same runs folder, real threads and barriers: approve vs approve, reject vs approve in
+both directions, all four contenders, eight contenders: exactly one decision and at most one
+Developer run every time, the run is never left locked; each interface sees the other's
+decision and refuses to overwrite it; different runs decided by different interfaces do not
+interfere; they exclude each other while a Developer runs, in both directions (a busy lock is
+409 run_busy for the API, RunLockBusy for Streamlit).
+The real Streamlit page (AppTest) against the API: a stale window that tries to reject what the
+API approved (and approve what the API rejected) shows the warning, builds nothing and leaves
+the run as it was; a page decision is seen by the API; a running API job makes the page warn
+that the run is busy.
+Real child processes taking the Streamlit decision while the API decides (four combinations):
+exactly one decision each time.
+A REAL API server process (python -m aether_api on a free local port, plus a --read-only one)
+driven over HTTP: both start and report their mode, requirement to generated files, rejection,
+six simultaneous approvals (one 202, five 409, one build), a Streamlit decision process racing
+the live server (three combinations), a stale Streamlit window refused, the guard and
+validation over real HTTP (403, 415, 413, 422, 405), the read-only server refusing every write
+and creating nothing, history clear leaving runs, and a final check that neither server log
+contains an error.
+DELETE /history (11 tests): 204 and an empty history, runs untouched, repeatable, no body
+needed, damaged file replaced, guard first, other methods 405, read-only, busy (503
+history_busy, file unchanged), write failure (503 storage_unavailable, file unchanged), and
+clearing while plans are being saved never corrupts the file.
+Mutation checks (in memory, on aether_api/decisions.py, against the in-process decision and
+G1 tests; the control passed 71 tests): removing the run lock, the reload under the lock, the
+re-check under the lock, the hand-off of the lock to the job, the job's release of the lock,
+and making a resume record a second approval were each KILLED. (Streamlit-side mutants: 014.8.)
 
 --------------------------------------------------------------------------------
-3. TESTS
+3. RUNNING LOCALLY (started at the owner's request, after the tests)
 --------------------------------------------------------------------------------
-New (52; the real app, Manager, run lock, registry and Developer; the Developer is a
-gated real DeveloperAgent; events and barriers, no sleep-based synchronisation): approve
-records the decision durably BEFORE the Developer starts, the Developer receives the
-approved state while the lock is held, the 202 body, headers, progress and actions,
-completion with 4 files; the lock is released after a Developer crash; template guard and
-override rules (nothing recorded on any refusal); a failed approval save is a 503 with
-nothing recorded; reject cancels without starting the Developer or using a job, keeps the
-first note on a repeat, is recorded in the activity log; unknown, malformed, too long and
-damaged run ids; runs that are not at the checkpoint (completed, rejected, failed, still
-planning with its job id, stale, fresh running); duplicate and stale decisions in both
-directions; Idempotency-Key replay (also after the job finished), reuse and bad keys;
-resume of a recorded approval (plain, with an override, after a shutdown and a restarted
-server); six simultaneous approves, approve against reject over four rounds, independent
-runs up to the job limit with the refused run untouched, five runs at once; lock timeout
-(in process and from a child process), Streamlit and API sharing the lock and seeing each
-other's decisions, shutdown, job start failure, unexpected failure (generic 500);
-the 5 s recording wait (3 tests, RecordingTimeoutTests: with the wait patched to 0 and the
-approval's save held by an event, a slow recording answers 202 with the pre-approval run
-(no approvals, approval_pending_resume false, active_job set, actions false), the job
-holds the run lock and records the approval exactly once when released, and the
-Developer sees it; a storage failure after the wait fails the job with storage_unavailable
-and the fixed message, nothing recorded, no slot or lock left, and a retry works; a fast
-recording is still waited for and answered with the approval);
-consistency of run, job and progress; security (guard first, Content-Type, size, body
-validation, other methods, no CORS or private text, read-only mode with an unchanged
-directory snapshot); POST /runs and the read endpoints unchanged.
-Existing tests updated deliberately (they encoded "approve and reject do not exist" or a
-moved patch target): test_api_contract (endpoint list and write routes), test_api_security
-and test_api_create_run (the 'does not exist yet' and 405 lists), test_api_errors (the
-presenter patch target moved to aether_api.decisions.run_view). Nothing weakened.
-A test-only detail: reading a saved run while a job replaces its file can raise a brief
-PermissionError on Windows; the API's own reads retry, and the test helper does too.
+Started as two separate background processes with the documented commands, in the project
+folder and with the real data folders (nothing was submitted or changed):
+  python -m aether_api              -> http://127.0.0.1:8765  (writes enabled)
+  python -m streamlit run app.py    -> http://localhost:8501
+Verified with plain requests: API /api/v1/health HTTP 200 (writes_enabled true, instance_id
+set); /api/v1/history HTTP 200 and /api/v1/config HTTP 200 (the API read the owner's existing
+saved plans); Streamlit home page HTTP 200 and /_stcore/health HTTP 200 "ok". Both start-up
+logs show no errors. To stop them: close their terminals or stop the processes (Ctrl+C).
+A browser tab was not opened or inspected by this task; the page itself was not clicked
+through (Streamlit's UI is covered by the AppTest tests).
 
 --------------------------------------------------------------------------------
 4. LIMITATIONS AND NOT VERIFIED
 --------------------------------------------------------------------------------
-  * No live server was started; no mutation campaign was run on the new code.
-  * A Developer failure's text ("RuntimeError: ...") is recorded by the core in the run's
-    own event log and is shown by GET /runs and by Streamlit (existing behaviour, paths
-    scrubbed); the job view and error bodies never carry exception text.
-  * The registry has no reserve-then-start step, so the approval is recorded by the job,
-    not the request; the request waits at most 5 s for it (RECORD_WAIT_SECONDS). If the
-    approval is NOT durable within 5 s (a very slow disk), the request does not fail: it
-    answers 202 with the job and with the run as it is on disk at that moment, i.e. BEFORE
-    the approval: status awaiting_approval, approvals empty, approval_pending_resume false,
-    active_job set (the job is running) and actions all false. The job then records the
-    approval when the disk allows; if that save fails the job ends failed
-    (storage_unavailable) and nothing was recorded; a client learns the outcome from the job
-    and from GET /runs/{id}. This path is tested (RecordingTimeoutTests): the wait constant
-    decisions.RECORD_WAIT_SECONDS is patched to 0 and the approval's save is held by an
-    event, so no real delay or sleep is involved.
-  * DELETE /history, the Streamlit-versus-API concurrency suite as a release gate (G1)
-    and the final README statement are 014.7. The AI planner path is still tested with
-    a fake only.
+  * Windows only. The POSIX lock branch is shared code and has not been run on a real
+    POSIX system. One API server at a time (job limits and the job list are per process).
+    Locks are advisory: they only protect programs using AETHER's own code.
+  * The AI (Ollama) planner path is tested with fakes only; the live tests use the rule planner.
+  * The approval's 5 s recording wait (014.6) answers 202 with the pre-approval run on a very
+    slow disk; documented and tested.
   * Read-only mode still constructs an empty in-memory job registry (no filesystem state).
-  * Windows only verified. Pending from 014.2: the M0/M16 mutation re-run.
+  * A Developer failure's text is recorded by the core in the run's own event log (existing
+    behaviour); job views and error bodies never carry exception text.
+  * The full suite is slow and variable (120-370 s observed); the live-server tests start
+    two Python processes and need free local ports (they pick them at random).
+  * Pending from 014.2: the M0/M16 mutation re-run for the strengthened logging test.
+  * Gate G1 is signed off on the evidence above; it is not a proof (tests, not a model check).
 
 --------------------------------------------------------------------------------
 5. FILES (nothing staged, committed or pushed)
 --------------------------------------------------------------------------------
-New: aether_api/decisions.py, tests/test_api_decisions.py. Modified: aether_api/errors.py,
-jobs.py, planning.py, routers/runs.py, schemas.py, security.py; tests/test_api_contract.py,
-test_api_create_run.py, test_api_errors.py, test_api_security.py; README.md,
-docs/phase-3-api-write-architecture.md (section 8.5), AETHER_DEVELOPMENT_LOG.txt.
+New: tests/test_api_history_clear.py, tests/test_g1_integration.py. Modified:
+aether_api/errors.py, aether_api/routers/history.py, aether_api/security.py,
+tests/test_api_contract.py, tests/test_api_security.py, README.md,
+docs/phase-3-api-write-architecture.md (014.7 / G1 note), AETHER_DEVELOPMENT_LOG.txt.
 
 --------------------------------------------------------------------------------
 6. OWNER DECISIONS AND PROJECT STATE (carried over)
 --------------------------------------------------------------------------------
 Phase 3 architecture (docs/phase-3-api-write-architecture.md, revision 2) approved with
-decisions D1-D23 (D1 ObservedRunStore with protective tests; D2 approve as a background
-job, record first; D5/D21 Streamlit decision locking; D17 lock hand-off to the job; D19
-planning holds no run lock; D20 shared stdlib-only aether/runlock.py; D22 writes on by
-default with --read-only (405 writes_disabled); D23 instance_id; no queue; no job
-cancellation; Idempotency-Key on POST /runs and approve; limits 2 jobs, 1 AI job, 1 h TTL,
-200 finished; no per-launch token). Extra requirements: repeated rejection must not
-overwrite the first decision (done); old job ids must not be confusable with current
-ones; never hold the registry mutex across I/O or AI calls; preserve the Streamlit app
-and read-only API contracts.
-Implementation so far: 014.2 job registry, 014.3 run lock, 014.8 Streamlit decision
-locking, observed run store (owner's 014.4), POST /runs (014.5), approve and reject
-(this). Still to do: DELETE /history and the release gate G1 (014.7). Do not combine
-tasks.
+decisions D1-D23 and now fully implemented (014.2 job registry, 014.3 run lock, 014.8
+Streamlit decision locking, observed run store, 014.5 POST /runs, 014.6 approve and reject,
+014.7 DELETE /history and G1). D14 DELETE /history done. No per-launch token (D16): Host
+and Origin checks are the only barrier against a hostile local web page; --read-only is the
+kill switch. Extra requirements honoured: repeated rejection keeps the first decision; old
+job ids are distinguishable (instance_id); the registry mutex is never held across I/O or AI
+calls; the Streamlit app and read-only API contracts are preserved.
 Product decisions: D1 Ollama default provider; D2 Docker preferred sandbox; D3 keep
 Streamlit until React reaches parity; D4 SQLite as the future central store. React
-architecture approved (2026-11-25). Not implemented: React UI, DELETE /history over the
-API, SQLite, Docker sandbox, new agents.
+architecture approved (2026-11-25). Not implemented: React UI, SQLite, Docker sandbox, new
+agents (Reviewer, Tester, Documentation).
 Done: Phase 0 (003-007), tests (008-010), K40 (011), read-only API (012, c593998),
 history hardening (013, 20c4cea), history read fix (04fd5f5), architecture (014.1), job
 registry (014.2), license and README (6531a55), run lock (014.3), Streamlit decision
 locking (014.8), observed run store (6f136db), POST /runs (b07eca9), approve and reject
-(this).
+(908415e), DELETE /history and G1 (this).
 Known issues (behaviour unchanged by owner decision): K34 tests use Streamlit internals;
 K35 a saved run whose context cannot be loaded opens silently in Streamlit; K36 a damaged
 history.json looks empty in Streamlit; K37 real-data check is metadata only; K38 a partial
@@ -185,5 +149,5 @@ wrapped in a try. Three early commits carry a personal author email (not rewritt
 --------------------------------------------------------------------------------
 7. NEXT STEP
 --------------------------------------------------------------------------------
-Owner review of approve and reject. Then 014.7: DELETE /history, the Streamlit-versus-API
-concurrency suite, mutation checks and the G1 release statement.
+Owner review of 014.7 and Git (commit by the owner). The documented roadmap's remaining item
+is the React frontend (Phase 4 onwards), which was not started.

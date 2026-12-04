@@ -17,6 +17,7 @@ except ImportError as error:
 
 ROOT = Path(__file__).resolve().parent.parent
 EXPECTED_ENDPOINTS = {
+    ("DELETE", f"{API}/history"),   # Task 014.7: clear the history list (runs and projects are untouched)
     ("POST", f"{API}/runs"),   # Task 014.5: the first write endpoint (starts planning in the background)
     ("POST", f"{API}/runs/{{run_id}}/approve"),   # Task 014.6: approve (records the decision, runs the Developer on a job)
     ("POST", f"{API}/runs/{{run_id}}/reject"),    # Task 014.6: reject (records the decision and cancels, synchronously)
@@ -90,16 +91,17 @@ class ApiSurfaceTests(ApiTestCase):
         self.assertEqual(found, EXPECTED_ENDPOINTS)
         self.assertEqual({(m, p) for m, p in found if m != "GET"},
                          {("POST", f"{API}/runs"), ("POST", f"{API}/runs/{{run_id}}/approve"),
-                          ("POST", f"{API}/runs/{{run_id}}/reject")},
-                         "the write endpoints so far: POST /runs, approve and reject (DELETE /history is still to come)")
+                          ("POST", f"{API}/runs/{{run_id}}/reject"), ("DELETE", f"{API}/history")},
+                         "the write endpoints: POST /runs, approve, reject (Phase 3) and DELETE /history (Task 014.7)")
 
-    def test_no_route_is_registered_for_any_method_but_get_except_the_three_post_routes(self):
+    def test_no_route_is_registered_for_any_method_but_get_except_the_four_write_routes(self):
         posts = {f"{API}/runs", f"{API}/runs/{{run_id}}/approve", f"{API}/runs/{{run_id}}/reject"}
         for route in self.app.routes:
             methods = getattr(route, "methods", None)
             if methods and route.path.startswith(API):
-                expected = {"POST"} if route.path in posts else {"GET"}
-                self.assertEqual(set(methods) - {"HEAD"}, expected, route.path)
+                allowed = [{"POST"}] if route.path in posts else [{"GET"}, {"DELETE"}] if route.path == f"{API}/history" \
+                    else [{"GET"}]
+                self.assertIn(set(methods) - {"HEAD"}, allowed, route.path)
 
     def test_every_endpoint_has_an_operation_id_and_documents_its_errors(self):
         operation_ids = []

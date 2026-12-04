@@ -92,15 +92,15 @@ class OriginValidationTests(ApiTestCase):
     def test_other_methods_from_an_allowed_origin_get_405_because_this_phase_is_read_only(self):
         for method in ("POST", "PUT", "PATCH", "DELETE", "OPTIONS"):
             with self.subTest(method=method):
-                response = self.client.request(method, f"{API}/history", headers={"Origin": "http://localhost:8765"})
-                self.assert_error(response, 405, "method_not_allowed")
+                response = self.client.request(method, f"{API}/config", headers={"Origin": "http://localhost:8765"})
+                self.assert_error(response, 405, "method_not_allowed")  # /config is a read-only path
                 self.assertEqual(response.headers["allow"], "GET")
 
     def test_the_planned_write_endpoints_do_not_exist_yet(self):
-        # POST /runs (Task 014.5) and approve / reject (Task 014.6) exist; DELETE /history and any other write do not.
+        # POST /runs (014.5), approve / reject (014.6) and DELETE /history (014.7) exist; no other write does.
         origin = {"Origin": "http://localhost:8765"}
         for method, path in (("POST", "/runs/abc/decision"), ("POST", "/runs/abc/approve/extra"),
-                             ("DELETE", "/runs/abc"), ("DELETE", "/history")):
+                             ("DELETE", "/runs/abc"), ("POST", "/history"), ("PUT", "/history"), ("DELETE", "/jobs/abc")):
             with self.subTest(path=path):
                 self.assert_error(self.client.request(method, API + path, headers=origin), 405, "method_not_allowed")
 
@@ -135,7 +135,7 @@ class DevelopmentModeTests(ApiTestCase):
                 self.assert_error(self.client.get(HEALTH, headers={"Origin": origin}), 403, "origin_not_allowed")
 
     def test_development_does_not_make_the_unimplemented_writes_possible(self):
-        response = self.client.delete(f"{API}/history", headers={"Origin": f"http://localhost:{DEV_PORT}"})
+        response = self.client.delete(f"{API}/runs/abc", headers={"Origin": f"http://localhost:{DEV_PORT}"})
         self.assert_error(response, 405, "method_not_allowed")
 
     def test_the_vite_host_is_refused_when_not_in_development(self):
