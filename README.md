@@ -121,9 +121,9 @@ python main.py "Build a to-do website where users can log in and save tasks"
 
 Or run `python main.py` and type the requirement when asked. The command line prints the plan only; generating files needs the web app's approval checkpoint.
 
-## Web API (preview for the planned React interface)
+## Web API
 
-AETHER also has a small web API (FastAPI) that shows saved runs, history and generated files to the planned React interface. Apart from three `POST` endpoints (start planning, approve, reject) and `DELETE /history` it is **read-only**. The Streamlit app does not depend on it, and both can be used on the same data at the same time (see "Using the web app and the API together" below).
+AETHER also has a small web API (FastAPI) that serves the React interface (next section) and shows saved runs, history and generated files. Apart from three `POST` endpoints (start planning, approve, reject) and `DELETE /history` it is **read-only**. The Streamlit app does not depend on it, and both can be used on the same data at the same time (see "Using the web app and the API together" below).
 
 ```bash
 python -m pip install -r requirements-api.txt    # FastAPI, Uvicorn and httpx (httpx is used by the tests)
@@ -145,6 +145,23 @@ python -m aether_api                              # then open http://127.0.0.1:8
 - The OpenAPI description is served at `/api/v1/openapi.json` while the API is running. FastAPI's `/docs` page is switched off on purpose, because it loads scripts from a CDN and this API stays offline.
 - Errors always look like `{"error": {"code": "...", "message": "...", "details": ...}}`. Paths in responses are short `~/...` forms, never absolute.
 - Tests: `python -m unittest discover -s tests -p "test_api_*.py" -v`. They need the packages above and **fail (they never skip)** if those are missing.
+
+## React interface (frontend/)
+
+A second web interface (React, Vite, TypeScript, TanStack Query) talks to the web API only; it never touches the files itself. Streamlit stays supported. Needs Node 20.19 or newer (Vite 8; developed on Node 24).
+
+```bash
+cd frontend
+npm install                  # once
+# terminal 1 (project folder):  python -m aether_api --dev
+# terminal 2 (frontend/):       npm run dev        # http://localhost:5173
+```
+
+- The browser only talks to the Vite server. Vite forwards every `/api` request to the API (default `http://127.0.0.1:8765`; set `AETHER_API_TARGET` to change it, `AETHER_UI_PORT` to change port 5173). Because the API checks the `Origin` header, start it with `--dev`; without it the page shows a message telling you so.
+- Without hot reload: `npm run build` then `npm run preview` (same port and proxy). The API itself does not serve the built files.
+- Checks: `npm test` (Vitest + Testing Library on jsdom with a mocked API, so no browser and no running API), `npm run lint`, and `npm run build` (this also type-checks). `npm run types` regenerates `src/api/schema.d.ts` from `openapi.json`; refresh that file with `python -m aether_api --dump-openapi > frontend/openapi.json` after changing the API (a test in `tests/` fails if they drift).
+- `npm run e2e` is a placeholder: no browser-automation package is installed yet, so the interface has not been tested in a real browser by automation.
+- Pages: Dashboard, Planning (new requirement), Approvals (approve, reject, override), Execution, Orchestrator (agent activity), Files, History, Settings. A step-by-step walkthrough is in `docs/demo-guide.md`.
 
 ## Using the web app and the API together
 
@@ -208,6 +225,7 @@ python -m unittest discover -s tests -v
 
 The suite has 914 tests (370 of them in `test_api_*.py` for the web API, and 29 in `test_g1_integration.py`, which also starts real API servers on free local ports; both need `requirements-api.txt`) and takes about two to six minutes depending on the machine (the last measured run took 224 seconds).
 
+- The React interface has its own suite (`cd frontend && npm test`, 66 tests, run without a browser; see the React section).
 - The web interface is tested without a browser using Streamlit's `AppTest`. Those tests are skipped if Streamlit is not installed.
 - Tests use temporary folders for history, runs and generated files, so they never touch your real data.
 - Network access is blocked, and the AI planner is tested with mock model answers, so Ollama is never needed.
