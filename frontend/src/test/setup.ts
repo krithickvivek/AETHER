@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach } from 'vitest'
+
+// jsdom renders slowly on a busy machine; the default 1 s findBy timeout made correct tests flaky.
+configure({ asyncUtilTimeout: 4000 })
 
 afterEach(() => {
   cleanup()
