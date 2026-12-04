@@ -16,6 +16,7 @@ from aether_api.jobs import (
     AdmissionError, IdempotencyKeyReused, JobNotFound, JobsShuttingDown, JobStartFailed, PlannerBusy, RunBusy, TooManyJobs,
 )
 from aether_api.presenters import InvalidOverride, scrub
+from aether_ui import history
 
 # domain exception -> (HTTP status, error code, default message)
 DOMAIN_ERRORS = {
@@ -76,6 +77,14 @@ async def _decision_refused(request: Request, error: Exception) -> JSONResponse:
     return error_response(status, code, str(error), error.details)
 
 
+async def _history_write_failed(request: Request, error: history.HistoryError) -> JSONResponse:
+    """DELETE /history could not complete: busy (the lock timed out) or not writable. The history file is unchanged."""
+    if isinstance(error, history.HistoryLockError):
+        return error_response(503, "history_busy", "The history is busy; it was not changed. Try again in a moment.",
+                              headers={"Retry-After": "1"})
+    return error_response(503, "storage_unavailable", "The history could not be saved; the previous history was kept.")
+
+
 async def _admission_refused(request: Request, error: AdmissionError) -> JSONResponse:
     status, message, retry_after = ADMISSION_ERRORS.get(type(error), (503, "The request could not be accepted.", None))
     headers = None if retry_after is None else {"Retry-After": str(retry_after)}
@@ -103,6 +112,7 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(repo.HistoryUnavailable, _history_unavailable)
     app.add_exception_handler(JobNotFound, _job_not_found)
     app.add_exception_handler(AdmissionError, _admission_refused)
+    app.add_exception_handler(history.HistoryError, _history_write_failed)
     for refusal in (NotWaitingForApproval, NoTemplateFits, OverrideNotAcknowledged):
         app.add_exception_handler(refusal, _decision_refused)
     app.add_exception_handler(RequestValidationError, _validation_error)
