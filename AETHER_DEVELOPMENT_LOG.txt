@@ -9,6 +9,11 @@ implemented ones. Earlier records are in git history (job registry 014.2: d76d65
 lock 014.3: 74b869f; Streamlit decision locking 014.8: 9e0cc3b; observed run store:
 6f136db; POST /runs 014.5: b07eca9; approve and reject 014.6: 908415e).
 
+OVERNIGHT SESSIONS 1 AND 2 (2026-12-05), branch feature/aether-overnight-completion. Details: AETHER_OVERNIGHT_REPORT.md and
+AETHER_OVERNIGHT_REPORT_2.md. The Task 014.7 record below is kept (the owner asked this time not to overwrite it); 014.7 itself is
+now committed (700d100). Session 2 results: backend 916 tests OK; frontend 66 tests, lint, tsc and build clean; real-browser
+testing NOT done (installing a browser driver was denied by the permission classifier).
+
 Last updated: 2026-12-03
 Current task: TASK 014.7 - INTEGRATION, DELETE /history AND THE G1 RELEASE GATE
 Task state: IMPLEMENTED and verified; awaiting the owner's review. Nothing staged,
