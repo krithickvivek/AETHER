@@ -1,0 +1,84 @@
+import { useEffect } from 'react'
+import { ApiError } from '../../api/client'
+import { useJob } from '../../api/hooks'
+import { isTerminal } from '../../api/types'
+import { Banner, ErrorBanner, LoadingBlock } from '../../components/ui/States'
+import { ProgressStrip, StatusChip } from '../../components/ui/Status'
+import { formatDuration, labelOf, parseTime, plural } from '../../lib/format'
+import { useNow } from '../../lib/useNow'
+
+interface Props {
+  jobId: string
+  /** Called once when the job has ended, with its final state. */
+  onSettled?: (state: string) => void
+  /** After this many seconds a running job gets a "taking longer than usual" note (the AI planner is slow by nature). */
+  slowAfterSeconds?: number
+}
+
+const KIND_LABEL = { plan: 'Planning', approve: 'Developer' } as const
+
+/** A background job, polled until it ends. Shows only what the job endpoint reports. */
+export function JobPanel({ jobId, onSettled, slowAfterSeconds = 45 }: Props) {
+  const job = useJob(jobId)
+  const state = job.data?.state
+  const finished = state ? isTerminal(state) : false
+  const now = useNow(1000, !finished)
+
+  useEffect(() => {
+    if (state && isTerminal(state)) onSettled?.(state)
+  }, [state, onSettled])
+
+  if (job.isPending) return <LoadingBlock rows={2} label="Loading job" />
+  if (job.isError) {
+    const unknown = job.error instanceof ApiError && job.error.code === 'job_not_found'
+    return unknown ? (
+      <Banner tone="warn" title="This job is no longer known to the server.">
+        Jobs are kept in memory only, so the API may have restarted. Check the run itself for what was saved.
+      </Banner>
+    ) : (
+      <ErrorBanner error={job.error} onRetry={() => void job.refetch()} />
+    )
+  }
+
+  const data = job.data
+  const started = parseTime(data.started_at ?? data.created_at)
+  const elapsedMs = data.duration_ms ?? (started ? Math.max(0, now - started.getTime()) : null)
+  const slow = !finished && elapsedMs !== null && elapsedMs > slowAfterSeconds * 1000
+
+  return (
+    <div className="stack" aria-live="polite">
+      <div className="spread">
+        <div className="row">
+          <strong>{KIND_LABEL[data.kind]}</strong>
+          <StatusChip status={data.state} />
+          <span className="faint">{finished ? `took ${formatDuration(data.duration_ms)}` : `running for ${formatDuration(elapsedMs)}`}</span>
+        </div>
+        <span className="faint mono">job {data.job_id.slice(0, 8)}</span>
+      </div>
+      <ProgressStrip steps={data.progress.steps} />
+      {data.progress.last_event ? (
+        <div className="muted">
+          Latest: <strong style={{ color: 'var(--text)' }}>{data.progress.last_event.agent}</strong> · {data.progress.last_event.action}{' '}
+          <span className="faint">({labelOf(data.progress.last_event.status).toLowerCase()})</span>
+        </div>
+      ) : null}
+      {slow ? (
+        <Banner tone="info" title="Taking longer than usual.">
+          The job keeps running on the server, so you can leave this page and come back. The local AI planner can need a few minutes.
+        </Banner>
+      ) : null}
+      {data.state === 'failed' || data.state === 'interrupted' ? (
+        <Banner tone="error" title={data.state === 'interrupted' ? 'The job was interrupted.' : 'The job failed.'}>
+          {data.error?.message ?? 'No further detail is available.'}
+        </Banner>
+      ) : null}
+      {data.state === 'succeeded' && data.result ? (
+        <div className="row">
+          <StatusChip status={data.result.run_status} />
+          {data.result.files_count !== null ? <span className="muted">{plural(data.result.files_count, 'file')} generated</span> : null}
+          {data.result.warnings.map((warning) => <span key={warning} className="tag tag-warn">{warning.replace(/_/g, ' ')}</span>)}
+        </div>
+      ) : null}
+    </div>
+  )
+}

@@ -1,0 +1,43 @@
+/* Design tokens. Near-black surfaces, one refined violet accent, restrained status colours.
+   The palette mirrors aether_ui/theme.py (dark) so the Streamlit and React interfaces agree. */
+:root {
+  color-scheme: dark;
+
+  --bg: #09090b;
+  --bg-raised: #0d0d10;
+  --bg-panel: #111115;
+  --bg-hover: #16161b;
+  --bg-inset: #0a0a0d;
+
+  --border: #1d1d24;
+  --border-strong: #2a2a33;
+
+  --text: #ececf0;
+  --text-2: #a3a3ad;
+  --text-3: #6f6f7b;
+
+  --accent: #8b5cf6;
+  --accent-strong: #7c4de8;
+  --accent-text: #b8a1fb;
+  --accent-soft: rgba(139, 92, 246, 0.12);
+  --accent-line: rgba(139, 92, 246, 0.45);
+
+  --done: #34d399;
+  --wait: #fbbf24;
+  --fail: #f87171;
+  --idle: #6f6f7b;
+  --done-soft: rgba(52, 211, 153, 0.1);
+  --wait-soft: rgba(251, 191, 36, 0.1);
+  --fail-soft: rgba(248, 113, 113, 0.1);
+
+  --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+
+  --sidebar: 244px;
+  --topbar: 56px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
