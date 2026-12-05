@@ -53,3 +53,47 @@ path was not disturbed.
 All new and existing specs pass in one run; `git status` shows no change under the repository from the run; the user's
 servers were never touched (the run starts only on its own free ports, or after you stop yours); results are recorded with
 exact counts in the next report.
+
+## Feasibility assessment (read-only investigation; nothing implemented)
+
+Findings, from reading the configuration and checking which ports are in use (no process was touched):
+
+* Your servers: API on `127.0.0.1:8765` (PID 32988), Vite on `[::1]:5173` (PID 9096), your real Ollama on `127.0.0.1:11434`.
+  The ports proposed for the isolated run (**18765** API, **15173** UI, **11555** fake Ollama) are free.
+* `SecuritySettings` already has a `dev_port` field (`aether_api/security.py:39`); only the command line does not expose it.
+  So the API change is one argument (`--dev-port`) passed through, plus a test. The default stays 5173.
+* Vite already reads `AETHER_UI_PORT` and `AETHER_API_TARGET` (`vite.config.ts`), so the UI side needs no code change.
+* Three places hard-code the default ports and must read an environment variable instead (defaults unchanged):
+  `playwright.config.ts` (`baseURL`, API `--port`, health URL) and `e2e/helpers.ts` (`apiPost` sends
+  `Origin: http://localhost:5173`).
+* The fake Ollama must not use 11434. The API reaches it through `AETHER_OLLAMA_URL` (honoured by the code role; the
+  rule-based planner used in the tests never contacts Ollama). `AETHER_SKIP_RAM_CHECK=1` for the test API only.
+* Data: the config already uses `%TEMP%\aether-e2e-data`; your servers use the default folders, so no overlap.
+  `global-setup.ts` only ever deletes that one temporary folder.
+* The browser is the installed Chrome (`channel: 'chrome'`, present), a separate profile; it cannot affect your sessions.
+* Playwright terminates only the processes it started itself.
+
+### A risk the plan must avoid: two Vite dev servers sharing one cache
+
+Two `vite` dev servers from the same folder share `node_modules/.vite`. A second server that re-optimises dependencies
+can make **your** running server reload or hit stale chunks. So the isolated run must **not** start a second dev server.
+Safest approach: build the UI once to a separate temporary folder (`vite build --outDir <tmp>`; not `frontend/dist`) and
+serve it with **`vite preview`** on port 15173 (its proxy to the API is already configured in `vite.config.ts`). A preview
+server has no dependency cache and no HMR, and it tests the production bundle, which is what is actually shipped.
+
+### Required changes (to be made only after your approval)
+
+| File | Change | Default behaviour |
+|---|---|---|
+| `aether_api/__main__.py` | add `--dev-port N`, passed to `SecuritySettings(dev_port=N)` | unchanged (5173) |
+| `tests/test_api_security.py` | a test that `--dev-port` changes the accepted origin and 5173 is then refused | n/a |
+| `frontend/playwright.config.ts` | read `AETHER_E2E_API_PORT`, `AETHER_E2E_UI_PORT`, `AETHER_E2E_OLLAMA_PORT`; start API with `--dev --dev-port`, the fake Ollama, a one-off build, and `vite preview`; keep `reuseExistingServer: false`, so a busy port fails the run instead of attaching | unchanged (8765/5173, dev server) |
+| `frontend/e2e/helpers.ts` | derive the Origin from the configured UI port | unchanged |
+| `frontend/e2e/fake-ollama.mjs` (new) | scripted Ollama with a control endpoint for failure modes | n/a |
+| `frontend/e2e/generation.spec.ts` (new) | the 11 scenarios above | n/a |
+| `frontend/package.json` | script `e2e:isolated` that sets the three variables | n/a |
+
+Safeguards in the run itself: a pre-flight that refuses to start if any of the three ports is in use, a check that the
+data folder is under the system temp directory, and an assertion at the end that your PIDs 32988 and 9096 are still
+listening. Honest limit: the fake Ollama proves the browser workflow and the API contract, not the quality of any real
+model output.
