@@ -77,7 +77,8 @@ class OllamaProvider(LLMProvider):
         self._free_ram = free_ram or sysmem.free_ram_gb
         self._loaded_models = loaded_models or (lambda: _loaded_models(self.base_url))
         self._checked_at = 0.0
-        self.metrics = {"calls": 0, "prompt_tokens": 0, "output_tokens": 0, "eval_seconds": 0.0, "wall_seconds": 0.0}
+        self.metrics = {"calls": 0, "prompt_tokens": 0, "output_tokens": 0, "eval_seconds": 0.0, "wall_seconds": 0.0,
+                        "first_token_seconds": []}   # one entry per call: request sent -> first answer text
 
     # -------------------------------------------------------------------------------- checks
 
@@ -167,6 +168,8 @@ class OllamaProvider(LLMProvider):
         m["output_tokens"] += int(data.get("eval_count") or 0)
         m["eval_seconds"] += float(data.get("eval_duration") or 0) / 1e9
         m["wall_seconds"] += wall
+        if data.get("_first_token_seconds") is not None:
+            m["first_token_seconds"].append(float(data["_first_token_seconds"]))
 
     def tokens_per_second(self) -> float | None:
         seconds = self.metrics["eval_seconds"]
@@ -216,7 +219,9 @@ class _StreamingTransport:
     def __call__(self, url: str, payload: dict, total: float) -> dict:
         request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
                                          headers={"Content-Type": "application/json"})
-        deadline = time.monotonic() + total
+        started = time.monotonic()
+        deadline = started + total
+        first = None
         parts: list[str] = []
         final: dict = {}
         with urllib.request.urlopen(request, timeout=min(self.idle, total)) as response:
@@ -228,10 +233,13 @@ class _StreamingTransport:
                 chunk = json.loads(raw)
                 if "error" in chunk:
                     raise ValueError("the model server reported an error")
-                parts.append((chunk.get("message") or {}).get("content", ""))
+                piece = (chunk.get("message") or {}).get("content", "")
+                if piece and first is None:
+                    first = time.monotonic() - started
+                parts.append(piece)
                 if chunk.get("done"):
                     final = chunk
                     break
         if not final:
             raise ValueError("the answer ended before it was complete")
-        return {**final, "message": {"role": "assistant", "content": "".join(parts)}}
+        return {**final, "message": {"role": "assistant", "content": "".join(parts)}, "_first_token_seconds": first}

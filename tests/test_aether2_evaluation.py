@@ -75,6 +75,37 @@ class Running(unittest.TestCase):
         self.assertIsNone(result.tokens_per_second)       # the fake reports no timing, so none is claimed
         self.assertIsNone(result.output_tokens)
 
+    def test_new_measurements_valid_rate_consistency_fallback_category_and_ram(self):
+        model = FakeModel(mutate=lambda path, n, content: "def broken(:\n" if path == "main.py" and n == 1 else content)
+        ok = run_one(model, "expense_tracker", REQUIREMENTS[0][1])
+        self.assertEqual((ok.model_outputs, ok.valid_outputs, ok.consistency), (7, 6, "passed"))
+        self.assertAlmostEqual(ok.valid_file_rate, 6 / 7, places=3)
+        self.assertIsNotNone(ok.ram_min_free_gb)
+        self.assertFalse(ok.template_fallback_would_trigger)
+        bad = run_one(FakeModel(mutate=lambda path, n, content: "import subprocess\n" if path == "main.py" else content),
+                      "calc", "Build a command-line calculator that adds and subtracts two numbers.")
+        self.assertFalse(bad.complete)
+        self.assertEqual((bad.failure_category, bad.consistency, bad.valid_outputs < bad.model_outputs), ("validation", "not_reached", True))
+        self.assertTrue(bad.template_fits)
+        self.assertTrue(bad.template_fallback_would_trigger)
+        self.assertTrue(bad.rejected_reasons)
+
+    def test_categories_and_summary(self):
+        from aether.evaluation import categorize, summarize
+        for text, expected in [("The local model did not answer within 300 seconds.", "timeout"),
+                               ("The prompt (about 5000 tokens) does not fit the 4096-token context window", "context_window"),
+                               ("The time budget ran out while writing x.py.", "time_budget"),
+                               ("The generated files do not fit together: a", "consistency"),
+                               ("Only 1.4 GB of memory is free", "resource"), ("x.py could not be generated acceptably", "validation")]:
+            self.assertEqual(categorize(text), expected)
+        a = RunMetrics("a", complete=True, model_outputs=4, valid_outputs=4, consistency="passed", output_tokens=100,
+                       tokens_per_second=10.0, generation_seconds=10)
+        b = RunMetrics("b", model_outputs=4, valid_outputs=1, consistency="not_reached", failure_category="validation")
+        summary = summarize([a, b])
+        self.assertEqual((summary["valid_file_rate"], summary["consistency_pass_rate_of_reached"], summary["failure_categories"]),
+                         (0.625, 1.0, {"validation": 1}))
+        self.assertEqual(summary["generation_tokens_per_second"], 10.0)
+
     def test_retries_lower_the_first_attempt_rate(self):
         model = FakeModel(mutate=lambda path, n, content: "def broken(:\n" if path == "app/core.py" and n == 1 else content)
         result = run_one(model, "expense_tracker", REQUIREMENTS[0][1])
@@ -108,6 +139,14 @@ class Running(unittest.TestCase):
         self.assertTrue(evaluation.verdict["passed"])
         self.assertEqual([r.requirement_id for r in evaluation.runs], [i for i, _ in REQUIREMENTS])
         self.assertEqual(len(evaluate(FakeModel(), only=["notes_api"]).runs), 1)
+
+    def test_the_run_records_what_is_needed_to_repeat_it(self):
+        repro = evaluate(FakeModel(), only=["notes_api"]).reproducibility
+        self.assertEqual(len(repro["git_revision"]), 40)
+        self.assertEqual(repro["generator"]["attempts_per_file"], 2)
+        self.assertEqual(set(repro["prompt_sha256"]), {"codegen_system", "architect_system"})
+        self.assertEqual(repro["criteria"]["min_complete_rate"], 0.75)
+        self.assertIn("requirements_sha256", repro)
 
     def test_a_model_that_is_not_downloaded_is_not_run_and_never_called_a_failure(self):
         provider = OllamaProvider("qwen2.5-coder:3b", role=CODE, list_models=lambda: {"llama3.2:1b"}, free_ram=lambda: 8.0,

@@ -52,6 +52,7 @@ class GenerationError(Exception):
         super().__init__(message)
         self.problems = problems or [message]
         self.attempts: list[tuple[str, str]] = []   # the rejected attempts made before it failed (set by generate())
+        self.report = None                           # the GenerationReport at the moment of failure (set by generate())
 
 
 @dataclass
@@ -59,6 +60,9 @@ class GenerationReport:
     files: dict[str, str]                                      # path -> content, all validated
     attempts: list[tuple[str, str]] = field(default_factory=list)   # (path, why an attempt was rejected)
     model_calls: int = 0
+    outputs: int = 0            # answers the model gave for files (accepted or not)
+    valid_outputs: int = 0      # of those, the ones that passed the per-file checks
+    consistency: str = "not_reached"   # passed | failed | not_reached (cross-file check)
 
 
 # ----------------------------------------------------------------------------------------------- per-file checks
@@ -316,6 +320,7 @@ class GenerativeDeveloper:
                 answer = self.provider.complete(SYSTEM_PROMPT, _file_prompt(brief, spec, path, written, problem, budget),
                                                 timeout=self.file_timeout)
             except ProviderTruncated:
+                report.outputs += 1
                 problem = "Your answer was cut off before the file was complete. Write a shorter, simpler version of the file."
                 report.attempts.append((path, problem))
                 self._emit(stage="retry", path=path, detail=problem)
@@ -324,7 +329,9 @@ class GenerativeDeveloper:
                 raise GenerationError(f"The model failed while writing {path}: {error}") from error
             content = extract_code(answer)
             issues = check_file(path, content)
+            report.outputs += 1
             if not issues:
+                report.valid_outputs += 1
                 return content
             problem = " ".join(issues[:3])
             report.attempts.append((path, problem))
@@ -338,6 +345,7 @@ class GenerativeDeveloper:
             return self._generate(brief, spec, report)
         except GenerationError as error:
             error.attempts = list(report.attempts)
+            error.report = report
             raise
 
     def _generate(self, brief: TaskBrief, spec: ArchitectureSpec, report: GenerationReport) -> GenerationReport:
@@ -350,6 +358,7 @@ class GenerativeDeveloper:
         for round_number in range(self.repair_rounds + 1):
             broken = check_consistency(report.files, spec.dependencies)
             if not broken:
+                report.consistency = "passed"
                 return report
             if round_number == self.repair_rounds:
                 break
@@ -358,6 +367,7 @@ class GenerativeDeveloper:
                 report.attempts.append((path, problem))
                 others = {p: c for p, c in report.files.items() if p != path}
                 report.files[path] = self._one_file(brief, spec, path, others, report, deadline, problem)
+        report.consistency = "failed"
         problems = [f"{p}: {m}" for p, issues in broken.items() for m in issues]
         raise GenerationError("The generated files do not fit together: " + "; ".join(problems[:5]), problems)
 

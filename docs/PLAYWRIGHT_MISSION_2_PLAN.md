@@ -1,0 +1,55 @@
+# Playwright verification plan: Mission 2 React workflow
+
+Status: **plan only. Nothing here has been implemented or run.** The Mission 2 workflow is verified so far by Vitest
+(80 tests, mocked API), API tests over HTTP (real app and jobs, scripted model) and real-socket provider tests. No real
+browser has exercised it.
+
+## Constraints
+
+* Your own dev servers (API on 8765, Vite on 5173) are not stopped, restarted or written to.
+* `frontend/playwright.config.ts` deliberately refuses to attach to servers already on 8765 and 5173
+  (`reuseExistingServer: false`), so the current config cannot run while yours are up.
+* No model is downloaded and no real Ollama is used: a **fake Ollama** serves scripted answers.
+* All data goes to a temporary folder, never `~/AETHER-projects` or `.aether/`.
+
+## How to run next to your servers (needs a small, reviewable change first)
+
+1. Ports: Vite already reads `AETHER_UI_PORT` and the API takes `--port`. The API's `--dev` flag only accepts the origin
+   `localhost:5173` (`DEV_PORT`), so a second Vite port would be refused (403). Change: let `--dev-origin-port N` (or
+   `AETHER_DEV_PORT`) set the accepted origin; default unchanged. Add a test for it in `tests/test_api_security.py`.
+2. `playwright.config.ts`: read `AETHER_E2E_API_PORT` (default 8765) and `AETHER_E2E_UI_PORT` (default 5173), pass them to
+   the API (`--port`), Vite (`AETHER_UI_PORT`, `AETHER_API_TARGET` if needed) and `baseURL`. Defaults keep today's behaviour;
+   the isolated run uses e.g. 18765 and 15173 and checks both are free before starting (fail, never attach).
+3. Fake Ollama: `frontend/e2e/fake-ollama.mjs`, a Node `http` server on a free port, started by the config, serving
+   `/api/tags`, `/api/ps` and a streamed `/api/chat` (NDJSON). It chooses its answer from the prompt: architecture JSON when
+   the request has `format: "json"`, otherwise a code file keyed by the requested path. Switches for failure cases are
+   set through a control endpoint (`POST /__mode`: `ok`, `broken_syntax`, `slow`, `down`). The API is started with
+   `AETHER_OLLAMA_URL=http://127.0.0.1:<port>` and `AETHER_SKIP_RAM_CHECK=1`.
+
+If you would rather stop your servers for the run, steps 1 and 2 are unnecessary: the current config works as is after the
+fake-Ollama part (3), with the API started with the two environment variables above.
+
+## Specs (new file `frontend/e2e/generation.spec.ts`)
+
+| # | Scenario | Asserts in the real browser |
+|---|---|---|
+| 1 | Default build method | *Tested template* is pre-selected; a calculator run reaches Approvals with no Architecture panel; fake Ollama received no `/api/chat` call |
+| 2 | Submit and review architecture | Choose *Design and generate*, submit an expense-tracker requirement; Planning shows the Architecture panel (summary, file table, decisions); Approvals shows the same; **no file exists yet** (Files page empty) |
+| 3 | Approve and generate | Choose *Generate with local AI*, approve; Execution shows per-file progress text ("Writing … of N"), then *Passed* validation with files-checked count; Files lists the files and opens `README.md` |
+| 4 | Reject | Reject a generated plan: run is cancelled, no files, fake Ollama saw no code request |
+| 5 | Validation failure, no template | Mode `broken_syntax` with a requirement no template fits: Execution shows the Developer error, *Failed* validation with reasons and rejected attempts, Files page empty |
+| 6 | Fallback | Mode `broken_syntax` with a calculator requirement and *Generate* chosen: banner *Generation failed, so a tested template was built instead*, Files show `calculator.py` |
+| 7 | Model not ready | Mode `down`: Planning shows *The code model is not ready* with the reason, still lets the plan be created (design falls back to rule-based, shown in the Architecture panel); Settings shows *Code model not ready* |
+| 8 | Busy slot | Mode `slow`; two approvals: the second shows *The local AI is busy.* and records nothing |
+| 9 | Refresh and second tab | Reload Execution mid-generation: progress resumes from the API; a second tab on Approvals sees the decision and cannot decide again |
+| 10 | Settings models table | Both roles listed; `qwen2.5-coder:3b` shown as *candidate (not default)*, not downloaded, Qwen Research License; no 7B anywhere |
+| 11 | Phone width | Architecture table and strategy buttons do not overflow at 375 px (reuse `responsive.spec.ts` helper) |
+
+Existing specs (`workflow.spec.ts`, `responsive.spec.ts`) must still pass unchanged: they are the proof that the template
+path was not disturbed.
+
+## Done criteria
+
+All new and existing specs pass in one run; `git status` shows no change under the repository from the run; the user's
+servers were never touched (the run starts only on its own free ports, or after you stop yours); results are recorded with
+exact counts in the next report.

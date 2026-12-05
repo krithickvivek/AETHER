@@ -1,9 +1,11 @@
 """AETHER 2.0 Mission 2: the per-role model registry, memory probe, hardened provider, and context-aware prompts.
 No test here contacts Ollama or reads real memory: the provider's network, model list and memory reader are injected."""
 
+import http.server
 import io
 import json
 import sys
+import threading
 import unittest
 import urllib.error
 from unittest import mock
@@ -204,6 +206,94 @@ class StreamingTransportTests(unittest.TestCase):
         with self.fake([{"message": {"content": "a"}, "done": False}, {"message": {"content": ""}, "done": True}]), \
                 mock.patch("aether.llm.time.monotonic", side_effect=[0, 100, 100, 100]), self.assertRaises(TimeoutError):
             _StreamingTransport(30)("http://x", {}, 10)
+
+
+class FakeOllama(http.server.BaseHTTPRequestHandler):
+    """A real HTTP server speaking the three Ollama endpoints AETHER uses, on a free local port."""
+
+    installed = ["llama3.2:1b"]
+    loaded = []
+    seen = []
+
+    def log_message(self, *args):
+        pass
+
+    def _send(self, body: bytes, content_type="application/json"):
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        key = "models"
+        names = self.installed if self.path == "/api/tags" else self.loaded
+        self._send(json.dumps({key: [{"name": n} for n in names]}).encode())
+
+    def do_POST(self):
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.seen.append(payload)
+        chunks = [{"message": {"role": "assistant", "content": part}, "done": False} for part in ("def ", "f():", " pass")]
+        chunks.append({"message": {"role": "assistant", "content": ""}, "done": True, "done_reason": "stop",
+                       "eval_count": 6, "eval_duration": 500_000_000, "prompt_eval_count": 20})
+        body = b"".join(json.dumps(c).encode() + b"\n" for c in chunks)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class RealSocketTests(unittest.TestCase):
+    """The unmocked provider code path: real URL checks, real streaming, real preflight, against a local fake server."""
+
+    def setUp(self):
+        FakeOllama.installed, FakeOllama.loaded, FakeOllama.seen = ["llama3.2:1b"], [], []
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeOllama)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def test_streamed_answer_metrics_and_request_over_a_real_socket(self):
+        p = OllamaProvider(base_url=self.url, free_ram=lambda: 8.0)
+        self.assertEqual(p.complete("system", "write f", max_tokens=300), "def f(): pass")
+        sent = FakeOllama.seen[0]
+        self.assertEqual((sent["model"], sent["stream"], sent["options"]["num_ctx"], sent["options"]["num_predict"]),
+                         ("llama3.2:1b", True, 4096, 300))
+        self.assertEqual(p.tokens_per_second(), 12.0)
+        self.assertEqual(p.metrics["prompt_tokens"], 20)
+
+    def test_missing_model_is_found_by_the_real_tags_call_and_nothing_is_sent_to_chat(self):
+        p = OllamaProvider("qwen2.5-coder:3b", base_url=self.url, free_ram=lambda: 8.0)
+        ready, reason = p.ready()
+        self.assertFalse(ready)
+        self.assertIn("ollama pull qwen2.5-coder:3b", reason)
+        with self.assertRaises(ProviderError):
+            p.complete("s", "p")
+        self.assertEqual(FakeOllama.seen, [])
+
+    def test_a_loaded_model_passes_even_when_free_memory_looks_low(self):
+        FakeOllama.installed = ["qwen2.5-coder:3b"]
+        p = OllamaProvider("qwen2.5-coder:3b", base_url=self.url, free_ram=lambda: 0.5)
+        self.assertFalse(p.ready()[0])                        # not loaded: refused for lack of memory
+        FakeOllama.loaded = ["qwen2.5-coder:3b"]
+        self.assertTrue(p.ready()[0])                         # loaded: the model's own size is not held against it
+
+    def test_the_generator_runs_end_to_end_over_the_real_provider(self):
+        provider = OllamaProvider(base_url=self.url, free_ram=lambda: 8.0)
+        architecture = {"app_type": "library", "summary": "A tiny library.", "language": "Python", "stack": ["Python"],
+                        "modules": ["lib"], "entities": [], "endpoints": [], "dependencies": [], "decisions": [],
+                        "files": [{"path": "README.md", "purpose": "Docs"}, {"path": "lib.py", "purpose": "Code"}]}
+        FakeOllama.do_POST_original = FakeOllama.do_POST
+        try:
+            spec = spec_from_dict(architecture, "test")
+            report = GenerativeDeveloper(provider).generate(BRIEF, spec)
+        finally:
+            del FakeOllama.do_POST_original
+        self.assertEqual(sorted(report.files), ["README.md", "lib.py"])
+        self.assertEqual(report.files["lib.py"].strip(), "def f(): pass")
+        self.assertEqual(len(FakeOllama.seen), 2)
 
 
 class PromptContextTests(unittest.TestCase):
