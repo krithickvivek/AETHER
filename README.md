@@ -53,10 +53,25 @@ Agents never change the shared context directly: they return results, and the Ma
 |---|---|---|
 | Manager | Implemented | Rule-based. Cleans up the requirement, detects features by keyword (login, data storage, web pages, API), coordinates the other agents and records every step |
 | Planner | Implemented | Rule-based by default. An optional, experimental planner uses a small local AI model (see below) |
-| Developer | Implemented | Copies one of three tested project templates after you approve the plan. It never asks an AI model to write code, and it never runs the generated code |
-| Reviewer | Not built yet | |
-| Tester | Not built yet | |
-| Documentation | Not built yet | |
+| Architect | Implemented, experimental | Designs the file layout and modules for a requirement no template fits (local model, with a rule-based fallback); you review the design before approving |
+| Developer | Implemented | By default copies one of three tested project templates after you approve the plan. Optionally (experimental) a local code model writes every file; each file is validated before anything is written, and a tested template is the fallback. Generated code is never run |
+| Reviewer | Planned (design only) | `docs/MISSION_3_DESIGN.md` |
+| Tester | Planned (design only) | Needs an isolated execution environment first; `docs/MISSION_3_DESIGN.md` |
+| Documentation | Not built yet | The generated project's README is produced by the Developer |
+
+### Capability status
+
+| Capability | Status | Evidence |
+|---|---|---|
+| Rule-based planning, approval checkpoints, saved runs, history | Implemented | Automated tests |
+| Three tested project templates | Implemented | Automated tests (static checks; the generated code is not run) |
+| FastAPI web API with background jobs, security checks | Implemented | Automated tests, real-server tests |
+| React web interface | Implemented | 80 component tests; Playwright specs exist (see the testing section for what was run) |
+| Local-AI planner (Ollama) | Experimental | Mock-model tests; small model, limited quality |
+| Architect + local-AI code generation with validation and template fallback | Experimental | Scripted-model tests end to end; with the real baseline model (`llama3.2:1b`) the evaluation did **not** complete any of the four test requirements on this hardware (`AETHER_MISSION_2_REPORT.md`) |
+| `qwen2.5-coder:3b` as code model | Candidate, not downloaded, not evaluated | `docs/MODEL_LICENSES.md` |
+| Reviewer and Tester agents, sandboxed execution, repair loop | Planned | `docs/MISSION_3_DESIGN.md` |
+| Machine-learning and hybrid engineering modes | Planned (proposal) | `docs/THREE_MODE_ARCHITECTURE.md` |
 
 ## Features
 
@@ -275,9 +290,9 @@ baseline model the results are in `AETHER_MISSION_2_REPORT.md`; `llama3.2:1b` is
 python -m unittest discover -s tests -v
 ```
 
-The suite has 1025 tests (370 of them in `test_api_*.py` for the web API, and 29 in `test_g1_integration.py`, which also starts real API servers on free local ports; both need `requirements-api.txt`) and takes about two to six minutes depending on the machine (the last measured run took 357 seconds, with a model evaluation running at the same time).
+The suite has 1057 tests (many in `test_api_*.py` for the web API, and `test_g1_integration.py`, which also starts real API servers on free local ports; both need `requirements-api.txt`) and takes about nine minutes on the development machine (last full run: 521 seconds, all passing).
 
-- The React interface has its own suite (`cd frontend && npm test`, 80 tests, run without a browser; see the React section), plus 11 real-browser tests (`npm run e2e`).
+- The React interface has its own suite (`cd frontend && npm test`, 80 tests, run without a browser; see the React section), plus real-browser Playwright tests. `npm run e2e` uses the default ports (8765, 5173) and refuses to start if they are busy. **`npm run e2e:isolated`** runs them beside your own servers on other ports (API 18765, UI 15173, fake Ollama 11555) with temporary data and no real model; last run: 18 passed, 1 skipped (the optional screenshot capture), 0 failed. Details and one incident are in `docs/PLAYWRIGHT_MISSION_2_PLAN.md`.
 - The web interface is tested without a browser using Streamlit's `AppTest`. Those tests are skipped if Streamlit is not installed.
 - Tests use temporary folders for history, runs and generated files, so they never touch your real data.
 - Network access is blocked, and the AI planner is tested with mock model answers, so Ollama is never needed.
@@ -334,8 +349,10 @@ tests/                      Unit and interface tests (built-in unittest); test_a
 ## Limitations
 
 - **Feature detection is keyword-based.** The Manager recognises login, data storage, web pages and APIs from fixed keywords; it does not understand requirements the way a person would.
-- **Only three project types.** The Developer copies a template as it is. Only the generated README mentions your requirement; the code is not adapted to it, and other kinds of software are not built.
-- **Reviewer, Tester and Documentation agents are not built.** Generated code is not reviewed, run or tested by AETHER.
+- **Only three project types by template.** A template is copied as it is; only its README mentions your requirement. Other software can be generated by the experimental local code model, but with `llama3.2:1b` on this machine (CPU only, about 7 tokens/second) that route has not produced a complete project in the evaluation.
+- **Reviewer and Tester agents are not built.** Generated code is not reviewed, run or tested by AETHER. The static validation (syntax, forbidden calls, imports) is a safety net, not a security boundary; running generated code safely needs an isolated environment that does not exist yet (`docs/MISSION_3_DESIGN.md`).
+- **Jobs are held in memory.** After an API restart a running job is forgotten; the run is kept on disk and can be approved again to resume.
+- **One local-AI job at a time.** A second planning or generation request while one runs is refused with a "busy" message.
 - **The AI planner is experimental** and uses a very small model. The rule-based planner is the default.
 - **Designed for one person on one computer.** There are no user accounts, history is shared by everyone using the same installation, generated files are only shown in the browser (there is no download), and the server only accepts connections from this computer. It is not ready to be hosted publicly as it is.
 
@@ -343,10 +360,12 @@ tests/                      Unit and interface tests (built-in unittest); test_a
 
 These are planned or possible next steps, not features that exist today.
 
-- Build the Reviewer, Tester and Documentation agents.
-- Add write operations to the web API (create, approve and reject runs, with background jobs); the design is in `docs/phase-3-api-write-architecture.md`.
-- Build the React web interface described in `docs/react-frontend-plan.md`.
-- Support more project types and adapt generated code to the requirement instead of copying a template unchanged.
+- Mission 3: Reviewer and Tester agents, an isolated execution environment, a controlled repair loop (`docs/MISSION_3_DESIGN.md`). Requires the owner's decision on the isolation technology.
+- Decide whether a stronger code model (the candidate `qwen2.5-coder:3b`) should be evaluated; nothing is downloaded without that decision.
+- Machine-learning and hybrid modes on the same agents (`docs/THREE_MODE_ARCHITECTURE.md`).
+- Quality of the generated code, beyond the static checks, has to be measured once code can be run safely.
+
+Already done, listed here because older notes say otherwise: the write API with background jobs (`docs/phase-3-api-write-architecture.md`) and the React interface (`docs/react-frontend-plan.md`).
 
 ## Extending AETHER
 

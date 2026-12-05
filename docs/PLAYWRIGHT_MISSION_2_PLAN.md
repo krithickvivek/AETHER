@@ -97,3 +97,31 @@ Safeguards in the run itself: a pre-flight that refuses to start if any of the t
 data folder is under the system temp directory, and an assertion at the end that your PIDs 32988 and 9096 are still
 listening. Honest limit: the fake Ollama proves the browser workflow and the API contract, not the quality of any real
 model output.
+
+## Results of the isolated run (2026-12-05)
+
+Implemented as approved: `aether_api --dev-port`, `frontend/playwright.config.ts` (isolated mode), `frontend/e2e/run-isolated.mjs`
+(`npm run e2e:isolated`), `frontend/e2e/fake-ollama.mjs`, `frontend/e2e/generation.spec.ts`. Ports 18765 (API), 15173 (UI,
+production build served by `vite preview`), 11555 (fake Ollama); data in `%TEMP%\aether-e2e-data`.
+
+**Final result: 18 passed, 0 failed, 1 skipped** (the skipped one is `screenshots.spec.ts` "capture the demo flow", which is
+skipped by its own condition and was not part of this work). Your servers (API 8765 PID 32988, Vite 5173 PID 9096, Ollama
+11434 PID 28612) were listening before and after every run with the same PIDs; nothing of yours was stopped or restarted.
+Scenarios covered of the 11 planned: 1, 2, 3, 4, 6 (fallback), 7 (model not ready), 10 (settings). **Not covered:** 5
+(validation failure with no template), 8 (busy slot), 9 (refresh and second tab during generation), 11 (phone width for the
+new controls). They remain planned.
+
+### Failures found and what they were (all investigated)
+
+1. **Incident: a test reached the real servers.** In the first isolated run, `workflow.spec.ts` ("two tabs") created its
+   own browser context with a hard-coded `baseURL: 'http://localhost:5173'`. In isolated mode that address is *your* Vite
+   server, so the test created a run in **your real history** ("Build a command-line calculator that also supports square
+   roots.", history entry `e00aeceae47349dd95e5f4c190e64f0f`) and generated its calculator files in your real projects
+   folder. No server was stopped or modified, but test data was written into your data. **Not deleted** (only you should
+   decide); it is harmless to leave or you can delete that run from the History page. Fixed: the spec now uses the
+   configured `baseURL`, `screenshots.spec.ts` no longer hard-codes the origin, and a search confirms no spec contains a
+   fixed port. The later runs left your history unchanged (4 entries before and after).
+2. The expected architecture source is `ollama:<model>`, not `model` (spec assumption wrong; fixed).
+3. Three new specs navigated to `/approvals` (the first waiting run, not the new one) and one needed to select *Generate with
+   local AI* because a template fits a calculator; the code-model notice appears only after choosing *Design and generate*
+   (spec mistakes; fixed by opening `/approvals/<run id>` and choosing explicitly).

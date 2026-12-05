@@ -5,19 +5,13 @@ Rule (owner): overwrite this file after every task with only the latest results.
 Never include secrets.
 
 Last updated: 2026-12-05
-Current task: AETHER 2.0 MISSION 1 - general-purpose engineering foundation
-Branch: feature/aether-2-mission-1 (not pushed). Report: AETHER_MISSION_1_REPORT.md. Audit: docs/AETHER_2_ARCHITECTURE_AUDIT.md
+Current task: Mission 2 verification and extended work. Branch: feature/aether-extended-work (local only, not pushed).
+Reports: AETHER_MISSION_2_REPORT.md, AETHER_EXTENDED_WORK_REPORT.md. Docs: docs/ENGINEERING_AUDIT.md, MISSION_3_DESIGN.md,
+THREE_MODE_ARCHITECTURE.md, PLAYWRIGHT_MISSION_2_PLAN.md.
 
-Implemented (opt-in, Python API only; web app/API unchanged):
-  aether/llm.py (providers), aether/architect.py (Architect agent), aether/codegen.py (validated generation),
-  AdaptiveDeveloperAgent in aether/developer.py, aether/orchestration.py (RetryingAgent, build_project_agents),
-  workspace.check_relative_path extracted. 43 new tests (tests/test_aether2_*.py).
-Designed only: Reviewer, Tester, Documentation, Dataset Intelligence, ML Planning, Experimentation, Model Evaluation,
-  Verification, Engineering Report (docs/AETHER_2_AGENT_CONTRACTS.md).
-
-Tests (exact): python -m unittest discover -s tests -> Ran 960 tests, OK. frontend npm test 66 passed; tsc and lint clean.
-Playwright NOT re-run: the owner's own dev servers use ports 8765 and 5173 and the e2e config refuses to attach.
-
-Real model result: llama3.2:1b failed to generate valid code (syntax error); pipeline failed safely, 0 files written.
-Known limits: no sandbox (no Docker), generated code never run; generation not exposed in web app; only llama3.2:1b allowed.
-Next: owner decides on a code-capable local model; surface architecture at the checkpoint; Reviewer; sandbox + Tester.
+Tests (executed): backend 1057 OK; frontend vitest 80 OK, tsc/eslint/build clean; Playwright isolated 18 passed, 1 skipped, 0 failed.
+Evaluation llama3.2:1b: Run A 0/4, Run B 0/4 (Run B contaminated: tests overlapped expense_tracker; 0.33 GB free at start).
+Security: path and generated-code hardening; rules mutation-checked (gap: '..' check alone is covered by overlapping layers).
+Incident: a Playwright spec with a hard-coded port wrote one test run into the owner's real history (not deleted; fixed).
+Open decisions for the owner: isolation technology (Podman/WSL2 recommended), qwen2.5-coder:3b evaluation, stray test run.
+Not done: Mission 3, UI redesign, ML modes. No push, no merge, no model download, no installs.
