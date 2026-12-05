@@ -121,9 +121,9 @@ python main.py "Build a to-do website where users can log in and save tasks"
 
 Or run `python main.py` and type the requirement when asked. The command line prints the plan only; generating files needs the web app's approval checkpoint.
 
-## Web API (preview for the planned React interface)
+## Web API
 
-AETHER also has a small web API (FastAPI) that shows saved runs, history and generated files to the planned React interface. Apart from three `POST` endpoints (start planning, approve, reject) it is **read-only**; deleting history over the API does not exist yet. The Streamlit app does not depend on it, and both can be used on the same data: a run can be decided only once, whichever of them decides it.
+AETHER also has a small web API (FastAPI) that serves the React interface (next section) and shows saved runs, history and generated files. Apart from three `POST` endpoints (start planning, approve, reject) and `DELETE /history` it is **read-only**. The Streamlit app does not depend on it, and both can be used on the same data at the same time (see "Using the web app and the API together" below).
 
 ```bash
 python -m pip install -r requirements-api.txt    # FastAPI, Uvicorn and httpx (httpx is used by the tests)
@@ -135,16 +135,46 @@ python -m aether_api                              # then open http://127.0.0.1:8
 - `python -m aether_api --dump-openapi` prints the OpenAPI document (used later to generate TypeScript types).
 - `python -m aether_api --read-only` (or `AETHER_API_READ_ONLY=1`) refuses every write: each `POST` then answers `405 writes_disabled` and nothing is created. `GET /health` reports `writes_enabled`.
 - It reads and writes the same data as the Streamlit app (`AETHER_RUNS_DIR`, `AETHER_HISTORY_FILE`).
-- Endpoints under `/api/v1`, all `GET` except the first three: `POST runs`, `POST runs/{run_id}/approve`, `POST runs/{run_id}/reject`, `health`, `config`, `planners/ollama/status`, `history`, `history/{entry_id}`, `runs/{run_id}`, `runs/{run_id}/checkpoint`, `runs/{run_id}/files`, `runs/{run_id}/files/content?path=...`, `runs/{run_id}/plan.md` and `jobs/{job_id}`.
+- Endpoints under `/api/v1`, all `GET` except the first four: `POST runs`, `POST runs/{run_id}/approve`, `POST runs/{run_id}/reject`, `DELETE history`, `health`, `config`, `planners/ollama/status`, `history`, `history/{entry_id}`, `runs/{run_id}`, `runs/{run_id}/checkpoint`, `runs/{run_id}/files`, `runs/{run_id}/files/content?path=...`, `runs/{run_id}/plan.md` and `jobs/{job_id}`.
 - `POST /runs` takes `{"requirement": "...", "planner": "rule" | "ollama"}` (`planner` is optional; the requirement is 1 to 2000 characters after trimming) as `application/json` of at most 16 KiB, with an allowed `Origin` header (for example `-H "Origin: http://localhost:8765"` with curl). It starts the Manager and Planner on a background job and answers `202` with `job_id`, `status_url`, and `run_id` as soon as the run has been saved (before planning finishes; `null` if that takes longer than about two seconds, in which case `GET /jobs/{job_id}` shows it later). The run stops at Checkpoint A: nothing is approved and no project files are written. At most two jobs run at once (`429 too_many_jobs`) and one with the local AI planner (`429 planner_busy`). An optional `Idempotency-Key` header makes a repeated request return the same job.
 - `POST /runs/{run_id}/approve` (body, all optional: `{"note": "...", "override": "<template key>", "acknowledged": true}`; `override` needs `acknowledged: true` and is only for a run whose template did not fit on its own) records the approval and starts the Developer on a background job, answering `202` with the run, the job (`job.status_url` to poll) and `instance_id`. The run is locked from the moment the decision is checked until the Developer has finished, so a second window, the Streamlit app or another API call cannot decide it meanwhile. The answer waits at most five seconds for the approval to be saved; on a very slow disk it can come back before that, with the run still showing no approval (`approval_pending_resume: false`) and `active_job` set, and `GET /jobs/{job_id}` then tells how it ended. If the server stops before the Developer finishes, the run shows `approval_pending_resume: true` and approving again resumes it (the approval is never recorded twice). It accepts an optional `Idempotency-Key` header.
 - `POST /runs/{run_id}/reject` (body, optional: `{"note": "..."}`) records the rejection and cancels the run at once (`200` with the run); nothing is generated and no job is used. A run that was already decided answers `409 not_waiting_for_approval` with the existing decision, and its first decision and note are kept.
 - Both decisions answer `409 run_busy` while another operation holds the run (a job, or another window deciding) and `404`/`422 run_unreadable` for an unknown or damaged run. Approve also answers `422 no_template_fits` when no template clearly fits and no acknowledged override is given, and `429 too_many_jobs` or `503 shutting_down` when the server cannot take another job; nothing is recorded in those cases. `GET /runs/{run_id}` now also shows `active_job`, `approval_pending_resume` and `stale`.
 - `jobs/{job_id}` reports the status of a background job from an in-memory job registry. Jobs are not kept across a server restart (`404 job_not_found`).
-- Deleting history over the API is planned (see `docs/phase-3-api-write-architecture.md`) and does not exist yet.
+- `DELETE /history` empties the list of saved plans, exactly like the History page's "Delete all", under the history lock. It answers `204` with no body (`503 history_busy` or `503 storage_unavailable` if it cannot). Runs and generated projects are not touched. It needs an allowed `Origin` header and no body; with `--read-only` it answers `405 writes_disabled`.
 - The OpenAPI description is served at `/api/v1/openapi.json` while the API is running. FastAPI's `/docs` page is switched off on purpose, because it loads scripts from a CDN and this API stays offline.
 - Errors always look like `{"error": {"code": "...", "message": "...", "details": ...}}`. Paths in responses are short `~/...` forms, never absolute.
 - Tests: `python -m unittest discover -s tests -p "test_api_*.py" -v`. They need the packages above and **fail (they never skip)** if those are missing.
+
+## React interface (frontend/)
+
+A second web interface (React, Vite, TypeScript, TanStack Query) talks to the web API only; it never touches the files itself. Streamlit stays supported. Needs Node 20.19 or newer (Vite 8; developed on Node 24).
+
+```bash
+cd frontend
+npm install                  # once
+# terminal 1 (project folder):  python -m aether_api --dev
+# terminal 2 (frontend/):       npm run dev        # http://localhost:5173
+```
+
+- The browser only talks to the Vite server. Vite forwards every `/api` request to the API (default `http://127.0.0.1:8765`; set `AETHER_API_TARGET` to change it, `AETHER_UI_PORT` to change port 5173). Because the API checks the `Origin` header, start it with `--dev`; without it the page shows a message telling you so.
+- Without hot reload: `npm run build` then `npm run preview` (same port and proxy). The API itself does not serve the built files.
+- Checks: `npm test` (Vitest + Testing Library on jsdom with a mocked API, so no browser and no running API), `npm run lint`, and `npm run build` (this also type-checks). `npm run types` regenerates `src/api/schema.d.ts` from `openapi.json`; refresh that file with `python -m aether_api --dump-openapi > frontend/openapi.json` after changing the API (a test in `tests/` fails if they drift).
+- `npm run e2e` is a placeholder: no browser-automation package is installed yet, so the interface has not been tested in a real browser by automation.
+- Pages: Dashboard, Planning (new requirement), Approvals (approve, reject, override), Execution, Orchestrator (agent activity), Files, History, Settings. A step-by-step walkthrough is in `docs/demo-guide.md`.
+
+## Using the web app and the API together
+
+Both can run at the same time on the same data (the same `AETHER_RUNS_DIR` and `AETHER_HISTORY_FILE`); to start both on this computer, open two terminals in the project folder (with the virtual environment active):
+
+```bash
+python -m streamlit run app.py        # terminal 1: http://localhost:8501
+python -m aether_api                  # terminal 2: http://127.0.0.1:8765/api/v1/health  (add --read-only to refuse writes)
+```
+
+**What is guaranteed** (this is the release gate G1, covered by `tests/test_g1_integration.py`): a plan can be decided only once, whichever of the web app or the API decides it. The decision takes a per-run file lock, reloads the run from disk and checks it again under the lock, so two windows, the web app and the API, or two API calls cannot both approve, both reject, or approve and reject the same run. A stale browser window shows a warning and the run's current state instead of overwriting a newer decision. The lock is held until the Developer has finished writing the files, is released if the program dies, and different runs never wait for each other. Reading is never blocked.
+
+**Limits:** run only one API server at a time (its job limits and job list live in that process); the locks are advisory, so they only protect programs that use AETHER's own code (editing the files by hand is not protected); it was tested on Windows only (the Linux/macOS lock path is the same code but has not been run); and, as everywhere in AETHER, it is meant for one person on one computer.
 
 ## Where data is stored
 
@@ -193,8 +223,9 @@ ollama pull llama3.2:1b
 python -m unittest discover -s tests -v
 ```
 
-The suite has 874 tests (359 of them test the web API, which needs `requirements-api.txt`) and takes about two to six minutes depending on the machine.
+The suite has 916 tests (370 of them in `test_api_*.py` for the web API, and 29 in `test_g1_integration.py`, which also starts real API servers on free local ports; both need `requirements-api.txt`) and takes about two to six minutes depending on the machine (the last measured run took 224 seconds).
 
+- The React interface has its own suite (`cd frontend && npm test`, 66 tests, run without a browser; see the React section).
 - The web interface is tested without a browser using Streamlit's `AppTest`. Those tests are skipped if Streamlit is not installed.
 - Tests use temporary folders for history, runs and generated files, so they never touch your real data.
 - Network access is blocked, and the AI planner is tested with mock model answers, so Ollama is never needed.
@@ -233,7 +264,7 @@ aether_ui/                  Web interface helpers
   history.py                Run history in .aether/history.json
   theme.py                  Styling and small HTML components
 
-aether_api/                 Web API (FastAPI) over the same core: no agent logic; three write endpoints (POST /runs, approve, reject)
+aether_api/                 Web API (FastAPI) over the same core: no agent logic; write endpoints POST /runs, approve, reject and DELETE /history
   app.py                    create_app(): routers, security middleware, error handlers
   security.py               Host allow-list and Origin checks (localhost only, no CORS), the read-only gate, Content-Type and 16 KiB body limits for writes
   repository.py             Reads runs, history and files through RunStore / history / Workspace
@@ -245,7 +276,7 @@ aether_api/                 Web API (FastAPI) over the same core: no agent logic
   routers/                  health, config, history, runs, files, jobs
 docs/                       Planning documents (react-frontend-plan.md, phase-3-api-write-architecture.md)
 
-tests/                      Unit and interface tests (built-in unittest); test_api_*.py cover the web API
+tests/                      Unit and interface tests (built-in unittest); test_api_*.py cover the web API; test_g1_integration.py is the end-to-end and web-app-versus-API concurrency gate (it starts real API server processes on free local ports)
 ```
 
 ## Limitations

@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Response
 
 from aether_api import schemas
 from aether_api.deps import get_repository
 from aether_api.presenters import display_path, feature_refs, run_view, scrub
 from aether_api.repository import RunRepository
-from aether_api.routers import ERRORS
+from aether_api.routers import ERRORS, WRITE_ERRORS
 from aether_ui import history
 from aether_ui.workflow import RunResult
 
@@ -30,6 +30,15 @@ def list_history(repository: RunRepository = Depends(get_repository)) -> schemas
     return schemas.HistoryResponse(
         file_state=read.file_state, entries=[_summary(repository, entry) for entry in read.entries],
         problems=[scrub(p) or "" for p in read.problems], max_entries=history.MAX_ENTRIES)
+
+
+@router.delete("/history", status_code=204, responses=WRITE_ERRORS, operation_id="clearHistory")
+def clear_history() -> Response:
+    """Delete every saved plan from the history (what the History page's "Delete all" does), under the history lock.
+    Runs and generated projects are NOT touched: only the list of saved plans is emptied. Answers 204 with no body;
+    `503 history_busy` if another operation kept the history locked, `503 storage_unavailable` if it could not be written."""
+    history.clear_history()
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/history/{entry_id}", response_model=schemas.RunView, responses=ERRORS, operation_id="getHistoryEntry")

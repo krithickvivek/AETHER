@@ -665,6 +665,27 @@ approve/reject, threads and processes) passing, mutation checks catching removal
 the guarantee and its limits (one API process; advisory locks). Until G1 passes the README must say not to run Streamlit and the write
 API against the same runs folder at the same time.
 
+**Task 014.7: G1 signed off, `DELETE /history` implemented.**
+- `DELETE /api/v1/history` (`routers/history.py`): `history.clear_history()` under the history lock (what the History page's "Delete all"
+  does); `204` with no body and `Cache-Control: no-store`; `503 history_busy` (lock timeout, `Retry-After: 1`) and `503
+  storage_unavailable` (any other write failure; the previous file is kept) via a `HistoryError` handler; `405 writes_disabled` in
+  read-only mode; Origin required, and no Content-Type or size check because a delete has no body (`WRITE_ROUTES` entries now carry a
+  `takes_body` flag). Runs and generated projects are never touched. A damaged history file is replaced by an empty list (same as "Delete all").
+- G1 evidence (`tests/test_g1_integration.py`, 29 tests): the whole workflow through the API with the real Manager, planner and Developer
+  (requirement, planning job, Checkpoint A, approve, Developer job, files persisted and readable through the existing endpoints; reject builds
+  nothing; three runs do not interfere; a failed Developer is run state; history clear and read-only mode after a full workflow; guard on every
+  write route); the Streamlit decision path (`decide_plan`) against the API on the same runs folder from real threads (approve vs approve,
+  reject vs approve in both directions, all four contenders, eight contenders: exactly one decision and at most one Developer run every time;
+  each interface sees the other's decision; they exclude each other while a Developer runs, in both directions); the real Streamlit page
+  (AppTest) against the API; real child processes taking the Streamlit decision while the API decides; and a REAL API server process
+  (`python -m aether_api` on a free port, plus a `--read-only` one) driven over HTTP, including six simultaneous approvals, a Streamlit
+  decision process racing the live server, the guard and validation, and a clean server log. Stable over 3 consecutive runs.
+- Mutation checks (in memory, on `aether_api/decisions.py`, against the in-process decision and G1 tests): removing the run lock, the reload
+  under the lock, the re-check under the lock, the hand-off of the lock to the job, the job's release of the lock, or making a resume record
+  a second approval are all caught. (The Streamlit-side mutants were caught in 014.8.)
+- README states the guarantee and its limits (one API process; advisory locks; Windows only verified). The earlier restriction ("do not run
+  Streamlit and the write API on the same folder") is lifted.
+
 ---------------------------------------------------------------------------------------------------
 
 ## 11. Failure handling
