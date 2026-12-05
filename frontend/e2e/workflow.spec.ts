@@ -115,10 +115,16 @@ test('two tabs see the same truth and a duplicate decision is refused cleanly', 
 
   // Tab B still shows the stale checkpoint; its approval must be refused, not run the Developer twice.
   await b.getByRole('button', { name: 'Approve and generate files' }).click()
-  await expect(b.getByText('This plan was already decided.').first()).toBeVisible()
+  // Either the refusal banner is seen, or the refetch has already turned the page into the read-only "decided" view.
+  await expect(b.getByText(/This plan was already decided\.|This plan is completed\./).first()).toBeVisible()
   const run = await apiRun(a, runId)
   expect(run.approvals).toHaveLength(1)
   expect(run.status).toBe('completed')
+  // Rejecting after approval is refused and the finished project is untouched.
+  expect((await apiPost(a, `/api/v1/runs/${runId}/reject`, {})).status()).toBe(409)
+  const after = await apiRun(a, runId)
+  expect(after.status).toBe('completed')
+  expect(after.files).toHaveLength(run.files.length)
   await context.close()
 })
 

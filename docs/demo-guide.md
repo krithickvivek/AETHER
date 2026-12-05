@@ -1,8 +1,8 @@
 # AETHER demonstration guide
 
-A short, honest script for showing AETHER. Everything below exists in the code and is covered by tests (the React pages by
-jsdom tests with a mocked API; the API workflow by real-HTTP tests). It has **not** been walked through by an automated
-browser, so run it once yourself before presenting.
+A short, honest script for showing AETHER. Everything below exists in the code and is covered by tests: the React pages by jsdom tests with a mocked API, the API
+workflow by real-HTTP tests, and the whole flow below by Playwright tests that drive real Chrome against the real API
+(`cd frontend` then `npm run e2e`; see section 6). Run the walk-through once yourself before presenting.
 
 ## 1. Start the services
 
@@ -52,4 +52,22 @@ answer fails the checks, AETHER falls back to the rule-based plan and shows why.
 - Only three project templates exist (command-line calculator, to-do web site, library API); the Developer copies a tested template, it does not ask a model to write code.
 - Reviewer, Tester and Documentation agents are not built.
 - The local AI planner is small (1B parameters) and experimental.
-- The React interface has no automated real-browser test yet.
+- Real-browser tests use the rule-based planner only. The local AI planner is evaluated separately (see `AETHER_OVERNIGHT_REPORT_3.md`).
+
+## 6. Repeatable rehearsal and screenshots
+
+Example requirement that always works with the rule-based planner (8 steps, Command-line calculator template, 4 files):
+
+> Build a command-line calculator in Python that adds, subtracts, multiplies and divides two numbers.
+
+Expected: the plan stops at **Awaiting approval**; the checkpoint lists `calculator.py`, `tests/__init__.py`,
+`tests/test_calculator.py` and `README.md`; after approval the Execution page shows *The Developer generated 4 files* and
+the Files page shows the tree. Rejecting instead shows *Plan rejected. Nothing was built.* and no files.
+
+Real screenshots of exactly this flow are in `docs/screenshots/` (captured from the running app, not mocked):
+`01-dashboard`, `02-plan`, `03-approval-checkpoint`, `04-execution-completed`, `05-files`, `06-orchestrator`, `07-history`.
+Regenerate them with `cd frontend; $env:AETHER_SCREENSHOTS=1; npm run e2e -- screenshots`.
+
+Browser tests (`cd frontend; npm run e2e`) start their own API and Vite server and write only to a temporary folder
+(`%TEMP%ether-e2e-data`), never to your real runs or history. They refuse to start if something already listens on
+ports 8765 or 5173, so stop your own dev servers first. They use the installed Google Chrome (no browser download).

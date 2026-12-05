@@ -160,7 +160,7 @@ npm install                  # once
 - The browser only talks to the Vite server. Vite forwards every `/api` request to the API (default `http://127.0.0.1:8765`; set `AETHER_API_TARGET` to change it, `AETHER_UI_PORT` to change port 5173). Because the API checks the `Origin` header, start it with `--dev`; without it the page shows a message telling you so.
 - Without hot reload: `npm run build` then `npm run preview` (same port and proxy). The API itself does not serve the built files.
 - Checks: `npm test` (Vitest + Testing Library on jsdom with a mocked API, so no browser and no running API), `npm run lint`, and `npm run build` (this also type-checks). `npm run types` regenerates `src/api/schema.d.ts` from `openapi.json`; refresh that file with `python -m aether_api --dump-openapi > frontend/openapi.json` after changing the API (a test in `tests/` fails if they drift).
-- `npm run e2e` is a placeholder: no browser-automation package is installed yet, so the interface has not been tested in a real browser by automation.
+- `npm run e2e` runs the Playwright tests (11 tests in real Google Chrome against a real API and the Vite server, using throw-away data in `%TEMP%\aether-e2e-data`; no mocked responses). Stop your own dev servers on ports 8765 and 5173 first. `AETHER_SCREENSHOTS=1 npm run e2e -- screenshots` regenerates `docs/screenshots/`. See `docs/demo-guide.md` section 6.
 - Pages: Dashboard, Planning (new requirement), Approvals (approve, reject, override), Execution, Orchestrator (agent activity), Files, History, Settings. A step-by-step walkthrough is in `docs/demo-guide.md`.
 
 ## Using the web app and the API together
@@ -223,9 +223,9 @@ ollama pull llama3.2:1b
 python -m unittest discover -s tests -v
 ```
 
-The suite has 916 tests (370 of them in `test_api_*.py` for the web API, and 29 in `test_g1_integration.py`, which also starts real API servers on free local ports; both need `requirements-api.txt`) and takes about two to six minutes depending on the machine (the last measured run took 224 seconds).
+The suite has 917 tests (370 of them in `test_api_*.py` for the web API, and 29 in `test_g1_integration.py`, which also starts real API servers on free local ports; both need `requirements-api.txt`) and takes about two to six minutes depending on the machine (the last measured run took 224 seconds).
 
-- The React interface has its own suite (`cd frontend && npm test`, 66 tests, run without a browser; see the React section).
+- The React interface has its own suite (`cd frontend && npm test`, 66 tests, run without a browser; see the React section), plus 11 real-browser tests (`npm run e2e`).
 - The web interface is tested without a browser using Streamlit's `AppTest`. Those tests are skipped if Streamlit is not installed.
 - Tests use temporary folders for history, runs and generated files, so they never touch your real data.
 - Network access is blocked, and the AI planner is tested with mock model answers, so Ollama is never needed.
