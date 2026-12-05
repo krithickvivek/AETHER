@@ -2,13 +2,14 @@ import { ArrowRight, Download, Sparkles } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
-import { useConfig, useCreateRun, useJob, useOllamaStatus, useRun } from '../../api/hooks'
+import { useConfig, useCreateRun, useJob, useModels, useOllamaStatus, useRun } from '../../api/hooks'
 import { Button } from '../../components/ui/Button'
 import { PageHead, Panel } from '../../components/ui/Page'
 import { Banner, EmptyState, ErrorBanner, LoadingBlock } from '../../components/ui/States'
 import { StatusChip } from '../../components/ui/Status'
 import { truncate } from '../../lib/format'
 import { useJobTracker } from '../../lib/jobTracker'
+import { ArchitecturePanel } from '../shared/ArchitecturePanel'
 import { Features, PlanPanel } from '../shared/PlanPanel'
 import { JobPanel } from '../shared/JobPanel'
 
@@ -27,7 +28,8 @@ export function submitErrorText(error: unknown): { title: string; message: strin
   if (error instanceof ApiError) {
     switch (error.code) {
       case 'too_many_jobs': return { title: 'AETHER is busy.', message: 'Two jobs are already running. Try again in a moment.' }
-      case 'planner_busy': return { title: 'The local AI planner is busy.', message: 'Wait for the running AI plan to finish, or choose the rule-based planner.' }
+      case 'planner_busy': return { title: 'The local AI is busy.', message: 'Wait for the running AI job to finish, or choose the rule-based planner and a template build.' }
+      case 'generation_unavailable': return { title: 'Generation is not configured.', message: 'The code model settings (AETHER_CODE_*) are not valid. Build from a template instead, or fix the settings.' }
       case 'shutting_down': return { title: 'The API is stopping.', message: 'Start it again, then retry.' }
       case 'writes_disabled': return { title: 'The API is read-only.', message: 'It was started with --read-only, so it cannot start new plans.' }
       case 'runs_folder_invalid': return { title: 'Projects cannot be saved.', message: 'The runs folder is not usable. Check AETHER_RUNS_DIR.' }
@@ -47,10 +49,12 @@ function Composer() {
   const create = useCreateRun()
   const [requirement, setRequirement] = useState(loadDraft)
   const [planner, setPlanner] = useState<string | null>(null)
+  const [method, setMethod] = useState<'template' | 'generated'>('template')
   // A second click can arrive before React has re-rendered the disabled button, so guard synchronously too.
   const submitting = useRef(false)
   const chosen = planner ?? config.data?.default_planner ?? 'rule'
   const ollama = useOllamaStatus(chosen === 'ollama')
+  const models = useModels(method === 'generated')
   const max = config.data?.limits.requirement_max_chars ?? 2000
   const length = requirement.trim().length
   const writesOff = config.data ? !config.data.writes_enabled : false
@@ -65,7 +69,7 @@ function Composer() {
     if (invalid || writesOff || submitting.current) return
     submitting.current = true
     create.mutate(
-      { requirement: requirement.trim(), planner: chosen as 'rule' | 'ollama' },
+      { requirement: requirement.trim(), planner: chosen as 'rule' | 'ollama', ...(method === 'generated' ? { build_method: 'generated' as const } : {}) },
       {
         onSettled: () => { submitting.current = false },
         onSuccess: (accepted) => {
@@ -117,6 +121,22 @@ function Composer() {
           ollama.isPending ? <span className="field-hint">Checking the local model…</span>
           : ollama.data?.ready ? <Banner tone="info">The local model is ready. An AI plan usually takes one to a few minutes. You can leave this page while it runs.</Banner>
           : <Banner tone="warn" title="The local model is not ready.">{ollama.data?.message ?? 'It could not be checked.'} AETHER will use the rule-based planner instead and say so.</Banner>
+        ) : null}
+      </div>
+
+      <div className="field">
+        <span className="field-label" id="method-label">How should the project be built?</span>
+        <div className="segmented" role="group" aria-labelledby="method-label">
+          <button type="button" aria-pressed={method === 'template'} onClick={() => setMethod('template')}>Tested template (default)</button>
+          <button type="button" aria-pressed={method === 'generated'} onClick={() => setMethod('generated')}>Design and generate with local AI (experimental)</button>
+        </div>
+        {method === 'generated' ? (
+          <>
+            <span className="field-hint">An Architect designs the project first and you review it. After you approve, the local code model writes the files; every file is checked before anything is saved, and a tested template is the fallback when one fits.</span>
+            {models.isPending ? <span className="field-hint">Checking the code model…</span>
+            : models.data && !models.data.code_ready ? <Banner tone="warn" title="The code model is not ready.">{models.data.code_message} You can still create the plan: the design falls back to a simple rule-based one and generation will explain what is missing.</Banner>
+            : models.data ? <Banner tone="info">The code model is ready. Designing and writing files with a small local model can take several minutes. You can leave this page while it runs.</Banner> : null}
+          </>
         ) : null}
       </div>
 
@@ -173,6 +193,12 @@ function Result({ runId, jobId }: { runId: string | undefined; jobId: string | n
               {run.data.plan ? <span className="faint">{run.data.plan.steps.length} steps · {run.data.plan.planner_name}</span> : null}
             </div>
             {run.data.status === 'running' && !run.data.plan ? <LoadingBlock rows={4} label="Planning in progress" /> : <PlanPanel run={run.data} />}
+            {run.data.architecture ? (
+              <div className="stack" style={{ padding: '18px 20px', borderTop: '1px solid var(--border)' }}>
+                <h3>Architecture</h3>
+                <ArchitecturePanel architecture={run.data.architecture} />
+              </div>
+            ) : null}
             {run.data.status === 'awaiting_approval' ? (
               <div className="spread" style={{ padding: '16px 20px', borderTop: '1px solid var(--border)' }}>
                 <span className="muted">Nothing has been built. Review the plan, then approve or reject it.</span>

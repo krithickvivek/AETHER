@@ -64,7 +64,8 @@ class OllamaProvider(LLMProvider):
                  profile: ModelProfile | None = None,
                  post: Callable[[str, dict, float], dict] | None = None,
                  list_models: Callable[[], set[str]] | None = None,
-                 free_ram: Callable[[], float | None] | None = None):
+                 free_ram: Callable[[], float | None] | None = None,
+                 loaded_models: Callable[[], set[str]] | None = None):
         # `model` may only be a tag registered for `role`; with neither, the configured profile for the role applies.
         self.profile = profile or (get_profile(model, role) if model else configured_profile(role))
         self.role = role
@@ -74,6 +75,7 @@ class OllamaProvider(LLMProvider):
         self._post = post or _StreamingTransport(self.profile.idle_timeout)
         self._list_models = list_models or (lambda: _installed_models(self.base_url))
         self._free_ram = free_ram or sysmem.free_ram_gb
+        self._loaded_models = loaded_models or (lambda: _loaded_models(self.base_url))
         self._checked_at = 0.0
         self.metrics = {"calls": 0, "prompt_tokens": 0, "output_tokens": 0, "eval_seconds": 0.0, "wall_seconds": 0.0}
 
@@ -93,11 +95,21 @@ class OllamaProvider(LLMProvider):
             raise ProviderError("The local model (Ollama) could not be reached. Is Ollama running?") from error
         if self.model not in installed:
             raise ProviderError(f"The model {self.model} is not downloaded. Download it with: ollama pull {self.model}")
+        # Memory is only checked before the model is loaded: once Ollama holds it, the model's own size is already gone
+        # from "free", and refusing it then would stop a model that is running fine.
+        if self._is_loaded():
+            return
         free = self._free_ram()
         if free is not None and free < self.profile.min_free_ram_gb and not _ram_check_disabled():
             raise ProviderError(
                 f"Only {free:.1f} GB of memory is free and {self.model} needs about {self.profile.min_free_ram_gb:g} GB. "
                 "Close other programs (browsers, editors) and try again.")
+
+    def _is_loaded(self) -> bool:
+        try:
+            return self.model in self._loaded_models()
+        except (OSError, ValueError):
+            return False
 
     def ready(self) -> tuple[bool, str]:
         try:
@@ -185,6 +197,12 @@ def _ram_check_disabled() -> bool:
 
 def _installed_models(base_url: str, timeout: float = 3) -> set[str]:
     with urllib.request.urlopen(urllib.request.Request(f"{base_url}/api/tags"), timeout=timeout) as response:
+        return {m.get("name") for m in json.loads(response.read()).get("models", []) if isinstance(m, dict)}
+
+
+def _loaded_models(base_url: str, timeout: float = 3) -> set[str]:
+    """The models Ollama currently holds in memory (GET /api/ps)."""
+    with urllib.request.urlopen(urllib.request.Request(f"{base_url}/api/ps"), timeout=timeout) as response:
         return {m.get("name") for m in json.loads(response.read()).get("models", []) if isinstance(m, dict)}
 
 

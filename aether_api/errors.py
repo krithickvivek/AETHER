@@ -11,10 +11,11 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from aether_api import repository as repo
-from aether_api.decisions import NoTemplateFits, NotWaitingForApproval, OverrideNotAcknowledged
+from aether_api.decisions import InvalidStrategy, NoTemplateFits, NotWaitingForApproval, OverrideNotAcknowledged
 from aether_api.jobs import (
     AdmissionError, IdempotencyKeyReused, JobNotFound, JobsShuttingDown, JobStartFailed, PlannerBusy, RunBusy, TooManyJobs,
 )
+from aether_api.planning import GenerationUnavailable
 from aether_api.presenters import InvalidOverride, scrub
 from aether_ui import history
 
@@ -73,7 +74,8 @@ async def _decision_refused(request: Request, error: Exception) -> JSONResponse:
     """Refusals of an approve or reject: a status, a fixed message and optional details (never an exception text)."""
     status = 409 if isinstance(error, NotWaitingForApproval) else 422
     code = {NotWaitingForApproval: "not_waiting_for_approval", NoTemplateFits: "no_template_fits",
-            OverrideNotAcknowledged: "override_not_acknowledged"}[type(error)]
+            OverrideNotAcknowledged: "override_not_acknowledged", InvalidStrategy: "invalid_strategy",
+            GenerationUnavailable: "generation_unavailable"}[type(error)]
     return error_response(status, code, str(error), error.details)
 
 
@@ -113,7 +115,7 @@ def install_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(JobNotFound, _job_not_found)
     app.add_exception_handler(AdmissionError, _admission_refused)
     app.add_exception_handler(history.HistoryError, _history_write_failed)
-    for refusal in (NotWaitingForApproval, NoTemplateFits, OverrideNotAcknowledged):
+    for refusal in (NotWaitingForApproval, NoTemplateFits, OverrideNotAcknowledged, InvalidStrategy, GenerationUnavailable):
         app.add_exception_handler(refusal, _decision_refused)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(StarletteHTTPException, _http_error)

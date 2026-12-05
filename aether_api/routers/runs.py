@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Header, Path, Query, Response
+from fastapi import APIRouter, Depends, Header, Path, Query, Request, Response
 
 from aether.config import planner_setting
 from aether_api import API_PREFIX, schemas
@@ -15,7 +15,7 @@ RunId = Path(min_length=1, max_length=64, description="The run id (letters and d
 
 
 @router.post("/runs", status_code=202, response_model=schemas.RunAccepted, responses=WRITE_ERRORS, operation_id="createRun")
-def create_run(body: schemas.CreateRunRequest, response: Response,
+def create_run(body: schemas.CreateRunRequest, request: Request, response: Response,
                idempotency_key: str | None = Header(
                    None, alias="Idempotency-Key", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$",
                    description="Optional. The same key with the same body returns the same job instead of starting another."),
@@ -32,7 +32,8 @@ def create_run(body: schemas.CreateRunRequest, response: Response,
         planner = body.planner or planner_setting()
     except ValueError:  # an invalid AETHER_PLANNER: the rule-based planner, as GET /config reports
         planner = "rule"
-    job, replayed = start_planning(jobs, folder.root, body.requirement, planner, idempotency_key)
+    job, replayed = start_planning(jobs, folder.root, body.requirement, planner, idempotency_key, body.build_method,
+                                   getattr(request.app.state, "code_provider", None))
     status_url = f"{API_PREFIX}/jobs/{job.job_id}"
     response.headers["Location"] = status_url
     response.headers["Cache-Control"] = "no-store"
@@ -53,7 +54,7 @@ def get_run(run_id: str = RunId, repository: RunRepository = Depends(get_reposit
 
 @router.post("/runs/{run_id}/approve", status_code=202, response_model=schemas.ApproveAccepted, responses=WRITE_ERRORS,
              operation_id="approveRun")
-def approve_run_endpoint(body: schemas.ApproveRequest, response: Response, run_id: str = RunId,
+def approve_run_endpoint(body: schemas.ApproveRequest, request: Request, response: Response, run_id: str = RunId,
                          idempotency_key: str | None = Header(
                              None, alias="Idempotency-Key", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$",
                              description="Optional. The same key with the same body returns the same job."),
@@ -63,7 +64,8 @@ def approve_run_endpoint(body: schemas.ApproveRequest, response: Response, run_i
     lock is handed to the job, so a second window cannot decide the same run. Poll `job.status_url`; when it has
     succeeded, `GET /runs/{run_id}` has the files. A run whose approval was recorded but whose Developer did not finish
     (`approval_pending_resume`) is resumed by approving again; the approval is never recorded twice."""
-    view, job, replayed = approve_run(jobs, repository, run_id, body, idempotency_key)
+    view, job, replayed = approve_run(jobs, repository, run_id, body, idempotency_key,
+                                      getattr(request.app.state, "code_provider", None))
     status_url = f"{API_PREFIX}/jobs/{job.job_id}"
     response.headers["Location"] = status_url
     response.headers["Cache-Control"] = "no-store"

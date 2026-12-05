@@ -15,6 +15,9 @@ from typing import Optional
 
 from aether.config import build_planner
 from aether.context import ProjectContext
+from aether.llm import OllamaProvider
+from aether.model_registry import CODE
+from aether.orchestration import architect_agent
 from aether_api.jobs import RUNNING, Admission, JobContext, JobOutcome, JobRegistry, JobSnapshot, LastEvent, ProgressStep
 from aether_api.observed_store import ObservedRunStore
 from aether_ui import history
@@ -24,10 +27,19 @@ RUN_ID_WAIT_SECONDS = 2.0   # how long the request waits for the first save befo
 _POLL_SECONDS = 0.05
 
 
-def request_hash(requirement: str, planner: str) -> str:
+class GenerationUnavailable(Exception):
+    """Generation was requested but the code model is not configured correctly (an unregistered or out-of-range
+    AETHER_CODE_* setting). Nothing was started. The message is a fixed, safe text."""
+
+    details = None
+
+
+def request_hash(requirement: str, planner: str, build_method: str = "template") -> str:
     """What makes two POST /runs bodies 'the same' for an Idempotency-Key."""
-    return hashlib.sha256(json.dumps({"requirement": requirement, "planner": planner}, sort_keys=True)
-                          .encode("utf-8")).hexdigest()
+    body = {"requirement": requirement, "planner": planner}
+    if build_method != "template":
+        body["build_method"] = build_method   # absent for "template", so existing hashes are unchanged
+    return hashlib.sha256(json.dumps(body, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def progress_of(context: ProjectContext) -> tuple[str, list[ProgressStep], int, Optional[LastEvent]]:
@@ -76,8 +88,8 @@ def progress_of(context: ProjectContext) -> tuple[str, list[ProgressStep], int, 
 class PlanningJob:
     """One POST /runs: the store that observes the run, the job's work function, and what it needs to know."""
 
-    def __init__(self, root: Path, requirement: str, planner: str):
-        self.requirement, self.planner = requirement, planner
+    def __init__(self, root: Path, requirement: str, planner: str, provider=None):
+        self.requirement, self.planner, self.provider = requirement, planner, provider
         self._context: Optional[JobContext] = None  # set by the worker before the first save can happen
         self.store = ObservedRunStore(root, on_new_run=self._run_started, observer=self._run_saved)
 
@@ -90,7 +102,9 @@ class PlanningJob:
 
     def work(self, ctx: JobContext) -> JobOutcome:
         self._context = ctx
-        result, context = start_project(self.requirement, planner=build_planner(self.planner), store=self.store)
+        extra = [] if self.provider is None else [architect_agent(self.provider)]   # designs the project before Checkpoint A
+        result, context = start_project(self.requirement, planner=build_planner(self.planner), store=self.store,
+                                        extra_agents=extra)
         warnings = []
         if result.ok:
             try:
@@ -102,14 +116,23 @@ class PlanningJob:
 
 
 def start_planning(jobs: JobRegistry, root: Path, requirement: str, planner: str,
-                   idempotency_key: Optional[str] = None) -> tuple[JobSnapshot, bool]:
+                   idempotency_key: Optional[str] = None, build_method: str = "template",
+                   provider=None) -> tuple[JobSnapshot, bool]:
     """Admit and start a planning job, then wait briefly for its run id. Returns (the job's snapshot, replayed).
-    Raises the registry's AdmissionError subclasses unchanged (the HTTP layer maps them)."""
-    job = PlanningJob(root, requirement, planner)
+    Raises the registry's AdmissionError subclasses unchanged (the HTTP layer maps them). With build_method "generated"
+    an Architect designs the project too, using the local code model (`provider` is for tests; by default the configured
+    one). Whether that model is reachable is not checked here: the Architect falls back to the rule-based design and
+    says why, so a run is created either way."""
+    if build_method == "generated" and provider is None:
+        try:
+            provider = OllamaProvider(role=CODE)   # only reads configuration; nothing is contacted
+        except ValueError as error:   # UnknownModel is a ValueError: an unregistered or out-of-range AETHER_CODE_* setting
+            raise GenerationUnavailable("The code model is not configured correctly. Check the AETHER_CODE_* settings.") from error
+    job = PlanningJob(root, requirement, planner, provider if build_method == "generated" else None)
     admission: Admission = jobs.submit(
-        "plan", job.work, uses_ollama=planner == "ollama",
+        "plan", job.work, uses_ollama=planner == "ollama" or build_method == "generated",
         idempotency_key=None if idempotency_key is None else f"POST /runs:{idempotency_key}",
-        request_hash=request_hash(requirement, planner))
+        request_hash=request_hash(requirement, planner, build_method))
     if admission.replayed:
         return admission.job, True  # the original job: its own run id, if it has one yet
     return await_run_id(jobs, admission.job.job_id, job.store), False

@@ -6,11 +6,13 @@ that a later shared module can replace them: display_path, fit_badge, the failur
 consequences, the example requirements and the planner labels.
 """
 
+import json
 import re
 from pathlib import Path
 
+from aether.architect import architecture_from_context
 from aether.context import AWAITING_APPROVAL, FAILED, SOURCE_ROOT, ProjectContext
-from aether.developer import DevelopmentPreview, approved_override, preview
+from aether.developer import STRATEGY_REQUESTED_KEY, VALIDATION_KEY, DevelopmentPreview, approved_override, preview
 from aether.ollama_planner import DEFAULT_MODEL
 from aether.planner import RuleBasedPlanner
 from aether.templates import AMBIGUOUS, POOR_FIT, ProjectTemplate
@@ -112,10 +114,69 @@ def compute_actions(context: ProjectContext | None, plan_preview: DevelopmentPre
     if not folder_valid:
         return schemas.Actions(can_approve=False, can_reject=False, can_override=False,
                                disabled_reason=RUNS_FOLDER_MESSAGE)
-    can_approve = plan_preview.template is not None
+    can_approve = plan_preview.template is not None or architecture_from_context(context) is not None
     return schemas.Actions(
         can_approve=can_approve, can_reject=True, can_override=plan_preview.choice.can_override,
         disabled_reason=None if can_approve else plan_preview.choice.reason)
+
+
+# ------------------------------------------------------------------ architecture and generation
+
+def architecture_view(context: ProjectContext | None) -> schemas.ArchitectureView | None:
+    spec = None if context is None else architecture_from_context(context)
+    if spec is None:
+        return None
+    return schemas.ArchitectureView(
+        app_type=spec.app_type, summary=scrub(spec.summary) or "", language=spec.language, stack=list(spec.stack),
+        modules=list(spec.modules),
+        entities=[schemas.ArchitectureEntity(name=e.name, fields=list(e.fields)) for e in spec.entities],
+        endpoints=[schemas.ArchitectureEndpoint(method=e.method, path=e.path, summary=scrub(e.summary) or "")
+                   for e in spec.endpoints],
+        files=[schemas.ArchitectureFile(path=f.path, purpose=scrub(f.purpose) or "") for f in spec.files],
+        dependencies=list(spec.dependencies),
+        decisions=[schemas.ArchitectureDecision(topic=d.topic, choice=d.choice, reason=scrub(d.reason) or "")
+                   for d in spec.decisions],
+        source=spec.source, fallback_reason=scrub(context.notes.get("architect_fallback")))
+
+
+def validation_view(context: ProjectContext) -> schemas.ValidationView | None:
+    raw = context.notes.get(VALIDATION_KEY)
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+        return schemas.ValidationView(
+            status="passed" if data.get("status") == "passed" else "failed", model=str(data.get("model", "")),
+            model_calls=data.get("model_calls"), files_checked=data.get("files_checked"),
+            consistency=data.get("consistency"),
+            rejected_attempts=[schemas.RejectedAttempt(path=str(a.get("path", "")), reason=scrub(str(a.get("reason", ""))) or "")
+                               for a in data.get("rejected_attempts", []) if isinstance(a, dict)],
+            problems=[scrub(str(p)) or "" for p in data.get("problems", [])],
+            tokens_per_second=data.get("tokens_per_second"))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def generation_view(context: ProjectContext | None) -> schemas.GenerationView | None:
+    if context is None:
+        return None
+    strategy = context.notes.get("developer_strategy")
+    validation = validation_view(context)
+    if strategy is None and validation is None and context.notes.get(STRATEGY_REQUESTED_KEY) is None:
+        return None
+    return schemas.GenerationView(
+        strategy=strategy, requested=context.notes.get(STRATEGY_REQUESTED_KEY),
+        fell_back_to_template=bool(strategy and strategy.startswith("template (fallback")), validation=validation)
+
+
+def generation_choice(context: ProjectContext, plan_preview: DevelopmentPreview) -> schemas.GenerationChoice | None:
+    spec = architecture_from_context(context)
+    if spec is None:
+        return None
+    fits = plan_preview.template is not None
+    return schemas.GenerationChoice(
+        template_fits=fits, recommended="template" if fits else "generated", file_count=len(spec.files),
+        summary=scrub(f"{spec.app_type.replace('_', ' ')}: {spec.summary}") or "")
 
 
 # ------------------------------------------------------------------ run view
@@ -198,6 +259,7 @@ def run_view(*, source: str, result: RunResult, context: ProjectContext | None, 
         workspace=workspace,
         actions=compute_actions(context, plan_preview, folder_valid, has_run_id=bool(result.run_id)),
         warnings=[] if context is None else [scrub(w) or "" for w in context.load_warnings],
+        architecture=architecture_view(context), generation=generation_view(context),
         stages=None if context is not None or source == "run" else
         [schemas.StageView(agent=s.agent, title=s.title, status=s.status, detail=scrub(s.detail) or "")
          for s in result.stages],
@@ -250,4 +312,5 @@ def checkpoint_preview(context: ProjectContext, folder_valid: bool, override: st
                        for p in plan_preview.files],
         uncovered_steps=list(plan_preview.uncovered_steps),
         candidates=[template_info(t) for t in choice.candidates],
-        override=override_preview, actions=compute_actions(context, plan_preview, folder_valid))
+        override=override_preview, actions=compute_actions(context, plan_preview, folder_valid),
+        generation=generation_choice(context, plan_preview))

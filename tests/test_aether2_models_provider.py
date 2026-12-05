@@ -142,6 +142,18 @@ class ProviderTests(unittest.TestCase):
             self.assertEqual(provider(free=1.2, model="qwen2.5-coder:3b").complete("s", "p"), "ok")
         self.assertEqual(provider(free=None, model="qwen2.5-coder:3b").complete("s", "p"), "ok")   # unknown: cannot check
 
+    def test_memory_is_not_rechecked_once_ollama_holds_the_model(self):
+        """After loading, the model's own size has left 'free'; refusing it then would stop a model that runs fine."""
+        loaded = {"on": False}
+        p = OllamaProvider("qwen2.5-coder:3b", role=CODE, post=lambda u, pl, t: {"message": {"content": "ok"}},
+                           list_models=lambda: {"qwen2.5-coder:3b"}, free_ram=lambda: 1.0,
+                           loaded_models=lambda: {"qwen2.5-coder:3b"} if loaded["on"] else set())
+        with self.assertRaises(ProviderError):
+            p.preflight()                       # not loaded and only 1.0 GB free: refused
+        loaded["on"] = True
+        p.preflight()                           # loaded: no memory check
+        self.assertEqual(p.ready()[0], True)
+
     def test_unreachable_ollama_at_preflight(self):
         def boom():
             raise urllib.error.URLError("refused")

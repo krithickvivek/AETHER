@@ -65,6 +65,32 @@ class ConfigWarning(BaseModel):
     message: str
 
 
+class ModelInfo(BaseModel):
+    """A model registered for a role (aether/model_registry.py), and whether it is on this computer."""
+
+    role: Literal["planner", "code"]
+    tag: str
+    status: Literal["baseline", "candidate", "approved"]
+    is_default: bool                 # the model used for the role unless AETHER_<ROLE>_MODEL selects another
+    in_use: bool                     # the model the server is configured to use for the role now
+    num_ctx: int
+    max_output_tokens: int
+    min_free_ram_gb: float
+    download_gb: float
+    license_name: str
+    license_note: str
+    installed: bool | None           # null: Ollama could not be reached, so it is not known
+
+
+class ModelsResponse(BaseModel):
+    ollama_reachable: bool
+    free_ram_gb: float | None        # null when the system's memory could not be read
+    models: list[ModelInfo]
+    code_ready: bool                 # the code model in use is downloaded and enough memory is free
+    code_message: str
+    config_error: str | None
+
+
 class ConfigResponse(BaseModel):
     planners: list[PlannerOption]
     default_planner: str
@@ -157,6 +183,71 @@ class WorkspaceInfo(BaseModel):
     exists: bool
 
 
+class ArchitectureFile(BaseModel):
+    path: str
+    purpose: str
+
+
+class ArchitectureEntity(BaseModel):
+    name: str
+    fields: list[str]
+
+
+class ArchitectureEndpoint(BaseModel):
+    method: str
+    path: str
+    summary: str
+
+
+class ArchitectureDecision(BaseModel):
+    topic: str
+    choice: str
+    reason: str
+
+
+class ArchitectureView(BaseModel):
+    """The Architect's validated design, shown before the user approves anything."""
+
+    app_type: str
+    summary: str
+    language: str
+    stack: list[str]
+    modules: list[str]
+    entities: list[ArchitectureEntity]
+    endpoints: list[ArchitectureEndpoint]
+    files: list[ArchitectureFile]
+    dependencies: list[str]          # package names only; AETHER never installs them
+    decisions: list[ArchitectureDecision]
+    source: str                      # "rule-based" or the model that designed it
+    fallback_reason: str | None      # why the model's design was replaced by the rule-based skeleton
+
+
+class RejectedAttempt(BaseModel):
+    path: str
+    reason: str
+
+
+class ValidationView(BaseModel):
+    """What was checked when files were generated. 'passed' means every file passed static checks (syntax, forbidden
+    calls, imports that resolve across files); generated code is NOT executed."""
+
+    status: Literal["passed", "failed"]
+    model: str
+    model_calls: int | None
+    files_checked: int | None
+    consistency: str | None
+    rejected_attempts: list[RejectedAttempt]
+    problems: list[str]
+    tokens_per_second: float | None
+
+
+class GenerationView(BaseModel):
+    strategy: str | None             # template | generated | "template (fallback after failed generation)"
+    requested: str | None            # what the user chose when approving
+    fell_back_to_template: bool
+    validation: ValidationView | None
+
+
 class Actions(BaseModel):
     """What the user could do at Checkpoint A. Eligibility only: the decision endpoint arrives in Phase 3."""
 
@@ -216,6 +307,8 @@ class RunView(BaseModel):
     active_job: JobSummary | None = None      # the job planning this run or generating its files, if one is running
     approval_pending_resume: bool = False     # approved and recorded, but the Developer has not finished (resume = approve again)
     stale: bool = False                       # still "running" with no job and no activity for 15 minutes
+    architecture: ArchitectureView | None = None   # the Architect's design, when the run was created with generation
+    generation: GenerationView | None = None       # how the files were produced and what was validated
 
 
 # ------------------------------------------------------------------ history
@@ -277,6 +370,15 @@ class OverridePreview(BaseModel):
     consequences: list[str]
 
 
+class GenerationChoice(BaseModel):
+    """Offered at Checkpoint A when the run has an architecture: build from a tested template, or generate with the model."""
+
+    template_fits: bool              # a tested template clearly fits (so it can be the reliable fallback)
+    recommended: Literal["template", "generated"]
+    summary: str                     # what generating would build, in one line
+    file_count: int
+
+
 class CheckpointPreview(BaseModel):
     """A preview only: reading it never approves, rejects, resumes or changes a run."""
 
@@ -292,6 +394,7 @@ class CheckpointPreview(BaseModel):
     candidates: list[TemplateInfo]
     override: OverridePreview | None
     actions: Actions
+    generation: GenerationChoice | None = None
 
 
 # ------------------------------------------------------------------ files
@@ -313,11 +416,20 @@ class LastEvent(BaseModel):
     status: str
 
 
+class GenerationProgressView(BaseModel):
+    stage: Literal["file", "retry", "checking"]
+    path: str | None
+    number: int | None
+    total: int | None
+    detail: str
+
+
 class JobProgress(BaseModel):
     stage: JobStage
     steps: list[ProgressStepView]    # Requirement, Plan, Approval, Generated files
     event_count: int
     last_event: LastEvent | None
+    generation: GenerationProgressView | None = None   # per-file progress while a project is being generated
 
 
 class JobResult(BaseModel):
@@ -368,6 +480,9 @@ class CreateRunRequest(BaseModel):
 
     requirement: str
     planner: Literal["rule", "ollama"] | None = None   # null: the server's default planner
+    build_method: Literal["template", "generated"] = "template"
+    # "template": today's pipeline, unchanged. "generated": an Architect designs the project first (shown at Checkpoint A)
+    # and the Developer may then generate its files with the local code model. Uses the local AI slot.
 
     @field_validator("requirement")
     @classmethod
@@ -392,11 +507,16 @@ class ApproveRequest(BaseModel):
     note: str = Field("", max_length=500)
     override: str | None = Field(None, min_length=1, max_length=64)
     acknowledged: bool = False
+    strategy: Literal["template", "generated"] | None = None
+    # null: a fitting template is built, otherwise the architecture is generated (when the run has one).
+    # "generated": generate from the architecture (needs one); a tested template still backs it up if generation fails.
 
     @model_validator(mode="after")
     def _acknowledged_needs_an_override(self):
         if self.acknowledged and self.override is None:
             raise ValueError("acknowledged is only meaningful together with an override")
+        if self.override is not None and self.strategy == "generated":
+            raise ValueError("an override builds a template; it cannot be combined with strategy generated")
         return self
 
 

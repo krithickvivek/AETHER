@@ -1,6 +1,6 @@
 import { RefreshCw } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { keys, useConfig, useHealth, useOllamaStatus } from '../../api/hooks'
+import { keys, useConfig, useHealth, useModels, useOllamaStatus } from '../../api/hooks'
 import { Button } from '../../components/ui/Button'
 import { PageHead, Panel } from '../../components/ui/Page'
 import { Banner, ErrorBanner, LoadingBlock } from '../../components/ui/States'
@@ -10,6 +10,7 @@ export function SettingsPage() {
   const health = useHealth()
   const config = useConfig()
   const ollama = useOllamaStatus(true)
+  const models = useModels(true)
   const client = useQueryClient()
 
   return (
@@ -39,6 +40,46 @@ export function SettingsPage() {
           )}
         </Panel>
       </div>
+
+      <Panel title="Models by role" flush actions={<Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} loading={models.isFetching} onClick={() => void client.invalidateQueries({ queryKey: keys.models })}>Check again</Button>}>
+        {models.isPending ? <LoadingBlock rows={3} /> : models.isError ? <div style={{ padding: 20 }}><ErrorBanner error={models.error} /></div> : (
+          <div className="stack" style={{ gap: 0 }}>
+            <div className="stack" style={{ padding: '16px 20px', gap: 8 }}>
+              <div className="row">
+                <StatusChip status={models.data.code_ready ? 'done' : 'waiting'} label={models.data.code_ready ? 'Code model ready' : 'Code model not ready'} />
+                <span className="muted">{models.data.code_message}</span>
+              </div>
+              <span className="faint">
+                {models.data.ollama_reachable ? 'Ollama is running.' : 'Ollama could not be reached.'}{' '}
+                {models.data.free_ram_gb !== null ? `${models.data.free_ram_gb} GB of memory is free.` : 'Free memory could not be read.'}{' '}
+                Each role has its own list of allowed models. Nothing is downloaded by AETHER; download a model yourself with <span className="mono">ollama pull</span>.
+              </span>
+              {models.data.config_error ? <Banner tone="warn" title="A model setting is invalid.">{models.data.config_error}</Banner> : null}
+            </div>
+            <div className="table-scroll">
+              <table className="table" aria-label="Registered models">
+                <thead><tr><th>Role</th><th>Model</th><th>Status</th><th>Downloaded</th><th className="num">Context</th><th className="num">RAM needed</th><th>License</th></tr></thead>
+                <tbody>
+                  {models.data.models.map((model) => (
+                    <tr key={`${model.role}:${model.tag}`}>
+                      <td>{model.role}</td>
+                      <td className="mono">{model.tag}{model.in_use ? ' · in use' : ''}</td>
+                      <td><span className={`tag${model.status === 'baseline' ? ' tag-accent' : ''}`}>{model.status === 'candidate' ? 'candidate (not default)' : model.status}</span></td>
+                      <td>{model.installed === null ? 'unknown' : model.installed ? 'yes' : `no (${model.download_gb} GB)`}</td>
+                      <td className="num">{model.num_ctx.toLocaleString()}</td>
+                      <td className="num">{model.min_free_ram_gb} GB</td>
+                      <td className="muted" title={model.license_note}>{model.license_name}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="faint" style={{ padding: '12px 20px' }}>
+              A candidate is registered so it can be evaluated, but it is never the default. Select one with AETHER_CODE_MODEL after it passes <span className="mono">scripts/eval_models.py</span>. See docs/MODEL_LICENSES.md for license terms.
+            </div>
+          </div>
+        )}
+      </Panel>
 
       <Panel title="Configuration" flush>
         {config.isPending ? <LoadingBlock rows={5} /> : config.isError ? <div style={{ padding: 20 }}><ErrorBanner error={config.error} onRetry={() => void config.refetch()} /></div> : (

@@ -1,6 +1,6 @@
 import type {
   ApproveAccepted, ApproveBody, Checkpoint, Config, CreateRunBody, FileContent, FileList, Health, HistoryList, Job,
-  OllamaStatus, RejectBody, Run, RunAccepted,
+  Models, OllamaStatus, RejectBody, Run, RunAccepted,
 } from './types'
 
 /** Every request to the AETHER API goes through this file. Paths are relative: the Vite server proxies /api to the API. */
@@ -82,6 +82,7 @@ const enc = encodeURIComponent
 export const api = {
   health: (signal?: AbortSignal) => request<Health>('/health', { signal }),
   config: (signal?: AbortSignal) => request<Config>('/config', { signal }),
+  models: (signal?: AbortSignal) => request<Models>('/models', { signal, timeoutMs: 15_000 }),
   ollamaStatus: (signal?: AbortSignal) => request<OllamaStatus>('/planners/ollama/status', { signal, timeoutMs: 15_000 }),
   history: (signal?: AbortSignal) => request<HistoryList>('/history', { signal }),
   historyEntry: (entryId: string, signal?: AbortSignal) => request<Run>(`/history/${enc(entryId)}`, { signal }),

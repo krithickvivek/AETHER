@@ -73,11 +73,23 @@ class LastEvent:
 
 
 @dataclass(frozen=True)
+class GenerationProgress:
+    """Where file generation is: which file, how many of how many, and a one-line description."""
+
+    stage: str                  # file | retry | checking
+    path: Optional[str] = None
+    number: Optional[int] = None
+    total: Optional[int] = None
+    detail: str = ""
+
+
+@dataclass(frozen=True)
 class JobProgress:
     stage: str
     steps: tuple = ()
     event_count: int = 0
     last_event: Optional[LastEvent] = None
+    generation: Optional[GenerationProgress] = None
 
 
 @dataclass(frozen=True)
@@ -213,6 +225,9 @@ class JobContext:
                      last_event: Optional[LastEvent] = None) -> None:
         self._registry._set_progress(self._job, stage, steps, event_count, last_event)
 
+    def set_generation(self, progress: GenerationProgress) -> None:
+        self._registry._set_generation(self._job, progress)
+
 
 class JobRegistry:
     def __init__(self, *, max_jobs: int = DEFAULT_MAX_JOBS, max_ollama_jobs: int = DEFAULT_MAX_OLLAMA_JOBS,
@@ -336,7 +351,8 @@ class JobRegistry:
         job.state, job.result, job.error = state, result, error
         job.finished_at = self._wall()
         job.duration_ms = round((self._clock() - job.t0) * 1000, 1)
-        job.progress = JobProgress("finished", job.progress.steps, job.progress.event_count, job.progress.last_event)
+        job.progress = JobProgress("finished", job.progress.steps, job.progress.event_count, job.progress.last_event,
+                                 job.progress.generation)
         self._active -= 1
         if job.uses_ollama:
             self._active_ollama -= 1
@@ -371,7 +387,14 @@ class JobRegistry:
             job.progress = JobProgress(
                 stage, old.steps if steps is None else tuple(steps),
                 old.event_count if event_count is None else event_count,
-                old.last_event if last_event is None else last_event)
+                old.last_event if last_event is None else last_event, old.generation)
+
+    def _set_generation(self, job: _Job, generation: GenerationProgress) -> None:
+        with self._lock:
+            if job.state != RUNNING:
+                return
+            old = job.progress
+            job.progress = JobProgress(old.stage, old.steps, old.event_count, old.last_event, generation)
 
     # -------------------------------------------------------------- reading
 

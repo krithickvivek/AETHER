@@ -2,8 +2,8 @@ import { Check, ShieldAlert, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
-import { useApprove, useCheckpoint, useReject, useRun } from '../../api/hooks'
-import type { Checkpoint, Run } from '../../api/types'
+import { useApprove, useCheckpoint, useModels, useReject, useRun } from '../../api/hooks'
+import type { Checkpoint, Run, Strategy } from '../../api/types'
 import { useRunGroups } from '../../app/derived'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
@@ -13,6 +13,7 @@ import { StatusChip } from '../../components/ui/Status'
 import { formatRelative, labelOf, truncate } from '../../lib/format'
 import { useJobTracker } from '../../lib/jobTracker'
 import { useNotice } from '../../lib/notices'
+import { ArchitecturePanel } from '../shared/ArchitecturePanel'
 import { Features, PlanPanel } from '../shared/PlanPanel'
 import { JobPanel } from '../shared/JobPanel'
 
@@ -25,6 +26,8 @@ export function decisionErrorText(error: unknown): { title: string; message: str
       no_template_fits: 'No template fits this requirement.',
       override_not_acknowledged: 'Please acknowledge the override first.',
       invalid_override: 'That template cannot be chosen.',
+      invalid_strategy: 'This run cannot be generated.',
+      planner_busy: 'The local AI is busy.',
       too_many_jobs: 'AETHER is busy.',
       shutting_down: 'The API is stopping.',
       writes_disabled: 'The API is read-only.',
@@ -93,20 +96,25 @@ function Review({ run }: { run: Run }) {
   const [overrideKey, setOverrideKey] = useState<string>('')
   const [acknowledged, setAcknowledged] = useState(false)
   const [rejecting, setRejecting] = useState(false)
+  const [choice, setChoice] = useState<Strategy | null>(null)
   const checkpoint = useCheckpoint(runId, overrideKey || null)
   const approve = useApprove(runId)
+  const models = useModels(Boolean(run.architecture))
   const reject = useReject(runId)
   const actions = run.actions
   const resume = run.approval_pending_resume
   const busy = Boolean(run.active_job)
 
+  const offer = checkpoint.data?.generation ?? null
+  const strategy: Strategy | null = offer ? (choice ?? offer.recommended) : null
+
   function startApproval(withOverride: boolean) {
     approve.mutate(
-      resume ? {} : { note, ...(withOverride ? { override: overrideKey, acknowledged: true } : {}) },
+      resume ? {} : { note, ...(withOverride ? { override: overrideKey, acknowledged: true } : strategy ? { strategy } : {}) },
       {
         onSuccess: (accepted) => {
           tracker.track({ jobId: accepted.job.job_id, kind: 'approve', runId, label: truncate(run.requirement, 48) })
-          notice('success', resume ? 'Resuming the Developer.' : 'Approved. The Developer is writing the files.')
+          notice('success', resume ? 'Resuming the Developer.' : strategy === 'generated' ? 'Approved. The local model is generating the files.' : 'Approved. The Developer is writing the files.')
           navigate(`/execution/${runId}?job=${accepted.job.job_id}`)
         },
       },
@@ -142,12 +150,19 @@ function Review({ run }: { run: Run }) {
 
       {busy && run.active_job ? <Panel title="Job running"><JobPanel jobId={run.active_job.job_id} /></Panel> : null}
 
+      {run.architecture ? (
+        <Panel title="Architecture">
+          <ArchitecturePanel architecture={run.architecture} />
+        </Panel>
+      ) : null}
       <Panel title="Template and fit">
         {checkpoint.isPending ? <LoadingBlock rows={4} /> : checkpoint.isError ? <ErrorBanner error={checkpoint.error} onRetry={() => void checkpoint.refetch()} /> : <Fit checkpoint={checkpoint.data} />}
       </Panel>
-      <Panel title="Files the Developer would write" flush>
-        {checkpoint.data ? <PlannedFiles checkpoint={checkpoint.data} /> : <LoadingBlock rows={3} />}
-      </Panel>
+      {!run.architecture || checkpoint.data?.template ? (
+        <Panel title="Files the Developer would write" flush>
+          {checkpoint.data ? <PlannedFiles checkpoint={checkpoint.data} /> : <LoadingBlock rows={3} />}
+        </Panel>
+      ) : null}
       <details className="panel">
         <summary className="panel-head" style={{ cursor: 'pointer', listStyle: 'none' }}><span className="label">Plan ({run.plan?.steps.length ?? 0} steps)</span><span className="faint">Show</span></summary>
         <PlanPanel run={run} />
@@ -164,12 +179,29 @@ function Review({ run }: { run: Run }) {
               </div>
             ) : null}
 
+            {offer && !resume ? (
+              <div className="field">
+                <span className="field-label" id="strategy-label">How should the files be built?</span>
+                <div className="segmented" role="group" aria-labelledby="strategy-label">
+                  <button type="button" aria-pressed={strategy === 'template'} disabled={!offer.template_fits} onClick={() => setChoice('template')}>Tested template</button>
+                  <button type="button" aria-pressed={strategy === 'generated'} onClick={() => setChoice('generated')}>Generate with local AI</button>
+                </div>
+                {!offer.template_fits ? <span className="field-hint">No tested template clearly fits this requirement, so the files would be generated from the architecture above.</span> : null}
+                {strategy === 'generated' ? (
+                  <>
+                    <span className="field-hint">The model writes {offer.file_count} files one at a time. Each is checked (syntax, forbidden calls, imports between files) before anything is saved; if any check fails, nothing is written{offer.template_fits ? ' and the tested template is built instead' : ' and the run fails with the reason'}.</span>
+                    {models.data && !models.data.code_ready ? <Banner tone="warn" title="The code model is not ready.">{models.data.code_message}</Banner> : null}
+                  </>
+                ) : null}
+              </div>
+            ) : null}
+
             {actions.disabled_reason && !actions.can_approve ? <Banner tone="warn" title="Approval is unavailable.">{actions.disabled_reason}</Banner> : null}
             {failure ? <Banner tone="error" title={failure.title}>{failure.message}</Banner> : null}
 
             <div className="row">
               <Button variant="primary" icon={<Check size={15} />} disabled={!actions.can_approve || busy} loading={approve.isPending && !overrideKey} onClick={() => startApproval(false)}>
-                {resume ? 'Resume generation' : 'Approve and generate files'}
+                {resume ? 'Resume generation' : strategy === 'generated' ? 'Approve and generate with AI' : 'Approve and generate files'}
               </Button>
               {!resume ? (
                 <Button variant="danger" icon={<X size={15} />} disabled={!actions.can_reject || busy} onClick={() => setRejecting(true)}>Reject plan</Button>

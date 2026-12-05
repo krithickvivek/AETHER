@@ -125,9 +125,206 @@
               }
             ],
             "title": "Override"
+          },
+          "strategy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "template",
+                  "generated"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strategy"
           }
         },
         "title": "ApproveRequest",
+        "type": "object"
+      },
+      "ArchitectureDecision": {
+        "properties": {
+          "choice": {
+            "title": "Choice",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "choice",
+          "reason"
+        ],
+        "title": "ArchitectureDecision",
+        "type": "object"
+      },
+      "ArchitectureEndpoint": {
+        "properties": {
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "path",
+          "summary"
+        ],
+        "title": "ArchitectureEndpoint",
+        "type": "object"
+      },
+      "ArchitectureEntity": {
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "fields"
+        ],
+        "title": "ArchitectureEntity",
+        "type": "object"
+      },
+      "ArchitectureFile": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "purpose"
+        ],
+        "title": "ArchitectureFile",
+        "type": "object"
+      },
+      "ArchitectureView": {
+        "description": "The Architect's validated design, shown before the user approves anything.",
+        "properties": {
+          "app_type": {
+            "title": "App Type",
+            "type": "string"
+          },
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/ArchitectureDecision"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "dependencies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Dependencies",
+            "type": "array"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/ArchitectureEndpoint"
+            },
+            "title": "Endpoints",
+            "type": "array"
+          },
+          "entities": {
+            "items": {
+              "$ref": "#/components/schemas/ArchitectureEntity"
+            },
+            "title": "Entities",
+            "type": "array"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ArchitectureFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "modules": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stack": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stack",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "app_type",
+          "summary",
+          "language",
+          "stack",
+          "modules",
+          "entities",
+          "endpoints",
+          "files",
+          "dependencies",
+          "decisions",
+          "source",
+          "fallback_reason"
+        ],
+        "title": "ArchitectureView",
         "type": "object"
       },
       "Badge": {
@@ -200,6 +397,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/FitInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationChoice"
               },
               {
                 "type": "null"
@@ -354,6 +561,15 @@
         "additionalProperties": false,
         "description": "Start planning a requirement. Unknown fields are refused. The requirement is trimmed before it is checked.",
         "properties": {
+          "build_method": {
+            "default": "template",
+            "enum": [
+              "template",
+              "generated"
+            ],
+            "title": "Build Method",
+            "type": "string"
+          },
           "planner": {
             "anyOf": [
               {
@@ -710,6 +926,146 @@
         "title": "FitInfo",
         "type": "object"
       },
+      "GenerationChoice": {
+        "description": "Offered at Checkpoint A when the run has an architecture: build from a tested template, or generate with the model.",
+        "properties": {
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "recommended": {
+            "enum": [
+              "template",
+              "generated"
+            ],
+            "title": "Recommended",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "template_fits": {
+            "title": "Template Fits",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "template_fits",
+          "recommended",
+          "summary",
+          "file_count"
+        ],
+        "title": "GenerationChoice",
+        "type": "object"
+      },
+      "GenerationProgressView": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "stage": {
+            "enum": [
+              "file",
+              "retry",
+              "checking"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          }
+        },
+        "required": [
+          "stage",
+          "path",
+          "number",
+          "total",
+          "detail"
+        ],
+        "title": "GenerationProgressView",
+        "type": "object"
+      },
+      "GenerationView": {
+        "properties": {
+          "fell_back_to_template": {
+            "title": "Fell Back To Template",
+            "type": "boolean"
+          },
+          "requested": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested"
+          },
+          "strategy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strategy"
+          },
+          "validation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValidationView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "strategy",
+          "requested",
+          "fell_back_to_template",
+          "validation"
+        ],
+        "title": "GenerationView",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "api_version": {
@@ -917,6 +1273,16 @@
           "event_count": {
             "title": "Event Count",
             "type": "integer"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationProgressView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "last_event": {
             "anyOf": [
@@ -1249,6 +1615,146 @@
         "title": "Locations",
         "type": "object"
       },
+      "ModelInfo": {
+        "description": "A model registered for a role (aether/model_registry.py), and whether it is on this computer.",
+        "properties": {
+          "download_gb": {
+            "title": "Download Gb",
+            "type": "number"
+          },
+          "in_use": {
+            "title": "In Use",
+            "type": "boolean"
+          },
+          "installed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Installed"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "license_name": {
+            "title": "License Name",
+            "type": "string"
+          },
+          "license_note": {
+            "title": "License Note",
+            "type": "string"
+          },
+          "max_output_tokens": {
+            "title": "Max Output Tokens",
+            "type": "integer"
+          },
+          "min_free_ram_gb": {
+            "title": "Min Free Ram Gb",
+            "type": "number"
+          },
+          "num_ctx": {
+            "title": "Num Ctx",
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "planner",
+              "code"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "baseline",
+              "candidate",
+              "approved"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tag": {
+            "title": "Tag",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "tag",
+          "status",
+          "is_default",
+          "in_use",
+          "num_ctx",
+          "max_output_tokens",
+          "min_free_ram_gb",
+          "download_gb",
+          "license_name",
+          "license_note",
+          "installed"
+        ],
+        "title": "ModelInfo",
+        "type": "object"
+      },
+      "ModelsResponse": {
+        "properties": {
+          "code_message": {
+            "title": "Code Message",
+            "type": "string"
+          },
+          "code_ready": {
+            "title": "Code Ready",
+            "type": "boolean"
+          },
+          "config_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Error"
+          },
+          "free_ram_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Ram Gb"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelInfo"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "ollama_reachable": {
+            "title": "Ollama Reachable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ollama_reachable",
+          "free_ram_gb",
+          "models",
+          "code_ready",
+          "code_message",
+          "config_error"
+        ],
+        "title": "ModelsResponse",
+        "type": "object"
+      },
       "OllamaStatusResponse": {
         "properties": {
           "message": {
@@ -1469,6 +1975,24 @@
         "title": "RejectRequest",
         "type": "object"
       },
+      "RejectedAttempt": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "reason"
+        ],
+        "title": "RejectedAttempt",
+        "type": "object"
+      },
       "RunAccepted": {
         "description": "202 of POST /runs. run_id (and run_url) are null only if the run was not saved yet when the answer was sent:\npoll status_url, whose run_id is filled in as soon as the first save happened.",
         "properties": {
@@ -1569,6 +2093,16 @@
             },
             "title": "Approvals",
             "type": "array"
+          },
+          "architecture": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ArchitectureView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "brief": {
             "anyOf": [
@@ -1675,6 +2209,16 @@
             },
             "title": "Files",
             "type": "array"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GenerationView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "manager_log": {
             "anyOf": [
@@ -1902,6 +2446,93 @@
           "description"
         ],
         "title": "TemplateInfo",
+        "type": "object"
+      },
+      "ValidationView": {
+        "description": "What was checked when files were generated. 'passed' means every file passed static checks (syntax, forbidden\ncalls, imports that resolve across files); generated code is NOT executed.",
+        "properties": {
+          "consistency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consistency"
+          },
+          "files_checked": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files Checked"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "model_calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Calls"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "rejected_attempts": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedAttempt"
+            },
+            "title": "Rejected Attempts",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "passed",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tokens_per_second": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Per Second"
+          }
+        },
+        "required": [
+          "status",
+          "model",
+          "model_calls",
+          "files_checked",
+          "consistency",
+          "rejected_attempts",
+          "problems",
+          "tokens_per_second"
+        ],
+        "title": "ValidationView",
         "type": "object"
       },
       "WorkspaceInfo": {
@@ -2359,6 +2990,68 @@
         "summary": "Get Job",
         "tags": [
           "jobs"
+        ]
+      }
+    },
+    "/api/v1/models": {
+      "get": {
+        "description": "The registered models per role (planner, code), whether each is downloaded, free memory, and whether code\ngeneration can run now. Kept for a few seconds.",
+        "operationId": "getModels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Get Models",
+        "tags": [
+          "config"
         ]
       }
     },

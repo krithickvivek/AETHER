@@ -24,6 +24,7 @@ EXPECTED_ENDPOINTS = {
     ("GET", f"{API}/health"),
     ("GET", f"{API}/config"),
     ("GET", f"{API}/planners/ollama/status"),
+    ("GET", f"{API}/models"),   # Mission 2: registered models per role, installed or not, memory and readiness (a read)
     ("GET", f"{API}/history"),
     ("GET", f"{API}/history/{{entry_id}}"),
     ("GET", f"{API}/runs/{{run_id}}"),

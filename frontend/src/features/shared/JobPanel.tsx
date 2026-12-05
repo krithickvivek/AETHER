@@ -56,6 +56,12 @@ export function JobPanel({ jobId, onSettled, slowAfterSeconds = 45 }: Props) {
         <span className="faint mono">job {data.job_id.slice(0, 8)}</span>
       </div>
       <ProgressStrip steps={data.progress.steps} />
+      {data.progress.generation && data.progress.generation.total ? (
+        <div className="stack" style={{ gap: 4 }} aria-label="Generation progress">
+          <progress max={data.progress.generation.total} value={Math.min(data.progress.generation.number ?? 0, data.progress.generation.total)} style={{ width: '100%' }} />
+          <span className="muted">{data.progress.generation.detail}</span>
+        </div>
+      ) : null}
       {data.progress.last_event ? (
         <div className="muted">
           Latest: <strong style={{ color: 'var(--text)' }}>{data.progress.last_event.agent}</strong> · {data.progress.last_event.action}{' '}

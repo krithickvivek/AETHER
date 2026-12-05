@@ -95,7 +95,7 @@ class JobStatusTests(JobsApiTestCase):
         body = self.get_job(job.job_id).json()
         self.assertEqual(set(body), {"job_id", "kind", "state", "run_id", "instance_id", "created_at", "started_at",
                                      "finished_at", "duration_ms", "progress", "result", "error"})
-        self.assertEqual(set(body["progress"]), {"stage", "steps", "event_count", "last_event"})
+        self.assertEqual(set(body["progress"]), {"stage", "steps", "event_count", "last_event", "generation"})
 
     def test_a_succeeded_job_reports_its_result(self):
         job, release = self.gated_job("approve", run_id="abc123def456")

@@ -8,6 +8,7 @@ export const keys = {
   health: ['health'] as const,
   config: ['config'] as const,
   ollama: ['ollama'] as const,
+  models: ['models'] as const,
   history: ['history'] as const,
   historyEntry: (id: string) => ['history', id] as const,
   run: (id: string) => ['run', id] as const,
@@ -29,6 +30,9 @@ export const useHealth = () =>
 
 export const useConfig = () =>
   useQuery({ queryKey: keys.config, queryFn: ({ signal }) => api.config(signal), staleTime: 60_000, retry: noRetryOn4xx })
+
+export const useModels = (enabled = true) =>
+  useQuery({ queryKey: keys.models, queryFn: ({ signal }) => api.models(signal), enabled, staleTime: 10_000, retry: false })
 
 export const useOllamaStatus = (enabled = true) =>
   useQuery({ queryKey: keys.ollama, queryFn: ({ signal }) => api.ollamaStatus(signal), enabled, staleTime: 15_000, retry: false })

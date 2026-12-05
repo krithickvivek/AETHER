@@ -113,6 +113,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Models
+         * @description The registered models per role (planner, code), whether each is downloaded, free memory, and whether code
+         *     generation can run now. Kept for a few seconds.
+         */
+        get: operations["getModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/planners/ollama/status": {
         parameters: {
             query?: never;
@@ -367,6 +388,70 @@ export interface components {
             note: string;
             /** Override */
             override?: string | null;
+            /** Strategy */
+            strategy?: ("template" | "generated") | null;
+        };
+        /** ArchitectureDecision */
+        ArchitectureDecision: {
+            /** Choice */
+            choice: string;
+            /** Reason */
+            reason: string;
+            /** Topic */
+            topic: string;
+        };
+        /** ArchitectureEndpoint */
+        ArchitectureEndpoint: {
+            /** Method */
+            method: string;
+            /** Path */
+            path: string;
+            /** Summary */
+            summary: string;
+        };
+        /** ArchitectureEntity */
+        ArchitectureEntity: {
+            /** Fields */
+            fields: string[];
+            /** Name */
+            name: string;
+        };
+        /** ArchitectureFile */
+        ArchitectureFile: {
+            /** Path */
+            path: string;
+            /** Purpose */
+            purpose: string;
+        };
+        /**
+         * ArchitectureView
+         * @description The Architect's validated design, shown before the user approves anything.
+         */
+        ArchitectureView: {
+            /** App Type */
+            app_type: string;
+            /** Decisions */
+            decisions: components["schemas"]["ArchitectureDecision"][];
+            /** Dependencies */
+            dependencies: string[];
+            /** Endpoints */
+            endpoints: components["schemas"]["ArchitectureEndpoint"][];
+            /** Entities */
+            entities: components["schemas"]["ArchitectureEntity"][];
+            /** Fallback Reason */
+            fallback_reason: string | null;
+            /** Files */
+            files: components["schemas"]["ArchitectureFile"][];
+            /** Language */
+            language: string;
+            /** Modules */
+            modules: string[];
+            /** Source */
+            source: string;
+            /** Stack */
+            stack: string[];
+            /** Summary */
+            summary: string;
         };
         /** Badge */
         Badge: {
@@ -398,6 +483,7 @@ export interface components {
             /** Candidates */
             candidates: components["schemas"]["TemplateInfo"][];
             fit: components["schemas"]["FitInfo"] | null;
+            generation?: components["schemas"]["GenerationChoice"] | null;
             override: components["schemas"]["OverridePreview"] | null;
             /** Planned Files */
             planned_files: components["schemas"]["PlannedFile"][];
@@ -440,6 +526,12 @@ export interface components {
          * @description Start planning a requirement. Unknown fields are refused. The requirement is trimmed before it is checked.
          */
         CreateRunRequest: {
+            /**
+             * Build Method
+             * @default template
+             * @enum {string}
+             */
+            build_method: "template" | "generated";
             /** Planner */
             planner?: ("rule" | "ollama") | null;
             /** Requirement */
@@ -547,6 +639,49 @@ export interface components {
             /** Unsupported */
             unsupported: components["schemas"]["FeatureRef"][];
         };
+        /**
+         * GenerationChoice
+         * @description Offered at Checkpoint A when the run has an architecture: build from a tested template, or generate with the model.
+         */
+        GenerationChoice: {
+            /** File Count */
+            file_count: number;
+            /**
+             * Recommended
+             * @enum {string}
+             */
+            recommended: "template" | "generated";
+            /** Summary */
+            summary: string;
+            /** Template Fits */
+            template_fits: boolean;
+        };
+        /** GenerationProgressView */
+        GenerationProgressView: {
+            /** Detail */
+            detail: string;
+            /** Number */
+            number: number | null;
+            /** Path */
+            path: string | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "file" | "retry" | "checking";
+            /** Total */
+            total: number | null;
+        };
+        /** GenerationView */
+        GenerationView: {
+            /** Fell Back To Template */
+            fell_back_to_template: boolean;
+            /** Requested */
+            requested: string | null;
+            /** Strategy */
+            strategy: string | null;
+            validation: components["schemas"]["ValidationView"] | null;
+        };
         /** HealthResponse */
         HealthResponse: {
             /** Api Version */
@@ -623,6 +758,7 @@ export interface components {
         JobProgress: {
             /** Event Count */
             event_count: number;
+            generation?: components["schemas"]["GenerationProgressView"] | null;
             last_event: components["schemas"]["LastEvent"] | null;
             /**
              * Stage
@@ -729,6 +865,57 @@ export interface components {
             /** Runs Folder Valid */
             runs_folder_valid: boolean;
         };
+        /**
+         * ModelInfo
+         * @description A model registered for a role (aether/model_registry.py), and whether it is on this computer.
+         */
+        ModelInfo: {
+            /** Download Gb */
+            download_gb: number;
+            /** In Use */
+            in_use: boolean;
+            /** Installed */
+            installed: boolean | null;
+            /** Is Default */
+            is_default: boolean;
+            /** License Name */
+            license_name: string;
+            /** License Note */
+            license_note: string;
+            /** Max Output Tokens */
+            max_output_tokens: number;
+            /** Min Free Ram Gb */
+            min_free_ram_gb: number;
+            /** Num Ctx */
+            num_ctx: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "planner" | "code";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "baseline" | "candidate" | "approved";
+            /** Tag */
+            tag: string;
+        };
+        /** ModelsResponse */
+        ModelsResponse: {
+            /** Code Message */
+            code_message: string;
+            /** Code Ready */
+            code_ready: boolean;
+            /** Config Error */
+            config_error: string | null;
+            /** Free Ram Gb */
+            free_ram_gb: number | null;
+            /** Models */
+            models: components["schemas"]["ModelInfo"][];
+            /** Ollama Reachable */
+            ollama_reachable: boolean;
+        };
         /** OllamaStatusResponse */
         OllamaStatusResponse: {
             /** Message */
@@ -813,6 +1000,13 @@ export interface components {
              */
             note: string;
         };
+        /** RejectedAttempt */
+        RejectedAttempt: {
+            /** Path */
+            path: string;
+            /** Reason */
+            reason: string;
+        };
         /**
          * RunAccepted
          * @description 202 of POST /runs. run_id (and run_url) are null only if the run was not saved yet when the answer was sent:
@@ -856,6 +1050,7 @@ export interface components {
             approval_pending_resume: boolean;
             /** Approvals */
             approvals: components["schemas"]["ApprovalView"][];
+            architecture?: components["schemas"]["ArchitectureView"] | null;
             brief: components["schemas"]["Brief"] | null;
             /**
              * Context State
@@ -878,6 +1073,7 @@ export interface components {
             fallback_reason: string | null;
             /** Files */
             files: components["schemas"]["FileInfo"][];
+            generation?: components["schemas"]["GenerationView"] | null;
             /** Manager Log */
             manager_log: string[] | null;
             /** Notes */
@@ -938,6 +1134,32 @@ export interface components {
             kind: string;
             /** Title */
             title: string;
+        };
+        /**
+         * ValidationView
+         * @description What was checked when files were generated. 'passed' means every file passed static checks (syntax, forbidden
+         *     calls, imports that resolve across files); generated code is NOT executed.
+         */
+        ValidationView: {
+            /** Consistency */
+            consistency: string | null;
+            /** Files Checked */
+            files_checked: number | null;
+            /** Model */
+            model: string;
+            /** Model Calls */
+            model_calls: number | null;
+            /** Problems */
+            problems: string[];
+            /** Rejected Attempts */
+            rejected_attempts: components["schemas"]["RejectedAttempt"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "passed" | "failed";
+            /** Tokens Per Second */
+            tokens_per_second: number | null;
         };
         /** WorkspaceInfo */
         WorkspaceInfo: {
@@ -1290,6 +1512,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobView"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelsResponse"];
                 };
             };
             /** @description Host or Origin not allowed. */

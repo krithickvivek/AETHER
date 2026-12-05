@@ -51,6 +51,7 @@ class GenerationError(Exception):
     def __init__(self, message: str, problems: list[str] | None = None):
         super().__init__(message)
         self.problems = problems or [message]
+        self.attempts: list[tuple[str, str]] = []   # the rejected attempts made before it failed (set by generate())
 
 
 @dataclass
@@ -333,6 +334,13 @@ class GenerativeDeveloper:
     def generate(self, brief: TaskBrief, spec: ArchitectureSpec) -> GenerationReport:
         """All validated files, or GenerationError. Writes nothing."""
         report = GenerationReport(files={})
+        try:
+            return self._generate(brief, spec, report)
+        except GenerationError as error:
+            error.attempts = list(report.attempts)
+            raise
+
+    def _generate(self, brief: TaskBrief, spec: ArchitectureSpec, report: GenerationReport) -> GenerationReport:
         deadline = time.monotonic() + self.time_budget
         order = _order(spec.file_paths())
         for number, path in enumerate(order, 1):

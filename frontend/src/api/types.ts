@@ -4,6 +4,14 @@ import type { components } from './schema'
 type S = components['schemas']
 
 export type Health = S['HealthResponse']
+export type Models = S['ModelsResponse']
+export type ModelInfo = S['ModelInfo']
+export type Architecture = S['ArchitectureView']
+export type Generation = S['GenerationView']
+export type Validation = S['ValidationView']
+export type GenerationProgress = S['GenerationProgressView']
+export type BuildMethod = S['CreateRunRequest']['build_method']
+export type Strategy = NonNullable<S['ApproveRequest']['strategy']>
 export type Config = S['ConfigResponse']
 export type OllamaStatus = S['OllamaStatusResponse']
 export type HistoryList = S['HistoryResponse']
@@ -17,7 +25,8 @@ export type Job = S['JobView']
 export type JobSummary = S['JobSummary']
 export type RunAccepted = S['RunAccepted']
 export type ApproveAccepted = S['ApproveAccepted']
-export type CreateRunBody = S['CreateRunRequest']
+/** `build_method` has a server default (template), so it is optional to send. */
+export type CreateRunBody = Omit<S['CreateRunRequest'], 'build_method'> & { build_method?: S['CreateRunRequest']['build_method'] }
 export type ApproveBody = Partial<S['ApproveRequest']>
 export type RejectBody = Partial<S['RejectRequest']>
 export type EventView = S['EventView']

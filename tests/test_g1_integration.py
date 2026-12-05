@@ -115,6 +115,11 @@ def gated_agents(gate):
     return lambda store: [PlannerAgent(RuleBasedPlanner()), GatedDeveloper(store, gate)]
 
 
+def api_gated_agents(gate):
+    """The API resumes a run with agents_for_run(store, context, provider=, progress=): same slow Developer."""
+    return lambda store, context, provider=None, progress=None: gated_agents(gate)(store)
+
+
 # ====================================================================== in-process: workflow and races
 
 class G1TestCase(ApiTestCase):
@@ -417,7 +422,7 @@ class StreamlitVersusApiThreadTests(G1TestCase):
     def test_the_two_interfaces_exclude_each_other_while_a_developer_is_running(self):
         gate = Gate()
         run_id = self.planned_run()
-        with mock.patch("aether_api.decisions.project_agents", gated_agents(gate)):  # the API job's Developer is slow
+        with mock.patch("aether_api.decisions.agents_for_run", api_gated_agents(gate)):  # the API job's Developer is slow
             self.assertEqual(self.decide(run_id, "approve").status_code, 202)
             self.assertTrue(gate.entered.wait(15))
             with self.assertRaises(RunLockBusy):  # Streamlit must wait for the API job's lock, then give up
@@ -491,7 +496,7 @@ class StreamlitPageVersusApiTests(G1TestCase):
         self.assertEqual((error.status_code, error.json()["error"]["details"]["decision"]), (409, "approved"))
         second, other = self.open_page()
         gate = Gate()
-        with mock.patch("aether_api.decisions.project_agents", gated_agents(gate)):
+        with mock.patch("aether_api.decisions.agents_for_run", api_gated_agents(gate)):
             self.assertEqual(self.decide(other, "approve").status_code, 202)
             self.assertTrue(gate.entered.wait(15))
             with mock.patch("aether.runlock.RUN_LOCK_TIMEOUT", 0.3):

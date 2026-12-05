@@ -88,13 +88,16 @@ def run_workflow(requirement: str, planner: Planner | None = None) -> RunResult:
 
 
 def start_project(requirement: str, planner: Planner | None = None,
-                  store: RunStore | None = None) -> tuple[RunResult, ProjectContext]:
+                  store: RunStore | None = None, extra_agents: list | None = None,
+                  developer=None) -> tuple[RunResult, ProjectContext]:
     """Run the Manager pipeline. With a store, the Developer is included and the run pauses at
     Checkpoint A (plan approval) before any files are generated."""
     tracer = TracingPlanner(planner or RuleBasedPlanner())
     log: list[str] = []
     manager = ManagerAgent(planner=tracer, log=log.append)
-    agents = [PlannerAgent(tracer)] + ([DeveloperAgent(store)] if store else [])
+    # `extra_agents` (for example the Architect) run after the Planner and before the Developer's approval checkpoint;
+    # `developer` replaces the template-only Developer. Both default to nothing, which is the original pipeline.
+    agents = [PlannerAgent(tracer)] + list(extra_agents or []) + ([developer or DeveloperAgent(store)] if store else [])
 
     started_at = datetime.now().isoformat(timespec="seconds")
     start = time.perf_counter()

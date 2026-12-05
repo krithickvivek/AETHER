@@ -23,7 +23,8 @@ async def lifespan(app: FastAPI):
 
 
 def create_app(settings: SecuritySettings | None = None, repository: RunRepository | None = None,
-               job_registry: JobRegistry | None = None) -> FastAPI:
+               job_registry: JobRegistry | None = None, code_provider=None) -> FastAPI:
+    """`code_provider` replaces the local code model (tests only): None means the configured Ollama model."""
     settings = settings or SecuritySettings()
     app = FastAPI(
         title="AETHER API", version=API_VERSION, openapi_url=f"{API_PREFIX}/openapi.json",
@@ -37,6 +38,8 @@ def create_app(settings: SecuritySettings | None = None, repository: RunReposito
     app.state.repository = repository or FileRunRepository()
     app.state.jobs = job_registry or JobRegistry()   # one registry per app = per server instance (its instance_id)
     app.state.ollama_cache = StatusCache()
+    app.state.code_provider = code_provider
+    app.state.models_cache = StatusCache(ttl=10.0)
     install_error_handlers(app)
     for module in (health, config, history, runs, files, jobs):
         app.include_router(module.router, prefix=API_PREFIX)

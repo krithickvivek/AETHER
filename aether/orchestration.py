@@ -15,7 +15,7 @@ import os
 import time
 
 from aether.agents import Agent, AgentResult, Attempt, PlannerAgent
-from aether.architect import ArchitectAgent, FallbackArchitect, LLMArchitect, RuleBasedArchitect
+from aether.architect import ArchitectAgent, FallbackArchitect, LLMArchitect, RuleBasedArchitect, architecture_from_context
 from aether.context import FAILED, ProjectContext, RunStore
 from aether.developer import AdaptiveDeveloperAgent, DeveloperAgent
 from aether.llm import LLMProvider, OllamaProvider
@@ -68,13 +68,32 @@ def generation_setting() -> str:
     return value
 
 
+def architect_agent(provider: LLMProvider) -> ArchitectAgent:
+    """The Architect that asks the model and falls back to the rule-based skeleton (the reason is recorded)."""
+    return ArchitectAgent(FallbackArchitect(LLMArchitect(provider), RuleBasedArchitect()))
+
+
 def build_project_agents(store: RunStore, planner: Planner | None = None, mode: str | None = None,
-                         provider: LLMProvider | None = None) -> list[Agent]:
+                         provider: LLMProvider | None = None, progress=None) -> list[Agent]:
     """Planner -> [Architect] -> Developer. With generation off this is today's pipeline, unchanged."""
     mode = mode or generation_setting()
     planner_agent = PlannerAgent(planner or RuleBasedPlanner())
     if mode == "off" and provider is None:
         return [planner_agent, DeveloperAgent(store)]
     provider = provider or OllamaProvider()
-    architect = ArchitectAgent(FallbackArchitect(LLMArchitect(provider), RuleBasedArchitect()))
-    return [planner_agent, architect, AdaptiveDeveloperAgent(store, provider=provider)]
+    return [planner_agent, architect_agent(provider), AdaptiveDeveloperAgent(store, provider=provider, progress=progress)]
+
+
+def agents_for_run(store: RunStore, context: ProjectContext, provider: LLMProvider | None = None, progress=None) -> list[Agent]:
+    """The agents to RESUME a run with. A run that has a validated architecture was created with generation on, so its
+    Developer can generate; every other run resumes with exactly today's list. Agents that already finished are skipped
+    by the Manager, so the Planner and Architect are listed only to keep the pipeline's order."""
+    if architecture_from_context(context) is None:
+        return [PlannerAgent(RuleBasedPlanner()), DeveloperAgent(store)]
+    try:
+        provider = provider or OllamaProvider()
+    except ValueError:   # a bad AETHER_CODE_* setting: templates still work, generation is simply not offered
+        return [PlannerAgent(RuleBasedPlanner()), ArchitectAgent(RuleBasedArchitect()),
+                AdaptiveDeveloperAgent(store, progress=progress)]
+    return [PlannerAgent(RuleBasedPlanner()), architect_agent(provider),
+            AdaptiveDeveloperAgent(store, provider=provider, progress=progress)]

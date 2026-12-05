@@ -18,21 +18,24 @@ import threading
 from datetime import datetime, timedelta
 from typing import Optional
 
+from aether.architect import architecture_from_context
 from aether.context import AWAITING_APPROVAL, RunStore
-from aether.developer import preview
+from aether.developer import STRATEGY_REQUESTED_KEY, preview
 from aether.manager import ManagerAgent
 from aether.planner import RuleBasedPlanner
 from aether.runlock import RunLockBusy, RunLockUnavailable, RunLease, acquire_run_lock
 from aether.schema import SchemaError
 from aether_api import API_PREFIX, repository as repo, schemas
-from aether_api.jobs import JobFailure, JobOutcome, JobRegistry, JobSnapshot, RunBusy
+from aether_api.jobs import (
+    GenerationProgress, JobFailure, JobOutcome, JobRegistry, JobSnapshot, ProgressStep, RunBusy,
+)
 from aether_api.observed_store import ObservedRunStore
 from aether_api.planning import progress_of, request_hash
 from aether_api.presenters import (
     InvalidOverride, display_path, run_view, scrub, synthesize_result,
 )
 from aether_ui import workflow
-from aether_ui.workflow import project_agents
+from aether.orchestration import agents_for_run
 
 STALE_AFTER = timedelta(minutes=15)
 RECORD_WAIT_SECONDS = 5.0   # how long the request waits for the job to record the approval before it answers
@@ -51,6 +54,14 @@ class NoTemplateFits(Exception):
     def __init__(self, reason: str):
         super().__init__("No template clearly fits this requirement, so it cannot be approved as it is.")
         self.details = {"reason": reason}
+
+
+class InvalidStrategy(Exception):
+    """strategy "generated" was requested for a run that has no architecture to generate from."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.details = None
 
 
 class OverrideNotAcknowledged(Exception):
@@ -117,9 +128,25 @@ def _check_waiting(context) -> None:
         raise NotWaitingForApproval(context.status, decision)
 
 
-def _check_approvable(context, override: Optional[str], acknowledged: bool) -> None:
+def will_generate(context, strategy: Optional[str]) -> bool:
+    """Will approving this run use the language model? Yes if the user asked for generation, or asked for nothing in
+    particular and no tested template fits but the run has an architecture. (An explicit "template" never does.)"""
+    if architecture_from_context(context) is None or strategy == "template":
+        return False
+    if strategy == "generated":
+        return True
+    return preview(context).template is None
+
+
+def _check_approvable(context, override: Optional[str], acknowledged: bool, strategy: Optional[str] = None) -> None:
     """The template guard the Streamlit page applies by disabling its buttons: only a template that clearly fits, or an
-    explicit, acknowledged choice of one of the candidates, may be built."""
+    explicit, acknowledged choice of one of the candidates, may be built. A run with an architecture may instead be
+    generated, which needs no template."""
+    if strategy == "generated" and architecture_from_context(context) is None:
+        raise InvalidStrategy("This run has no architecture, so its files cannot be generated. "
+                              "Create the run with build method 'generated', or build a template.")
+    if override is None and will_generate(context, strategy):
+        return
     if override is not None and not acknowledged:
         raise OverrideNotAcknowledged()
     plan_preview = preview(context)
@@ -181,16 +208,31 @@ def reject_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str, n
 class ApproveJob:
     """The background half of an approval: record it (unless it is already recorded), run the Developer, release the lock."""
 
-    def __init__(self, root, context, lease: RunLease, note: str, override: Optional[str], resume_only: bool):
+    def __init__(self, root, context, lease: RunLease, note: str, override: Optional[str], resume_only: bool,
+                 strategy: Optional[str] = None, provider=None):
+        self.provider = provider
         self.root, self.context, self.lease = root, context, lease
-        self.note, self.override, self.resume_only = note, override, resume_only
+        self.note, self.override, self.resume_only, self.strategy = note, override, resume_only, strategy
+        self._last_progress = None
         self.recorded = threading.Event()   # set once the approval is durable (or has failed): the request may answer
         self.record_failed = False
         self._job_context = None
 
     def _saved(self, context) -> None:
         stage, steps, count, last = progress_of(context)
+        self._last_progress = (stage, steps, count, last)
         self._job_context.set_progress(stage, steps, count, last)
+
+    def _generating(self, event: dict) -> None:
+        """Per-file progress from the generating Developer: the job's structured progress and the strip's last step."""
+        self._job_context.set_generation(GenerationProgress(
+            stage=str(event.get("stage", "file")), path=event.get("path"), number=event.get("number"),
+            total=event.get("total"), detail=str(event.get("detail", ""))[:200]))
+        if self._last_progress is not None:
+            stage, steps, count, last = self._last_progress
+            steps = list(steps)
+            steps[3] = ProgressStep("Generated files", "current", str(event.get("detail", ""))[:200])
+            self._job_context.set_progress(stage, steps, count, last)
 
     def work(self, ctx) -> JobOutcome:
         self._job_context = ctx
@@ -198,13 +240,15 @@ class ApproveJob:
             store = ObservedRunStore(self.root, observer=self._saved)
             manager = ManagerAgent(planner=RuleBasedPlanner(), log=lambda message: None)
             if not self.resume_only:
+                if self.strategy:
+                    self.context.notes[STRATEGY_REQUESTED_KEY] = self.strategy   # saved by approve(), with the decision
                 try:
                     manager.approve(self.context, "A", True, self.note, store, choice=self.override or "")
                 except OSError as error:
                     self.record_failed = True  # nothing durable: the run is exactly as it was
                     raise JobFailure("storage_unavailable", STORAGE_MESSAGE) from error
             self.recorded.set()
-            manager.resume(self.context, project_agents(store), store)
+            manager.resume(self.context, agents_for_run(store, self.context, provider=self.provider, progress=self._generating), store)
             return JobOutcome(run_status=self.context.status, ok=True, files_count=len(self.context.files))
         finally:
             self.recorded.set()
@@ -212,11 +256,11 @@ class ApproveJob:
 
 
 def approve_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str, body: schemas.ApproveRequest,
-                idempotency_key: Optional[str] = None) -> tuple[schemas.RunView, JobSnapshot, bool]:
+                idempotency_key: Optional[str] = None, provider=None) -> tuple[schemas.RunView, JobSnapshot, bool]:
     """Returns (the run as it now is, the job, replayed). Raises the API's refusals; nothing is recorded on any of them."""
     store = _store(repository)
     key = None if idempotency_key is None else f"POST approve:{idempotency_key}"
-    digest = request_hash(run_id, f"{body.note}|{body.override}|{body.acknowledged}")
+    digest = request_hash(run_id, f"{body.note}|{body.override}|{body.acknowledged}|{body.strategy}")
 
     def replay() -> Optional[JobSnapshot]:
         return None if key is None else jobs.find_replay("approve", run_id, key, digest)
@@ -229,7 +273,7 @@ def approve_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str, 
     _active_job_check(jobs, run_id)
     _check_waiting(context)
     if decision_of(context) is None:
-        _check_approvable(context, body.override, body.acknowledged)
+        _check_approvable(context, body.override, body.acknowledged, body.strategy)
 
     try:
         lease = acquire_run_lock(store, run_id, owner="request")
@@ -246,9 +290,11 @@ def approve_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str, 
         _check_waiting(context)
         resume_only = decision_of(context) == "approved"
         if not resume_only:
-            _check_approvable(context, body.override, body.acknowledged)
-        job = ApproveJob(store.root, context, lease.hand_off("job"), body.note, body.override, resume_only)
-        admission = jobs.submit("approve", job.work, run_id=run_id, idempotency_key=key, request_hash=digest)
+            _check_approvable(context, body.override, body.acknowledged, body.strategy)
+        strategy = context.notes.get(STRATEGY_REQUESTED_KEY) if resume_only else body.strategy
+        job = ApproveJob(store.root, context, lease.hand_off("job"), body.note, body.override, resume_only, strategy, provider)
+        admission = jobs.submit("approve", job.work, run_id=run_id, idempotency_key=key, request_hash=digest,
+                                uses_ollama=will_generate(context, strategy))
     except BaseException:
         if job is not None:
             job.lease.release()  # the job never started: give the lock back

@@ -5,6 +5,7 @@ files through the run's Workspace (outside AETHER's own folder), and records eac
 checksum and the plan steps it carries out. It does not run any generated code.
 """
 
+import json
 from dataclasses import dataclass
 
 from aether.agents import Agent, AgentResult, Attempt
@@ -103,29 +104,49 @@ class DeveloperAgent(Agent):
         return AgentResult(DONE, detail, updates={"files": records, "project_type": template.key}, notes=notes)
 
 
+VALIDATION_KEY = "developer_validation"          # notes key: JSON describing what was checked and what was rejected
+STRATEGY_REQUESTED_KEY = "strategy_requested"    # notes key: "template" or "generated", recorded when the user approves
+
+
 class AdaptiveDeveloperAgent(DeveloperAgent):
     """The Developer with two strategies, chosen per run and recorded in the run's notes:
 
-      1. "template"   a tested template clearly fits (or the user explicitly overrode at Checkpoint A): exactly the
-                      behaviour of DeveloperAgent, unchanged.
-      2. "generated"  no template fits, the run has a validated architecture and a model is configured: the files named
-                      by that architecture are written by GenerativeDeveloper, validated, and only then saved.
+      "template"   a tested template clearly fits (or the user explicitly overrode at Checkpoint A): exactly the behaviour
+                   of DeveloperAgent, unchanged.
+      "generated"  the files named by the run's validated architecture are written by GenerativeDeveloper, validated, and
+                   only then saved (nothing is written if any check fails).
 
-    With neither, it fails exactly as DeveloperAgent does ("Unsupported requirement"). The decision to use generation
-    is never made silently: it is in the event detail and in notes["developer_strategy"], and the architecture it follows
-    was on record before Checkpoint A."""
+    Which one runs: if the user asked for one when approving (notes["strategy_requested"]) that is used; otherwise a fitting
+    template wins and generation is used only when no template fits. If generation was requested or chosen and fails, and a
+    template fits, the template is built instead as a recorded fallback (the failed attempt and its reasons are in the
+    activity log and in notes); with no fitting template the run fails and nothing was written.
+    With neither strategy possible it fails exactly as DeveloperAgent does ("Unsupported requirement")."""
 
     def __init__(self, store: RunStore | None = None, provider: LLMProvider | None = None,
-                 generator: GenerativeDeveloper | None = None):
+                 generator: GenerativeDeveloper | None = None, progress=None):
         super().__init__(store)
+        self.progress = progress   # optional callable(dict): per-file generation progress, set by the API job
         self.generator = generator or (GenerativeDeveloper(provider) if provider else None)
+        if self.generator is not None and self.generator.on_progress is None:
+            self.generator.on_progress = self._forward_progress
 
-    def _strategy(self, context: ProjectContext):
-        if preview(context, approved_override(context)).template is not None:
+    def _forward_progress(self, event: dict) -> None:
+        if self.progress is not None:
+            self.progress(event)
+
+    def _template_fits(self, context: ProjectContext) -> bool:
+        return preview(context, approved_override(context)).template is not None
+
+    def _strategy(self, context: ProjectContext) -> str:
+        generation_possible = self.generator is not None and architecture_from_context(context) is not None
+        requested = context.notes.get(STRATEGY_REQUESTED_KEY)
+        if approved_override(context):
             return "template"
-        if self.generator is not None and architecture_from_context(context) is not None:
+        if requested == "generated" and generation_possible:
             return "generated"
-        return "template"   # DeveloperAgent reports the unsupported requirement
+        if requested == "template" or self._template_fits(context):
+            return "template"
+        return "generated" if generation_possible else "template"   # "template" then reports the unsupported requirement
 
     def preview(self, context: ProjectContext) -> str:
         if self._strategy(context) == "generated":
@@ -145,18 +166,41 @@ class AdaptiveDeveloperAgent(DeveloperAgent):
         try:
             report = self.generator.generate(context.brief, spec)
         except GenerationError as error:
-            return AgentResult(FAILED, f"Generation failed; no files were written. {error}",
-                               notes={"developer_strategy": "generated", "developer_problems": " | ".join(error.problems)[:1500]})
+            return self._after_failed_generation(context, error)
         workspace = Workspace(self.store.workspace_dir(context.run_id))
         try:
             records = self.generator.write(workspace, report.files, self.name)
         except (WorkspaceError, OSError) as error:
             return AgentResult(FAILED, f"Could not write project files: {error}",
                                notes={"developer_strategy": "generated"})
+        model = self.generator.provider.name
+        validation = {"status": "passed", "model": model, "model_calls": report.model_calls, "files_checked": len(records),
+                      "consistency": "passed", "rejected_attempts": [{"path": p, "reason": r} for p, r in report.attempts],
+                      "tokens_per_second": getattr(self.generator.provider, "tokens_per_second", lambda: None)()}
         result = AgentResult(
-            DONE, f"{len(records)} files generated from the architecture by {self.generator.provider.name} "
+            DONE, f"{len(records)} files generated from the architecture by {model} "
                   f"({sum(r.size for r in records):,} bytes, {report.model_calls} model calls)",
             updates={"files": records, "project_type": "generated"},
-            notes={"developer_strategy": "generated", "developer_template": f"Generated: {spec.summary}"})
+            notes={"developer_strategy": "generated", "developer_template": f"Generated: {spec.summary}",
+                   VALIDATION_KEY: json.dumps(validation)})
         result.attempts = [Attempt(f"Write {path}", FAILED, f"Rejected and retried: {why}") for path, why in report.attempts]
         return result
+
+    def _after_failed_generation(self, context: ProjectContext, error: GenerationError) -> AgentResult:
+        validation = {"status": "failed", "model": self.generator.provider.name, "problems": error.problems[:10],
+                      "rejected_attempts": [{"path": p, "reason": r} for p, r in error.attempts]}
+        attempts = [Attempt(f"Write {path}", FAILED, f"Rejected and retried: {why}") for path, why in error.attempts]
+        notes = {VALIDATION_KEY: json.dumps(validation), "developer_problems": " | ".join(error.problems)[:1500]}
+        if self._template_fits(context):
+            # Nothing was written by the failed generation, so the template starts from an empty workspace.
+            result = super().run(context)
+            result.notes.update(notes)
+            result.notes["developer_strategy"] = "template (fallback after failed generation)"
+            result.attempts = attempts + [Attempt("Generate the project with the language model", FAILED,
+                                                  f"{error} A tested template was built instead.")] + result.attempts
+            if result.status == DONE:
+                result.detail += "; template used because generation failed"
+            return result
+        notes["developer_strategy"] = "generated"
+        return AgentResult(FAILED, f"Generation failed; no files were written. {error}", notes=notes,
+                           attempts=attempts)

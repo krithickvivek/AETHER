@@ -80,8 +80,9 @@ class DecisionTestCase(CreateRunTestCase):
         super().setUp()
         self.developer_log, self.developer_release = [], threading.Event()
         self.developer_release.set()  # by default the Developer runs straight through
-        patcher = mock.patch("aether_api.decisions.project_agents",
-                             lambda store: [PlannerAgent(RuleBasedPlanner()), GatedDeveloper(store, self)])
+        patcher = mock.patch("aether_api.decisions.agents_for_run",
+                             lambda store, context, provider=None, progress=None:
+                             [PlannerAgent(RuleBasedPlanner()), GatedDeveloper(store, self)])
         patcher.start()
         self.addCleanup(patcher.stop)
 

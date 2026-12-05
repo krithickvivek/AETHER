@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { vi } from 'vitest'
 import { AppRoutes } from '../app/App'
-import type { Checkpoint, Config, FileContent, FileList, Health, HistoryEntry, HistoryList, Job, Run } from '../api/types'
+import type { Architecture, Checkpoint, Config, FileContent, FileList, Generation, Health, HistoryEntry, HistoryList, Job, Models, Run } from '../api/types'
 import { JobTrackerProvider } from '../lib/jobTracker'
 import { NoticeProvider } from '../lib/notices'
 
@@ -125,7 +125,31 @@ export const run = (over: Partial<Run> = {}): Run => ({
   ],
   approvals: [], notes: {}, files: [], workspace: null,
   actions: { can_approve: true, can_reject: true, can_override: false, disabled_reason: null },
-  warnings: [], stages: null, manager_log: null, active_job: null, approval_pending_resume: false, stale: false, ...over,
+  warnings: [], stages: null, manager_log: null, active_job: null, approval_pending_resume: false, stale: false,
+  architecture: null, generation: null, ...over,
+})
+
+export const architecture = (over: Partial<Architecture> = {}): Architecture => ({
+  app_type: 'cli_app', summary: 'A command-line expense tracker.', language: 'Python', stack: ['Python', 'unittest'],
+  modules: ['app.core', 'app.storage'], entities: [{ name: 'Expense', fields: ['description', 'amount'] }], endpoints: [],
+  files: [{ path: 'main.py', purpose: 'Entry point' }, { path: 'app/core.py', purpose: 'Expense logic' }, { path: 'README.md', purpose: 'Documentation' }],
+  dependencies: [], decisions: [{ topic: 'Storage', choice: 'JSON file', reason: 'No database needed.' }],
+  source: 'ollama:llama3.2:1b', fallback_reason: null, ...over,
+})
+
+export const generation = (over: Partial<Generation> = {}): Generation => ({
+  strategy: 'generated', requested: 'generated', fell_back_to_template: false,
+  validation: { status: 'passed', model: 'ollama:llama3.2:1b', model_calls: 4, files_checked: 3, consistency: 'passed', rejected_attempts: [], problems: [], tokens_per_second: 7.5 },
+  ...over,
+})
+
+export const models = (over: Partial<Models> = {}): Models => ({
+  ollama_reachable: true, free_ram_gb: 5.2, code_ready: true, code_message: 'llama3.2:1b is downloaded and enough memory is free.', config_error: null,
+  models: [
+    { role: 'planner', tag: 'llama3.2:1b', status: 'baseline', is_default: true, in_use: true, num_ctx: 2048, max_output_tokens: 900, min_free_ram_gb: 1.5, download_gb: 1.3, license_name: 'Llama 3.2 Community License', license_note: 'x', installed: true },
+    { role: 'code', tag: 'llama3.2:1b', status: 'baseline', is_default: true, in_use: true, num_ctx: 4096, max_output_tokens: 1500, min_free_ram_gb: 1.5, download_gb: 1.3, license_name: 'Llama 3.2 Community License', license_note: 'x', installed: true },
+    { role: 'code', tag: 'qwen2.5-coder:3b', status: 'candidate', is_default: false, in_use: false, num_ctx: 8192, max_output_tokens: 2000, min_free_ram_gb: 3.5, download_gb: 1.9, license_name: 'Qwen Research License', license_note: 'x', installed: false },
+  ], ...over,
 })
 
 export const checkpoint = (over: Partial<Checkpoint> = {}): Checkpoint => ({
@@ -133,14 +157,14 @@ export const checkpoint = (over: Partial<Checkpoint> = {}): Checkpoint => ({
   template: { key: 'calculator', title: 'Command-line calculator', kind: 'CLI', description: 'Python CLI' },
   fit: { status: 'fits', reason: 'The requirement names the project type.', evidence: ['Names the project type: calculator'], hints: [], supported: [], unsupported: [], badge: { label: 'Fits the requirement', tone: 'ok' } },
   planned_files: [{ path: 'calculator.py', covers: [2] }, { path: 'README.md', covers: [] }],
-  uncovered_steps: [], candidates: [], override: null,
+  uncovered_steps: [], candidates: [], override: null, generation: null,
   actions: { can_approve: true, can_reject: true, can_override: false, disabled_reason: null }, ...over,
 })
 
 export const job = (over: Partial<Job> = {}): Job => ({
   job_id: 'j1', kind: 'plan', state: 'succeeded', run_id: 'r1', instance_id: 'abc123def456', created_at: '2026-12-01T10:00:00',
   started_at: '2026-12-01T10:00:00', finished_at: '2026-12-01T10:00:02', duration_ms: 2000,
-  progress: { stage: 'finished', event_count: 3, last_event: { agent: 'Manager', action: 'Checkpoint A', status: 'waiting' }, steps: run().progress },
+  progress: { stage: 'finished', event_count: 3, last_event: { agent: 'Manager', action: 'Checkpoint A', status: 'waiting' }, steps: run().progress, generation: null },
   result: { run_status: 'awaiting_approval', ok: true, ai_generated: false, fallback_reason: null, files_count: null, warnings: [] }, error: null, ...over,
 })
 
