@@ -33,4 +33,4 @@ export const apiRun = async (page: Page, runId: string) => (await page.request.g
 
 /** A write request shaped like the page's own (the API refuses POSTs that carry no allowed Origin). */
 export const apiPost = (page: Page, path: string, data: unknown = {}) =>
-  page.request.post(path, { data, headers: { Origin: 'http://localhost:5173' } })
+  page.request.post(path, { data, headers: { Origin: `http://localhost:${process.env.AETHER_E2E_UI_PORT ?? 5173}` } })

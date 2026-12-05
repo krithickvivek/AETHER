@@ -100,8 +100,9 @@ test('refresh keeps state at every stage', async ({ page }) => {
   await expect(page.getByText(/The Developer generated \d+ files?\./)).toBeVisible()
 })
 
-test('two tabs see the same truth and a duplicate decision is refused cleanly', async ({ browser }) => {
-  const context = await browser.newContext({ baseURL: 'http://localhost:5173' })
+test('two tabs see the same truth and a duplicate decision is refused cleanly', async ({ browser, baseURL }) => {
+  // baseURL comes from the config (never hard-coded): a fixed address would reach whatever server owns that port.
+  const context = await browser.newContext({ baseURL })
   const a = await context.newPage()
   const b = await context.newPage()
   const runId = await createPlan(a, 'Build a command-line calculator that also supports square roots.')

@@ -9,7 +9,7 @@ const out = (name: string) => join(import.meta.dirname, '..', '..', 'docs', 'scr
 test('capture the demo flow', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   // Only the throw-away history is emptied, so the screenshots show just this flow.
-  expect((await page.request.delete('/api/v1/history', { headers: { Origin: 'http://localhost:5173' } })).status()).toBe(204)
+  expect((await page.request.delete('/api/v1/history', { headers: { Origin: `http://localhost:${process.env.AETHER_E2E_UI_PORT ?? 5173}` } })).status()).toBe(204)
   const runId = await createPlan(page, 'Build a command-line calculator in Python that adds, subtracts, multiplies and divides two numbers.')
   await page.screenshot({ path: out('02-plan'), fullPage: true })
   await page.goto(`/approvals/${runId}`)

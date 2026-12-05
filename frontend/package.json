@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "types": "openapi-typescript openapi.json -o src/api/schema.d.ts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:isolated": "node e2e/run-isolated.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
