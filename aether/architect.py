@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, field
 
 from aether.agents import Agent, AgentResult, Attempt
 from aether.context import DONE, FAILED, ProjectContext
-from aether.llm import LLMProvider, ProviderError
+from aether.llm import LLMProvider, ProviderError, ProviderTruncated
 from aether.models import Plan, TaskBrief
 from aether.workspace import WorkspaceError, check_relative_path
 
@@ -136,6 +136,8 @@ def spec_from_dict(data, source: str = "") -> ArchitectureSpec:
     paths = [f.path.replace("\\", "/") for f in files]
     if len(set(p.lower() for p in paths)) != len(paths):
         raise ArchitectureError("The file list names the same file more than once.")
+    if not any(p.lower().rsplit("/", 1)[-1] == "readme.md" for p in paths):
+        raise ArchitectureError("The file list must include README.md (the project's documentation).")
     if len(files) > MAX_ARCHITECTURE_FILES:
         raise ArchitectureError(f"The architecture lists {len(files)} files; use at most {MAX_ARCHITECTURE_FILES}.")
     for f in files:
@@ -267,7 +269,7 @@ def _extract_json(text: str):
 
 
 class LLMArchitect(Architect):
-    def __init__(self, provider: LLMProvider, attempts: int = 2, timeout: float = 180):
+    def __init__(self, provider: LLMProvider, attempts: int = 2, timeout: float | None = None):
         self.provider, self.attempts, self.timeout = provider, max(1, attempts), timeout
         self.name = provider.name
 
@@ -277,6 +279,9 @@ class LLMArchitect(Architect):
             try:
                 answer = self.provider.complete(SYSTEM_PROMPT, build_prompt(brief, plan, problem), max_tokens=1500,
                                                 json_mode=True, timeout=self.timeout)
+            except ProviderTruncated:
+                problem = "The answer was cut off. Use fewer files and shorter descriptions."
+                continue
             except ProviderError as error:
                 raise ArchitectureError(str(error)) from error   # an unreachable model is not fixed by asking again
             try:

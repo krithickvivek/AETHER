@@ -19,10 +19,11 @@ import re
 import sys
 import time
 from dataclasses import dataclass, field
+from typing import Callable
 
 from aether.architect import ArchitectureSpec
 from aether.context import FileRecord
-from aether.llm import LLMProvider, ProviderError
+from aether.llm import LLMProvider, ProviderError, ProviderTruncated, estimate_tokens
 from aether.models import TaskBrief
 from aether.workspace import MAX_FILE_BYTES, Workspace
 
@@ -210,41 +211,114 @@ def _order(paths: list[str]) -> list[str]:
     return sorted(paths, key=lambda p: (rank(p), paths.index(p)))
 
 
-def _file_prompt(brief: TaskBrief, spec: ArchitectureSpec, path: str, written: dict[str, str], problem: str) -> str:
+DEFAULT_PROMPT_BUDGET = 5000    # tokens, when the provider has no fixed context window
+FULL_FILE_CHARS = 2500          # a related file is shown in full only up to this size
+
+
+def signatures(content: str) -> str:
+    """The public outline of a Python file: classes with their method signatures, functions, and top-level constants.
+    Enough for another file to import from it correctly, at a fraction of the size. Unparseable code gives ''. """
+    try:
+        tree = ast.parse(content)
+    except SyntaxError:
+        return ""
+
+    def args(node) -> str:
+        try:
+            return ast.unparse(node.args)
+        except Exception:
+            return "..."
+
+    lines = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            lines.append(f"def {node.name}({args(node)})")
+        elif isinstance(node, ast.ClassDef):
+            lines.append(f"class {node.name}:")
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    lines.append(f"    def {item.name}({args(item)})")
+        elif isinstance(node, ast.Assign):
+            lines += [f"{t.id} = ..." for t in node.targets if isinstance(t, ast.Name)]
+    return "\n".join(lines)
+
+
+def related_paths(path: str, written: dict[str, str]) -> list[str]:
+    """Written files this one most likely depends on: for tests/test_x.py, the module x; otherwise none (outlines cover the rest)."""
+    stem = path.rsplit("/", 1)[-1][:-3] if path.endswith(".py") else ""
+    if stem.startswith("test_"):
+        target = stem[5:]
+        return [p for p in written if p.endswith(f"/{target}.py") or p == f"{target}.py"]
+    return []
+
+
+def _file_prompt(brief: TaskBrief, spec: ArchitectureSpec, path: str, written: dict[str, str], problem: str,
+                 budget_tokens: int = DEFAULT_PROMPT_BUDGET) -> str:
+    """The prompt for one file, kept inside `budget_tokens`. Always: requirement, architecture, the file list, the task
+    and any rejection reason. Then, as far as the budget allows: the full text of the file this one depends on, then
+    outlines (signatures only) of the other Python files already written. Raises GenerationError if even the always-part
+    does not fit, because truncating the task itself would silently produce a wrong file."""
     purpose = next(f.purpose for f in spec.files if f.path == path)
     listing = "\n".join(f"- {f.path}: {f.purpose}" for f in spec.files)
-    context = "".join(f"\n--- {p} ---\n{c[:3000]}\n" for p, c in written.items() if p.endswith((".py", ".json", ".sql")))
-    text = (
+    head = (
         f"Requirement: {brief.requirement}\nArchitecture: {spec.summary}\nStack: {', '.join(spec.stack)}\n"
         f"Modules: {', '.join(spec.modules)}\n"
         + (f"Entities: {json.dumps([e.__dict__ for e in spec.entities])}\n" if spec.entities else "")
         + (f"Endpoints: {json.dumps([e.__dict__ for e in spec.endpoints])}\n" if spec.endpoints else "")
-        + f"\nAll files of the project:\n{listing}\n\nFiles already written (import from them exactly as defined):{context or ' none yet'}\n"
-        f"\nWrite the file {path!r}: {purpose}.\n"
-        "Imports between project files must use the exact module paths from the file list. Tests use unittest.\n"
-    )
+        + f"\nAll files of the project:\n{listing}\n")
+    tail = (f"\nWrite the file {path!r}: {purpose}.\n"
+            "Imports between project files must use the exact module paths from the file list. Tests use unittest.\n")
     if problem:
-        text += f"\nYour previous version was rejected: {problem}\nWrite the corrected complete file."
-    return text
+        tail += f"\nYour previous version was rejected: {problem}\nWrite the corrected complete file."
+    if estimate_tokens(SYSTEM_PROMPT + head + tail) > budget_tokens:
+        raise GenerationError(f"The architecture is too large to describe to the model for {path} "
+                              f"(more than {budget_tokens} tokens before any existing code).")
+
+    related = related_paths(path, written)
+    full = "".join(f"\n--- {p} (full) ---\n{written[p][:FULL_FILE_CHARS]}\n" for p in related)
+    outlines = "".join(f"\n--- {p} (outline) ---\n{signatures(c)}\n" for p, c in written.items()
+                       if p.endswith(".py") and p not in related and signatures(c))
+    for context in (full + outlines, full, outlines, ""):
+        text = head + (f"\nFiles already written (import from them exactly as defined):{context}\n" if context else "") + tail
+        if estimate_tokens(SYSTEM_PROMPT + text) <= budget_tokens:
+            return text
+    return head + tail
+
+
+Progress = Callable[[dict], None]
 
 
 class GenerativeDeveloper:
     def __init__(self, provider: LLMProvider, attempts_per_file: int = 2, repair_rounds: int = 1,
-                 time_budget: float = 900, file_timeout: float = 180):
+                 time_budget: float = 900, file_timeout: float | None = None, on_progress: Progress | None = None):
         self.provider = provider
+        self.on_progress = on_progress
         self.attempts_per_file = max(1, attempts_per_file)
         self.repair_rounds = max(0, repair_rounds)
         self.time_budget = time_budget
         self.file_timeout = file_timeout
 
+    def _emit(self, **event) -> None:
+        if self.on_progress is not None:
+            try:
+                self.on_progress(event)
+            except Exception:   # progress reporting must never break generation
+                pass
+
     def _one_file(self, brief, spec, path, written, report, deadline, problem="") -> str:
         for _ in range(self.attempts_per_file):
             if time.monotonic() > deadline:
                 raise GenerationError(f"The time budget ran out while writing {path}.")
+            budget = self.provider.prompt_budget_tokens() or DEFAULT_PROMPT_BUDGET
             try:
                 report.model_calls += 1
-                answer = self.provider.complete(SYSTEM_PROMPT, _file_prompt(brief, spec, path, written, problem),
-                                                max_tokens=2500, timeout=self.file_timeout)
+                answer = self.provider.complete(SYSTEM_PROMPT, _file_prompt(brief, spec, path, written, problem, budget),
+                                                timeout=self.file_timeout)
+            except ProviderTruncated:
+                problem = "Your answer was cut off before the file was complete. Write a shorter, simpler version of the file."
+                report.attempts.append((path, problem))
+                self._emit(stage="retry", path=path, detail=problem)
+                continue
             except ProviderError as error:
                 raise GenerationError(f"The model failed while writing {path}: {error}") from error
             content = extract_code(answer)
@@ -253,14 +327,18 @@ class GenerativeDeveloper:
                 return content
             problem = " ".join(issues[:3])
             report.attempts.append((path, problem))
+            self._emit(stage="retry", path=path, detail=problem)
         raise GenerationError(f"{path} could not be generated acceptably: {problem}", [f"{path}: {problem}"])
 
     def generate(self, brief: TaskBrief, spec: ArchitectureSpec) -> GenerationReport:
         """All validated files, or GenerationError. Writes nothing."""
         report = GenerationReport(files={})
         deadline = time.monotonic() + self.time_budget
-        for path in _order(spec.file_paths()):
+        order = _order(spec.file_paths())
+        for number, path in enumerate(order, 1):
+            self._emit(stage="file", path=path, number=number, total=len(order), detail=f"Writing {path} ({number} of {len(order)})")
             report.files[path] = self._one_file(brief, spec, path, report.files, report, deadline)
+        self._emit(stage="checking", detail="Checking that the files fit together")
         for round_number in range(self.repair_rounds + 1):
             broken = check_consistency(report.files, spec.dependencies)
             if not broken:

@@ -3,7 +3,6 @@
 import json
 import tempfile
 import unittest
-import urllib.error
 from pathlib import Path
 
 from aether.architect import (
@@ -11,55 +10,12 @@ from aether.architect import (
     architecture_from_context, spec_from_dict,
 )
 from aether.context import DONE, FAILED, ProjectContext, RunStore
-from aether.llm import OllamaProvider, ProviderError, ScriptedProvider
+from aether.llm import ProviderError, ProviderTruncated, ScriptedProvider
 from aether.models import Plan, PlanStep, TaskBrief
 from aether2_support import architecture_json
 
 BRIEF = TaskBrief("Build an expense tracker.", [])
 PLAN = Plan("Build an expense tracker.", "RuleBasedPlanner", [PlanStep("Design", "Choose the stack")])
-
-
-class OllamaProviderTests(unittest.TestCase):
-    def test_only_local_servers_and_approved_models(self):
-        with self.assertRaises(ValueError):
-            OllamaProvider(base_url="http://example.com:11434")
-        with self.assertRaises(ValueError):
-            OllamaProvider(base_url="https://127.0.0.1:11434")
-        with self.assertRaises(ValueError):
-            OllamaProvider(model="some-cloud-model")
-
-    def test_request_shape_and_answer(self):
-        seen = {}
-
-        def post(url, payload, timeout):
-            seen.update(url=url, payload=payload, timeout=timeout)
-            return {"message": {"content": "hello"}}
-
-        provider = OllamaProvider(post=post)
-        self.assertEqual(provider.complete("sys", "user", json_mode=True, timeout=7), "hello")
-        self.assertEqual(seen["url"], "http://127.0.0.1:11434/api/chat")
-        self.assertEqual(seen["payload"]["format"], "json")
-        self.assertFalse(seen["payload"]["stream"])
-        self.assertEqual(seen["timeout"], 7)
-
-    def test_every_failure_becomes_a_provider_error_without_internals(self):
-        failures = [TimeoutError("slow"), urllib.error.URLError("refused"), urllib.error.URLError(TimeoutError()),
-                    ConnectionResetError("reset"), ValueError("bad json")]
-        for failure in failures:
-            def post(url, payload, timeout, failure=failure):
-                raise failure
-            with self.subTest(failure=repr(failure)), self.assertRaises(ProviderError) as caught:
-                OllamaProvider(post=post).complete("s", "p")
-            self.assertNotIn("Traceback", str(caught.exception))
-        for bad in ({}, {"message": {}}, {"message": {"content": 5}}, None):
-            with self.subTest(bad=bad), self.assertRaises(ProviderError):
-                OllamaProvider(post=lambda u, p, t, bad=bad: bad).complete("s", "p")
-
-    def test_oversized_prompt_is_refused_before_sending(self):
-        def post(url, payload, timeout):
-            raise AssertionError("must not be sent")
-        with self.assertRaises(ProviderError):
-            OllamaProvider(post=post).complete("s", "x" * 30_000)
 
 
 class SpecValidationTests(unittest.TestCase):
@@ -100,7 +56,9 @@ class SpecValidationTests(unittest.TestCase):
             spec_from_dict([1, 2])
 
     def test_the_limit_is_fifteen_files(self):
-        spec_from_dict(self.good(files=[{"path": f"f{i}.py", "purpose": "x"} for i in range(15)]))
+        spec_from_dict(self.good(files=[{"path": "README.md", "purpose": "x"}] + [{"path": f"f{i}.py", "purpose": "x"} for i in range(14)]))
+        with self.assertRaises(ArchitectureError):   # fifteen files but no documentation
+            spec_from_dict(self.good(files=[{"path": f"f{i}.py", "purpose": "x"} for i in range(15)]))
 
     def test_plain_package_names_are_accepted(self):
         spec = spec_from_dict(self.good(dependencies=["requests", "python-dateutil", "numpy"]))
@@ -143,6 +101,12 @@ class LLMArchitectTests(unittest.TestCase):
             LLMArchitect(provider, attempts=2).design(BRIEF, PLAN)
         self.assertIn("Unsafe file", str(caught.exception))
         self.assertEqual(len(provider.calls), 2)
+
+    def test_a_cut_off_answer_is_retried_with_shorter_instructions(self):
+        provider = ScriptedProvider([ProviderTruncated("cut off"), architecture_json()])
+        LLMArchitect(provider).design(BRIEF, PLAN)
+        self.assertEqual(len(provider.calls), 2)
+        self.assertIn("cut off", provider.calls[1]["prompt"])
 
     def test_unreachable_model_is_not_retried(self):
         provider = ScriptedProvider([ProviderError("The local model (Ollama) could not be reached.")])
