@@ -217,13 +217,32 @@ ollama pull llama3.2:1b
 - **Automatic fallback:** if Ollama is not running, the model is missing, the answer takes longer than 5 minutes, is cut off, or fails the checks, AETHER uses the rule-based planner instead and shows the reason.
 - AI-written steps are labelled *Local AI*. A small model can produce plans that pass the checks but are still incomplete or wrong, so review them before relying on them.
 
+## AETHER 2.0 foundation: general-purpose generation (Python API only, not in the web app yet)
+
+Mission 1 of AETHER 2.0 added the pieces that remove the dependency on the three fixed templates. They are real, tested
+code, but **the web app and the HTTP API do not use them yet**: they are reachable from Python through
+`aether.orchestration.build_project_agents`. Nothing about the existing templates, approval flow, API or React UI changed.
+
+- `aether/llm.py`: model provider interface; `OllamaProvider` talks to localhost only and to approved models only.
+- `aether/architect.py`: the Architect Agent. Produces a validated, machine-readable architecture (file list with purposes,
+  modules, entities, endpoints, dependencies, decisions), stored in the run's notes so it is on record before Checkpoint A.
+- `aether/codegen.py` and `AdaptiveDeveloperAgent` in `aether/developer.py`: when no template fits, generate each file from
+  the architecture, check every file (syntax, forbidden calls, imports that must resolve), retry with the reason, and write
+  **nothing** unless the whole project passes. A fitting template is still preferred and is byte-identical to before.
+- `aether/orchestration.py`: `RetryingAgent` and `build_project_agents` (`AETHER_GENERATION=off` by default, or `ollama`).
+- Generated code is never run on this computer. Running generated tests needs a container sandbox, which is not built yet.
+
+Honest status: with the real local model (`llama3.2:1b`) generation fails safely (see `AETHER_MISSION_1_REPORT.md`); a
+code-capable model is needed. Design and the plan for the other agents: `docs/AETHER_2_ARCHITECTURE_AUDIT.md`,
+`docs/AETHER_2_AGENT_CONTRACTS.md`.
+
 ## Run the tests
 
 ```bash
 python -m unittest discover -s tests -v
 ```
 
-The suite has 917 tests (370 of them in `test_api_*.py` for the web API, and 29 in `test_g1_integration.py`, which also starts real API servers on free local ports; both need `requirements-api.txt`) and takes about two to six minutes depending on the machine (the last measured run took 224 seconds).
+The suite has 960 tests (370 of them in `test_api_*.py` for the web API, and 29 in `test_g1_integration.py`, which also starts real API servers on free local ports; both need `requirements-api.txt`) and takes about two to six minutes depending on the machine (the last measured run took 224 seconds).
 
 - The React interface has its own suite (`cd frontend && npm test`, 66 tests, run without a browser; see the React section), plus 11 real-browser tests (`npm run e2e`).
 - The web interface is tested without a browser using Streamlit's `AppTest`. Those tests are skipped if Streamlit is not installed.

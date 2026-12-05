@@ -19,6 +19,21 @@ class WorkspaceError(ValueError):
     """A file operation was refused because it is unsafe or over a limit."""
 
 
+def check_relative_path(relative: str) -> PurePosixPath:
+    """Validate a project-relative path without touching the disk (so a plan can be checked before anything is written).
+    Raises WorkspaceError for absolute, climbing, empty, NUL-containing or disallowed-type paths."""
+    if not isinstance(relative, str) or not relative.strip() or "\0" in relative:
+        raise WorkspaceError("A file path must be a non-empty relative path.")
+    windows, posix = PureWindowsPath(relative), PurePosixPath(relative.replace("\\", "/"))
+    if windows.is_absolute() or windows.drive or windows.root or posix.is_absolute():
+        raise WorkspaceError(f"Absolute paths are not allowed: {relative!r}.")
+    if ".." in posix.parts:
+        raise WorkspaceError(f"Paths may not climb out of the project folder: {relative!r}.")
+    if posix.suffix.lower() not in ALLOWED_SUFFIXES:
+        raise WorkspaceError(f"File type {posix.suffix or '(none)'!r} is not allowed: {relative!r}.")
+    return posix
+
+
 class Workspace:
     def __init__(self, root: Path):
         root.mkdir(parents=True, exist_ok=True)
@@ -26,15 +41,7 @@ class Workspace:
 
     def resolve(self, relative: str) -> Path:
         """The real path for a project-relative path, or WorkspaceError if it is not safe."""
-        if not isinstance(relative, str) or not relative.strip() or "\0" in relative:
-            raise WorkspaceError("A file path must be a non-empty relative path.")
-        windows, posix = PureWindowsPath(relative), PurePosixPath(relative.replace("\\", "/"))
-        if windows.is_absolute() or windows.drive or windows.root or posix.is_absolute():
-            raise WorkspaceError(f"Absolute paths are not allowed: {relative!r}.")
-        if ".." in posix.parts:
-            raise WorkspaceError(f"Paths may not climb out of the project folder: {relative!r}.")
-        if posix.suffix.lower() not in ALLOWED_SUFFIXES:
-            raise WorkspaceError(f"File type {posix.suffix or '(none)'!r} is not allowed: {relative!r}.")
+        posix = check_relative_path(relative)
         target = (self.root / posix).resolve()  # also follows any links
         if not target.is_relative_to(self.root):
             raise WorkspaceError(f"Path resolves outside the project folder: {relative!r}.")

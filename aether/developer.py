@@ -7,7 +7,10 @@ checksum and the plan steps it carries out. It does not run any generated code.
 
 from dataclasses import dataclass
 
-from aether.agents import Agent, AgentResult
+from aether.agents import Agent, AgentResult, Attempt
+from aether.architect import architecture_from_context
+from aether.codegen import GenerationError, GenerativeDeveloper
+from aether.llm import LLMProvider
 from aether.context import APPROVED, DONE, FAILED, ProjectContext, RunStore
 from aether.templates import TEMPLATES, ProjectTemplate, TemplateChoice, choose_template, map_coverage
 from aether.workspace import Workspace, WorkspaceError
@@ -98,3 +101,62 @@ class DeveloperAgent(Agent):
             notes["developer_uncovered_steps"] = ", ".join(map(str, plan_preview.uncovered_steps))
             detail += f"; plan steps without a file: {notes['developer_uncovered_steps']}"
         return AgentResult(DONE, detail, updates={"files": records, "project_type": template.key}, notes=notes)
+
+
+class AdaptiveDeveloperAgent(DeveloperAgent):
+    """The Developer with two strategies, chosen per run and recorded in the run's notes:
+
+      1. "template"   a tested template clearly fits (or the user explicitly overrode at Checkpoint A): exactly the
+                      behaviour of DeveloperAgent, unchanged.
+      2. "generated"  no template fits, the run has a validated architecture and a model is configured: the files named
+                      by that architecture are written by GenerativeDeveloper, validated, and only then saved.
+
+    With neither, it fails exactly as DeveloperAgent does ("Unsupported requirement"). The decision to use generation
+    is never made silently: it is in the event detail and in notes["developer_strategy"], and the architecture it follows
+    was on record before Checkpoint A."""
+
+    def __init__(self, store: RunStore | None = None, provider: LLMProvider | None = None,
+                 generator: GenerativeDeveloper | None = None):
+        super().__init__(store)
+        self.generator = generator or (GenerativeDeveloper(provider) if provider else None)
+
+    def _strategy(self, context: ProjectContext):
+        if preview(context, approved_override(context)).template is not None:
+            return "template"
+        if self.generator is not None and architecture_from_context(context) is not None:
+            return "generated"
+        return "template"   # DeveloperAgent reports the unsupported requirement
+
+    def preview(self, context: ProjectContext) -> str:
+        if self._strategy(context) == "generated":
+            spec = architecture_from_context(context)
+            return f"Generated from the {spec.app_type.replace('_', ' ')} architecture: {len(spec.files)} files planned"
+        return super().preview(context)
+
+    def run(self, context: ProjectContext) -> AgentResult:
+        if context.brief is None or context.plan is None:
+            return AgentResult(FAILED, "There is no approved plan to build from.")
+        if self._strategy(context) == "template":
+            result = super().run(context)
+            result.notes.setdefault("developer_strategy", "template")
+            return result
+
+        spec = architecture_from_context(context)
+        try:
+            report = self.generator.generate(context.brief, spec)
+        except GenerationError as error:
+            return AgentResult(FAILED, f"Generation failed; no files were written. {error}",
+                               notes={"developer_strategy": "generated", "developer_problems": " | ".join(error.problems)[:1500]})
+        workspace = Workspace(self.store.workspace_dir(context.run_id))
+        try:
+            records = self.generator.write(workspace, report.files, self.name)
+        except (WorkspaceError, OSError) as error:
+            return AgentResult(FAILED, f"Could not write project files: {error}",
+                               notes={"developer_strategy": "generated"})
+        result = AgentResult(
+            DONE, f"{len(records)} files generated from the architecture by {self.generator.provider.name} "
+                  f"({sum(r.size for r in records):,} bytes, {report.model_calls} model calls)",
+            updates={"files": records, "project_type": "generated"},
+            notes={"developer_strategy": "generated", "developer_template": f"Generated: {spec.summary}"})
+        result.attempts = [Attempt(f"Write {path}", FAILED, f"Rejected and retried: {why}") for path, why in report.attempts]
+        return result
