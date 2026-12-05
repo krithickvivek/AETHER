@@ -1,25 +1,23 @@
 ================================================================================
 AETHER DEVELOPMENT LOG  (REFRESHED EVERY TASK: previous content is replaced)
 ================================================================================
-Rule (owner): overwrite this file after every task with only the latest results. Earlier records are in git history
-(for example the 014.7 record at commit 700d100). Never include secrets.
+Rule (owner): overwrite this file after every task with only the latest results. Earlier records are in git history.
+Never include secrets.
 
 Last updated: 2026-12-05
-Current task: OVERNIGHT MISSION 3 - real-browser validation, Ollama evaluation, hardening
-Branch: feature/aether-overnight-mission-3 (not pushed). Full details: AETHER_OVERNIGHT_REPORT_3.md
+Current task: AETHER 2.0 MISSION 1 - general-purpose engineering foundation
+Branch: feature/aether-2-mission-1 (not pushed). Report: AETHER_MISSION_1_REPORT.md. Audit: docs/AETHER_2_ARCHITECTURE_AUDIT.md
 
-Implemented and verified:
-  * Playwright (@playwright/test, project-local) with the installed Chrome. frontend/playwright.config.ts, frontend/e2e/.
-  * 11 real-browser tests (workflow, rejection, refresh, two tabs, duplicate decisions, invalid ids, clear history, phone/tablet layout).
-  * Fixed: double-click on "Generate plan" created two runs (PlanningPage.tsx synchronous guard).
-  * Fixed: phone overflow (Planning/History inline grid columns; .stack auto track) in base.css.
-  * Vitest now excludes e2e/. New backend test tests/test_planner_malformed_output.py.
-  * docs/demo-guide.md, README.md updated; real screenshots in docs/screenshots/.
+Implemented (opt-in, Python API only; web app/API unchanged):
+  aether/llm.py (providers), aether/architect.py (Architect agent), aether/codegen.py (validated generation),
+  AdaptiveDeveloperAgent in aether/developer.py, aether/orchestration.py (RetryingAgent, build_project_agents),
+  workspace.check_relative_path extracted. 43 new tests (tests/test_aether2_*.py).
+Designed only: Reviewer, Tester, Documentation, Dataset Intelligence, ML Planning, Experimentation, Model Evaluation,
+  Verification, Engineering Report (docs/AETHER_2_AGENT_CONTRACTS.md).
 
-Tests run (exact): python -m unittest discover -s tests -> Ran 917 tests, OK. cd frontend: npm test -> 9 files, 66 tests passed;
-npx tsc -b clean; npm run lint clean; npm run build OK; npx playwright test -> 11 passed (1 skipped screenshots unless AETHER_SCREENSHOTS=1).
+Tests (exact): python -m unittest discover -s tests -> Ran 960 tests, OK. frontend npm test 66 passed; tsc and lint clean.
+Playwright NOT re-run: the owner's own dev servers use ports 8765 and 5173 and the e2e config refuses to attach.
 
-Ollama (llama3.2:1b): 4 requirements, 1 valid AI plan, 3 rule-based fallbacks with recorded reasons.
-Known limits: Reviewer/Tester/Documentation agents not built (not started on purpose); one unexplained intermittent
-e2e failure seen once in ~8 full runs (navigation heading, not reproduced); AI plan quality is generic.
-Next: see report section P.
+Real model result: llama3.2:1b failed to generate valid code (syntax error); pipeline failed safely, 0 files written.
+Known limits: no sandbox (no Docker), generated code never run; generation not exposed in web app; only llama3.2:1b allowed.
+Next: owner decides on a code-capable local model; surface architecture at the checkpoint; Reviewer; sandbox + Tester.
