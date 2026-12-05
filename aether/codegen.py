@@ -32,9 +32,11 @@ from aether.workspace import MAX_FILE_BYTES, Workspace
 # would reject legitimate projects; this list can only grow.)
 FORBIDDEN_CALLS = {
     "eval", "exec", "__import__", "os.system", "os.popen", "os.remove", "os.unlink", "os.rmdir", "os.removedirs",
-    "shutil.rmtree", "ctypes.CDLL", "ctypes.WinDLL",
+    "shutil.rmtree", "ctypes.CDLL", "ctypes.WinDLL", "compile", "importlib.import_module", "importlib.__import__",
 }
-FORBIDDEN_MODULES = {"subprocess", "ctypes", "pty"}
+# importlib, builtins, pickle and marshal are only ever needed to reach what the lists above forbid by another route.
+# This is defence in depth, not a security boundary: generated code is never run on this computer (see docs).
+FORBIDDEN_MODULES = {"subprocess", "ctypes", "pty", "importlib", "builtins", "pickle", "marshal"}
 # Projects are standard-library only unless the architecture lists dependencies; anything else is a hallucinated package.
 _STDLIB = set(sys.stdlib_module_names)
 

@@ -114,9 +114,11 @@ def configured_profile(role: str, environ: dict | None = None) -> ModelProfile:
     prefix = f"AETHER_{role.upper()}_"
     tag = (env.get(prefix + "MODEL") or "").strip()
     profile = get_profile(tag, role) if tag else default_profile(role)
+    num_ctx = int(_bounded(env, prefix + "NUM_CTX", 1024, 32768, profile.num_ctx))
     return replace(
         profile,
-        num_ctx=int(_bounded(env, prefix + "NUM_CTX", 1024, 32768, profile.num_ctx)),
-        max_output_tokens=int(_bounded(env, prefix + "MAX_OUTPUT", 128, 8192, profile.max_output_tokens)),
+        num_ctx=num_ctx,
+        # An answer may use at most half the window, so lowering the context alone can never leave no room for a prompt.
+        max_output_tokens=min(int(_bounded(env, prefix + "MAX_OUTPUT", 128, 8192, profile.max_output_tokens)), num_ctx // 2),
         total_timeout=_bounded(env, prefix + "TIMEOUT", 10, 3600, profile.total_timeout),
         idle_timeout=_bounded(env, prefix + "IDLE_TIMEOUT", 10, 1800, profile.idle_timeout))

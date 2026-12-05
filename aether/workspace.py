@@ -6,6 +6,7 @@ and too many files. Nothing here runs code.
 """
 
 import hashlib
+import unicodedata
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from aether.context import FileRecord
@@ -31,7 +32,30 @@ def check_relative_path(relative: str) -> PurePosixPath:
         raise WorkspaceError(f"Paths may not climb out of the project folder: {relative!r}.")
     if posix.suffix.lower() not in ALLOWED_SUFFIXES:
         raise WorkspaceError(f"File type {posix.suffix or '(none)'!r} is not allowed: {relative!r}.")
+    _check_names(relative, posix)
     return posix
+
+
+# Windows treats these names (with any extension) as devices: writing "con.py" or "nul.txt" would not create a file.
+_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{n}" for n in range(1, 10)), *(f"LPT{n}" for n in range(1, 10))}
+MAX_COMPONENT_CHARS, MAX_PATH_CHARS, MAX_DEPTH = 100, 200, 10
+
+
+def _check_names(relative: str, posix: PurePosixPath) -> None:
+    """Names that are legal text but unsafe or misleading as file names: invisible or direction-changing characters,
+    Windows device names, alternate data streams, trailing dots or spaces, a .git folder, and paths too long to write
+    (which would fail halfway through writing a project, after earlier files were already saved)."""
+    if any(unicodedata.category(ch) in ("Cc", "Cf", "Cs", "Co") for ch in relative):
+        raise WorkspaceError(f"Control or invisible characters are not allowed in a path: {relative!r}.")
+    if len(relative) > MAX_PATH_CHARS or len(posix.parts) > MAX_DEPTH or any(len(part) > MAX_COMPONENT_CHARS for part in posix.parts):
+        raise WorkspaceError(f"The path is too long or too deep: {relative[:60]!r}.")
+    for part in posix.parts:
+        if part.split(".")[0].strip().upper() in _RESERVED:
+            raise WorkspaceError(f"{part!r} is a reserved device name on Windows: {relative!r}.")
+        if ":" in part or part.endswith((".", " ")):
+            raise WorkspaceError(f"A path part may not contain ':' or end with a dot or space: {relative!r}.")
+        if part.lower() == ".git":
+            raise WorkspaceError(f"A .git folder is not allowed: {relative!r}.")
 
 
 class Workspace:
