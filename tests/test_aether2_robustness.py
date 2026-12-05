@@ -338,6 +338,48 @@ class UnsafeContent(unittest.TestCase):
                      "app/console.py", "app/connector.py"):
             check_relative_path(path)                                           # similar-looking but fine names stay allowed
 
+    def test_each_path_rule_is_tested_on_its_own(self):
+        """The rules overlap (for example '..' also ends in a dot), so these names trigger exactly one rule each."""
+        for path in ("a./x.py", "a /x.py", "dir:name/x.py"):                     # only the dot/space/colon rule
+            with self.subTest(path=path), self.assertRaises(WorkspaceError):
+                check_relative_path(path)
+
+    def test_climbing_is_refused_by_the_check_and_again_when_the_path_is_resolved(self):
+        import tempfile
+        from pathlib import Path
+        from aether.workspace import Workspace
+        with tempfile.TemporaryDirectory() as folder:
+            workspace = Workspace(Path(folder) / "project")
+            for path in ("../x.py", "a/../../x.py", "..\\x.py"):
+                with self.subTest(path=path), self.assertRaises(WorkspaceError):
+                    workspace.write_text(path, "x = 1\n", author="test")
+            self.assertEqual(list(Path(folder).iterdir()), [Path(folder) / "project"])   # nothing escaped
+
+    def test_a_link_or_junction_pointing_outside_the_project_cannot_be_written_through(self):
+        """The only protection against a folder that LOOKS inside the project but is a link out of it: the resolved path
+        must still be inside. (Created with a symlink, or a directory junction on Windows; skipped if neither can be made.)"""
+        import os
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        from aether.workspace import Workspace
+        with tempfile.TemporaryDirectory() as folder:
+            root, outside = Path(folder) / "project", Path(folder) / "outside"
+            outside.mkdir()
+            workspace = Workspace(root)
+            link = root / "linked"
+            try:
+                os.symlink(outside, link, target_is_directory=True)
+            except OSError:
+                if os.name != "nt":
+                    self.skipTest("cannot create a symlink here")
+                subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(outside)], capture_output=True)
+            if not link.exists():
+                self.skipTest("cannot create a link or junction here")
+            with self.assertRaises(WorkspaceError):
+                workspace.write_text("linked/evil.py", "x = 1\n", author="test")
+            self.assertEqual(list(outside.iterdir()), [])                             # nothing was written outside
+
     def test_an_architecture_naming_a_reserved_file_is_rejected(self):
         data = json.loads(architecture_json(file_map={**EXPENSE_FILES, "nul.txt": "x"}))
         with self.assertRaises(ArchitectureError):

@@ -126,6 +126,12 @@ class DevelopmentModeTests(ApiTestCase):
         self.assertEqual(self.client.get(HEALTH, headers={"Host": f"127.0.0.1:{DEV_PORT}"}).status_code, 200)
         self.assertEqual(self.client.get(HEALTH, headers={"Origin": f"http://localhost:{DEV_PORT}"}).status_code, 200)
 
+    def test_the_accepted_ui_port_can_be_moved_so_browser_tests_run_beside_a_developers_own_servers(self):
+        client = TestClient(create_app(SecuritySettings(port=18765, dev=True, dev_port=15173)), base_url="http://localhost:18765")
+        self.assertEqual(client.get(HEALTH, headers={"Origin": "http://localhost:15173"}).status_code, 200)
+        self.assertEqual(client.get(HEALTH, headers={"Origin": f"http://localhost:{DEV_PORT}"}).status_code, 403)
+        self.assertEqual(client.get(HEALTH, headers={"Host": f"localhost:{DEV_PORT}"}).status_code, 403)
+
     def test_other_ports_and_hosts_are_still_refused_in_development(self):
         for host in ("localhost:5174", "localhost:3000", "localhost:8000", "evil.example:5173"):
             with self.subTest(host=host):
