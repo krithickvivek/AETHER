@@ -1,5 +1,5 @@
 import { ArrowRight, Download, Sparkles } from 'lucide-react'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../../api/client'
 import { useConfig, useCreateRun, useJob, useOllamaStatus, useRun } from '../../api/hooks'
@@ -47,6 +47,8 @@ function Composer() {
   const create = useCreateRun()
   const [requirement, setRequirement] = useState(loadDraft)
   const [planner, setPlanner] = useState<string | null>(null)
+  // A second click can arrive before React has re-rendered the disabled button, so guard synchronously too.
+  const submitting = useRef(false)
   const chosen = planner ?? config.data?.default_planner ?? 'rule'
   const ollama = useOllamaStatus(chosen === 'ollama')
   const max = config.data?.limits.requirement_max_chars ?? 2000
@@ -60,10 +62,12 @@ function Composer() {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    if (invalid || writesOff) return
+    if (invalid || writesOff || submitting.current) return
+    submitting.current = true
     create.mutate(
       { requirement: requirement.trim(), planner: chosen as 'rule' | 'ollama' },
       {
+        onSettled: () => { submitting.current = false },
         onSuccess: (accepted) => {
           tracker.track({ jobId: accepted.job_id, kind: 'plan', runId: accepted.run_id, label: truncate(requirement, 48) })
           navigate(accepted.run_id ? `/planning/${accepted.run_id}?job=${accepted.job_id}` : `/planning?job=${accepted.job_id}`)
@@ -188,7 +192,7 @@ export function PlanningPage() {
   return (
     <div className="stack" style={{ gap: 28 }}>
       <PageHead title="Planning" subtitle="The Manager reads your requirement, the Planner turns it into a phased plan, and the run stops at a checkpoint for your decision." />
-      <div className="grid-split" style={{ gridTemplateColumns: 'minmax(0, 420px) minmax(0, 1fr)' }}>
+      <div className="grid-split is-wide">
         <Panel title="Requirement"><Composer /></Panel>
         <Result runId={runId} jobId={search.get('job')} />
       </div>

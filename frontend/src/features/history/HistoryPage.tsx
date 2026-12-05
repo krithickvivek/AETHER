@@ -97,7 +97,7 @@ export function HistoryPage() {
       {history.isPending ? <Panel><LoadingBlock rows={6} /></Panel> : entries.length === 0 && history.data ? (
         <Panel><EmptyState title="The history is empty" action={<Link className="btn btn-primary btn-sm" to="/planning">Create a plan</Link>}>Plans you create are saved here.</EmptyState></Panel>
       ) : (
-        <div className={selected ? 'grid-split' : undefined} style={selected ? { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' } : undefined}>
+        <div className={selected ? 'grid-split is-halves' : undefined}>
           <Panel title={`${plural(shown.length, 'plan')}${filter !== 'all' ? ` · ${labelOf(filter)}` : ''}`} flush
             actions={statuses.length > 1 ? (
               <select className="select" aria-label="Filter by status" style={{ width: 'auto', padding: '4px 30px 4px 10px' }} value={filter} onChange={(event) => setFilter(event.target.value)}>

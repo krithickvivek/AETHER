@@ -24,5 +24,6 @@ export default defineConfig({
     globals: true,
     css: false,
     restoreMocks: true,
+    exclude: ['e2e/**', 'node_modules/**', 'dist/**'], // Playwright specs run with npm run e2e
   },
 })

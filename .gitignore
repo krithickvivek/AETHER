@@ -44,3 +44,6 @@ Thumbs.db
 node_modules/
 frontend/node_modules/
 frontend/dist/
+# Playwright output
+frontend/e2e/.results/
+frontend/playwright-report/
