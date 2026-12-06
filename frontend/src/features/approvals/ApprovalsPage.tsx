@@ -54,7 +54,7 @@ function Fit({ checkpoint }: { checkpoint: Checkpoint }) {
       {fit ? (
         <>
           <p className="muted">{fit.reason}</p>
-          {fit.evidence.length > 0 ? <ul className="muted" style={{ display: 'grid', gap: 2 }}>{fit.evidence.map((line) => <li key={line}>· {line}</li>)}</ul> : null}
+          {fit.evidence.length > 0 ? <div className="features" aria-label="What matched"><span className="label" style={{ alignSelf: 'center', marginRight: 4 }}>Matched on</span>{fit.evidence.map((line) => <span className="tag" key={line}>{line}</span>)}</div> : null}
           {fit.supported.length > 0 || fit.unsupported.length > 0 ? (
             <div className="features">
               {fit.supported.map((f) => <span className="tag tag-accent" key={f.key}>{f.label}</span>)}
@@ -169,7 +169,7 @@ function Review({ run }: { run: Run }) {
       </details>
 
       {!decided || resume ? (
-        <Panel title={resume ? 'Resume' : 'Your decision'}>
+        <Panel title={resume ? 'Resume' : 'Your decision'} className={decided ? '' : 'panel-decision'}>
           <div className="stack">
             {resume ? <Banner tone="info" title="The approval is already recorded.">The Developer did not finish (for example the server stopped). Resuming continues without recording a second approval.</Banner> : null}
             {!resume ? (

@@ -58,9 +58,17 @@ the API reports (nothing is invented). Animation (breathing dot, spinning loader
   the 3.4:1 indicator colour instead of its text colour).
 * Disabled text is exempt from WCAG but is kept weaker than active text (tested). Focus uses `--color-focus`, 2 px outline.
 
+## Surface hierarchy (refinement phase)
+Four steps, in both themes: **page** (`--bg`) < **card** (`--surface`, 1 px `--line-strong` border, 7 px radius) < **raised row,
+hover, selected** (`--surface-2`) < **overlay** (`--surface-3`). The sidebar is `--bg-side`. Inputs and code sit in a recessed
+well (`--bg-inset` = the page colour) inside a card. Every `<Panel>` is a card; flush panels give their rows a 20 px gutter and
+list rows run edge to edge inside it, so separators and hover meet the card border (the earlier rows overhung the column by
+12 px). Cards the user must act on get a status-coloured left bar: the dashboard "Needs you" banner and the undecided
+approval (`.panel-decision`). Dashboard quick actions are bordered link cards, the summary is one four-cell card.
+
 ## Adding a component
 Use only tokens: surfaces `var(--surface)`, `var(--surface-2)`; text `var(--text)`, `var(--text-2)`, `var(--text-3)`; borders
-`var(--line)` or `var(--line-control)` for controls; accent `var(--accent)` / `var(--accent-text)`; status via
+`var(--line)` (inside a card), `var(--line-strong)` (card edge) or `var(--line-control)` for controls; accent `var(--accent)` / `var(--accent-text)`; status via
 `<StatusChip>` / `<ToneStatus>` or `tone-*` classes and `--s-text`, `--s-bg`, `--s-border`, `--s-ind`. Never write `#...` or
 `rgb()`. If you need a new colour role, add it to both theme blocks in `tokens.css` and to the contrast test.
 

@@ -22,7 +22,7 @@ function Detail({ run, jobParam }: { run: Run; jobParam: string | null }) {
     <div className="stack">
       <Panel>
         <div className="stack" style={{ gap: 12 }}>
-          <div className="spread"><h2 style={{ fontSize: 16 }}>{truncate(run.requirement, 150)}</h2><StatusChip status={run.approval_pending_resume && !run.active_job ? 'awaiting_approval' : run.status} label={run.approval_pending_resume && !run.active_job ? 'Approved, not finished' : undefined} /></div>
+          <div className="spread"><h2 style={{ fontSize: 16 }}>{truncate(run.requirement, 150)}</h2><StatusChip status={run.approval_pending_resume && !run.active_job ? 'awaiting_approval' : run.status} label={run.approval_pending_resume && !run.active_job ? 'Approved, not finished' : undefined} variant="tonal" /></div>
           <ProgressStrip steps={run.progress} />
           <span className="faint mono">run {runId} · started {formatRelative(run.started_at)}</span>
         </div>
@@ -59,7 +59,7 @@ function Detail({ run, jobParam }: { run: Run; jobParam: string | null }) {
                 ))}
               </tbody>
             </table>
-            <div className="faint" style={{ padding: '10px 20px' }}>{formatBytes(total)} in total{run.workspace ? ` · ${run.workspace.display_path}` : ''}</div>
+            <div className="faint" style={{ padding: '10px 20px', margin: '0 -20px' }}>{formatBytes(total)} in total{run.workspace ? ` · ${run.workspace.display_path}` : ''}</div>
           </div>
         )}
       </Panel>

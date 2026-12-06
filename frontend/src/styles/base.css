@@ -78,15 +78,15 @@ button { font: inherit; color: inherit; }
 
 .page { width: 100%; max-width: 1280px; padding: 44px 56px 96px; margin: 0 auto; animation: page-in 260ms var(--ease) both; }
 @keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 36px; flex-wrap: wrap; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 4px; flex-wrap: wrap; }
 .page-head p { color: var(--text-2); margin-top: 8px; max-width: 62ch; font-size: 15px; }
 .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-.grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
-.grid-split { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 32px; align-items: start; }
+.grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
+.grid-split { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 24px; align-items: start; }
 .grid-split.is-wide { grid-template-columns: minmax(0, 420px) minmax(0, 1fr); }
 .grid-split.is-halves { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
 .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .spread { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .muted { color: var(--text-2); }

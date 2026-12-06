@@ -92,7 +92,7 @@ export function DashboardPage() {
   const busy = activeJobs.length > 0 || running.length > 0
 
   return (
-    <div className="stack" style={{ gap: 32 }}>
+    <div className="stack" style={{ gap: 24 }}>
       <PageHead
         title="Dashboard"
         subtitle="What AETHER is doing now, what needs your decision, and what it has built."
@@ -100,7 +100,7 @@ export function DashboardPage() {
 
       {query.isError ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} title="Could not load your runs." /> : null}
 
-      <div className="now" role="status" aria-label="Current activity">
+      <div className={`now ${busy ? 'tone-active' : pending.length > 0 ? 'tone-wait' : 'tone-idle'}`} role="status" aria-label="Current activity">
         {query.isPending ? <span className="faint">Checking activity…</span> : busy ? (
           <>
             <div className="now-text">
@@ -185,7 +185,7 @@ export function DashboardPage() {
                 ))}
               </div>
             )}
-            <div className="faint" style={{ padding: '8px 20px 14px', fontSize: 12 }}>
+            <div className="faint" style={{ padding: '10px 0 14px', fontSize: 12 }}>
               Jobs are listed for this browser session only: the API has no list of all jobs.
             </div>
           </Panel>

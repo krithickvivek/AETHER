@@ -3,12 +3,15 @@ AETHER DEVELOPMENT LOG  (REFRESHED EVERY TASK: previous content is replaced)
 ================================================================================
 Rule (owner): overwrite this file after every task with only the latest results. Earlier records are in git history.
 
-Last updated: 2026-12-06
-Task: unified theme system (Light, True Black Dark, System) and hybrid status design. Branch feature/aether-ui-redesign, local only.
+Last updated: 2026-12-07
+Task: AETHER 2.0 visual refinement (surface hierarchy, cards, dashboard and page refinements). Branch feature/aether-ui-redesign, local only.
 
-Done: semantic tokens for two themes (tokens.css); theme.ts + pre-paint script; Settings > Appearance control; status system with five
-presentations (dot, icon, tonal, decision, text) sharing one tone map; no colour literals outside tokens.css.
-Executed results: vitest 152 passed; tsc and eslint clean; build ok; Playwright isolated 52 passed (incl. 21 theme specs measuring rendered
-contrast on 8 pages x 2 themes). Rendered-contrast test caught and fixed one real bug (status-icon class collision).
-User servers 5173/8765/11434 untouched. Backend and API unchanged. No push, no merge, no model download.
-Known: Orchestrator "Manager: Waiting" after approval comes from the run's recorded event log (backend data), not changed here.
+Starting point: 3145a5f. Finding: the previous phase changed tokens, not the look; panels were flat hairline-divided sections.
+Done: panels are cards (page < card < raised row < overlay) in both themes; dashboard banner, summary, quick actions as cards;
+list rows no longer overhang the column; undecided approval card and "Needs you" banner carry a status bar; recessed input
+well; Files path moved out of the heading; approvals evidence shown as "Matched on" tags; execution header uses the tonal status;
+progress strip 2 columns on phones; settings cards equal height; 18 new browser checks (surface hierarchy, overlap and overflow at 4 widths
+x 2 themes, keyboard focus, theme control by keyboard, decision card). Screenshots: docs/screenshots/aether-2-refinement/.
+Untouched: backend, API, agent logic, approval behaviour. Nothing pushed or merged.
+Known: Orchestrator "Manager: Waiting" on a completed run comes from the recorded event log (backend data); tab row at 390 px scrolls.
+Still open from earlier: stray test run in the real history (e00aeceae47349dd95e5f4c190e64f0f); Mission 3 isolation choice; qwen2.5-coder:3b; clean Run B.

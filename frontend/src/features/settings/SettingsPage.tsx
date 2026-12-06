@@ -59,9 +59,9 @@ export function SettingsPage() {
       </div>
 
       <Panel title="Models by role" flush actions={<Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} loading={models.isFetching} onClick={() => void client.invalidateQueries({ queryKey: keys.models })}>Check again</Button>}>
-        {models.isPending ? <LoadingBlock rows={3} /> : models.isError ? <div style={{ padding: 20 }}><ErrorBanner error={models.error} /></div> : (
+        {models.isPending ? <LoadingBlock rows={3} /> : models.isError ? <div style={{ padding: '16px 0' }}><ErrorBanner error={models.error} /></div> : (
           <div className="stack" style={{ gap: 0 }}>
-            <div className="stack" style={{ padding: '16px 20px', gap: 8 }}>
+            <div className="stack" style={{ padding: '16px 20px', margin: '0 -20px', gap: 8 }}>
               <div className="row">
                 <StatusChip status={models.data.code_ready ? 'done' : 'waiting'} label={models.data.code_ready ? 'Code model ready' : 'Code model not ready'} />
                 <span className="muted">{models.data.code_message}</span>
@@ -91,7 +91,7 @@ export function SettingsPage() {
                 </tbody>
               </table>
             </div>
-            <div className="faint" style={{ padding: '12px 20px' }}>
+            <div className="faint" style={{ padding: '12px 20px', margin: '0 -20px' }}>
               A candidate is registered so it can be evaluated, but it is never the default. Select one with AETHER_CODE_MODEL after it passes <span className="mono">scripts/eval_models.py</span>. See docs/MODEL_LICENSES.md for license terms.
             </div>
           </div>
@@ -99,14 +99,14 @@ export function SettingsPage() {
       </Panel>
 
       <Panel title="Configuration" flush>
-        {config.isPending ? <LoadingBlock rows={5} /> : config.isError ? <div style={{ padding: 20 }}><ErrorBanner error={config.error} onRetry={() => void config.refetch()} /></div> : (
+        {config.isPending ? <LoadingBlock rows={5} /> : config.isError ? <div style={{ padding: '16px 0' }}><ErrorBanner error={config.error} onRetry={() => void config.refetch()} /></div> : (
           <div className="divided">
             {config.data.warnings.length > 0 ? (
-              <div className="stack" style={{ padding: 20 }}>
+              <div className="stack" style={{ padding: '16px 0' }}>
                 {config.data.warnings.map((warning) => <Banner key={warning.code} tone="warn" title={warning.code.replace(/_/g, ' ') + '.'}>{warning.message}</Banner>)}
               </div>
             ) : null}
-            <div style={{ padding: 20 }}>
+            <div style={{ padding: '16px 0' }}>
               <dl className="kv">
                 <dt>Planners</dt>
                 <dd className="row">
@@ -123,7 +123,7 @@ export function SettingsPage() {
                 <dt>History file</dt><dd className="mono">{config.data.locations.history}</dd>
               </dl>
             </div>
-            <div className="faint" style={{ padding: '12px 20px' }}>
+            <div className="faint" style={{ padding: '12px 20px', margin: '0 -20px' }}>
               Change these with the AETHER_PLANNER, AETHER_RUNS_DIR and AETHER_HISTORY_FILE environment variables, then restart the API. No keys or secrets are used or shown.
             </div>
           </div>

@@ -63,7 +63,7 @@ function EntryDetail({ entry }: { entry: HistoryEntry }) {
       {detail.isPending ? <Panel><LoadingBlock rows={5} /></Panel> : detail.isError ? <ErrorBanner error={detail.error} onRetry={() => void detail.refetch()} /> : (
         <>
           <Panel title="Saved plan" flush>
-            <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--line-strong)' }}><Features run={detail.data} /></div>
+            <div style={{ padding: '14px 20px', margin: '0 -20px', borderBottom: '1px solid var(--line-strong)' }}><Features run={detail.data} /></div>
             <PlanPanel run={detail.data} />
           </Panel>
           {detail.data.progress.length > 0 ? <Panel title="Progress"><ProgressStrip steps={detail.data.progress} /></Panel> : null}

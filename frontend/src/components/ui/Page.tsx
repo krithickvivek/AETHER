@@ -12,16 +12,16 @@ export function PageHead({ title, subtitle, actions }: { title: string; subtitle
   )
 }
 
-export function Panel({ title, actions, children, flush = false }: { title?: string; actions?: ReactNode; children: ReactNode; flush?: boolean }) {
+export function Panel({ title, actions, children, flush = false, className = '' }: { title?: string; actions?: ReactNode; children: ReactNode; flush?: boolean; className?: string }) {
   return (
-    <section className="panel" aria-label={title}>
+    <section className={`panel ${className}`.trim()} aria-label={title}>
       {title ? (
         <div className="panel-head">
           <span className="label">{title}</span>
           {actions}
         </div>
       ) : null}
-      <div className={flush ? undefined : 'panel-pad'}>{children}</div>
+      <div className={flush ? 'panel-body' : 'panel-pad'}>{children}</div>
     </section>
   )
 }

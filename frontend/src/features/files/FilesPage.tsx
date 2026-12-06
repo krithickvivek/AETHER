@@ -97,7 +97,8 @@ export function FilesPage() {
       : list.length === 0 ? <Panel><EmptyState title="This run has no files">{files.data.workspace?.exists ? 'The workspace is empty.' : 'Nothing was generated for this run (it may be waiting, rejected or have failed).'}</EmptyState></Panel>
       : (
         <div className="file-layout">
-          <Panel title={`${plural(list.length, 'file')}${files.data.workspace ? ' · ' + files.data.workspace.display_path : ''}`} flush>
+          <Panel title={plural(list.length, 'file')} flush>
+            {files.data.workspace ? <div className="faint mono" style={{ padding: '10px 0 0', overflowWrap: 'anywhere', fontSize: 12 }} title={files.data.workspace.display_path}>{files.data.workspace.display_path}</div> : null}
             <div className="tree" role="tree" aria-label="Project files"><TreeView nodes={tree} selected={path} sizes={sizes} onSelect={(next) => setSearch({ path: next })} /></div>
           </Panel>
           {path ? <Viewer key={`${runId}:${path}`} runId={runId} path={path} info={list.find((file) => file.path === path)} /> : <Panel><EmptyState title="Select a file" /></Panel>}

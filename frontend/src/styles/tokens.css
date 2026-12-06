@@ -111,7 +111,7 @@
   --surface: var(--color-surface);
   --surface-2: var(--color-surface-secondary);
   --surface-3: var(--color-surface-elevated);
-  --bg-inset: var(--color-surface);
+  --bg-inset: var(--color-background);   /* a recessed well inside a card: inputs, code */
   --line: var(--color-border-subtle);
   --line-strong: var(--color-border);
   --line-control: var(--color-border-control);
