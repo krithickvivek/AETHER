@@ -89,6 +89,8 @@ test('@fake-ollama files that fail validation fall back to the tested template a
 
 test('@fake-ollama a model that is not available is explained and planning still works', async ({ page }) => {
   await setMode(page, 'down')
+  // The API remembers model readiness for a few seconds; wait until it reports the change before looking at the page.
+  await expect.poll(async () => (await (await page.request.get('/api/v1/models')).json()).code_ready, { timeout: 30_000 }).toBe(false)
   await page.goto('/planning')
   await page.getByRole('button', { name: /Design and generate with local AI/ }).click() // the code-model notice belongs to this choice
   await expect(page.getByText('The code model is not ready.')).toBeVisible()

@@ -1,8 +1,8 @@
 import {
-  CheckCheck, FolderTree, GitBranch, History, LayoutDashboard, Menu, PencilRuler, Play, Settings, Workflow, X,
+  CheckCheck, FolderTree, GitBranch, History, LayoutDashboard, PencilRuler, Play, Settings,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useHealth } from '../api/hooks'
 import { Button } from '../components/ui/Button'
@@ -52,27 +52,37 @@ export function ConnectionPill() {
   )
 }
 
+/** The AETHER mark: a drawn "A" with a single point above it. Plain strokes, no fill, no effects. */
+function Mark() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 23 14 6l8 17" />
+      <path d="M9.6 17h8.8" />
+      <circle cx="14" cy="2.6" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+/**
+ * The shell has no collapsible menu. On a wide screen the sidebar is always there; on a narrow one the same links become
+ * a row of tabs under the brand. Either way every page is one click away and there is no open/closed state to get wrong.
+ */
 export function AppShell() {
   const location = useLocation()
-  // The mobile menu is "open for" one address, so moving to another page closes it without any effect.
-  const [openFor, setOpenFor] = useState<string | null>(null)
-  const open = openFor === location.pathname
-  const setOpen = (value: boolean | ((current: boolean) => boolean)) => {
-    const next = typeof value === 'function' ? value(open) : value
-    setOpenFor(next ? location.pathname : null)
-  }
   const navigate = useNavigate()
   const health = useHealth()
   const { pending } = useRunGroups()
   const section = location.pathname.split('/')[1] ?? ''
+  // On a narrow screen the tabs scroll sideways: keep the current page's tab in view.
+  useEffect(() => {
+    document.querySelector('.nav-link.active')?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
+  }, [section])
 
   return (
-    <div className={`shell${open ? ' nav-open' : ''}`}>
+    <div className="shell">
       <aside className="sidebar" aria-label="Main navigation">
         <NavLink to="/" className="brand" aria-label="AETHER home">
-          <span className="brand-mark" aria-hidden="true">
-            <Workflow size={15} color="var(--accent-text)" />
-          </span>
+          <span className="brand-mark" aria-hidden="true"><Mark /></span>
           <span>
             <div className="brand-name">AETHER</div>
             <div className="brand-sub">Engineering workspace</div>
@@ -106,17 +116,15 @@ export function AppShell() {
           <a href="http://localhost:8501" target="_blank" rel="noreferrer" className="faint">Classic interface (Streamlit)</a>
         </div>
       </aside>
-      {open ? <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" /> : null}
 
       <div className="main">
         <header className="topbar">
-          <Button variant="ghost" size="sm" className="menu-button btn-icon" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((value) => !value)} icon={open ? <X size={16} /> : <Menu size={16} />} />
           <span className="topbar-title">{TITLES[section] ?? 'AETHER'}</span>
           <span className="topbar-spacer" />
           <ConnectionPill />
           <Button variant="primary" size="sm" onClick={() => navigate('/planning')}>New plan</Button>
         </header>
-        <main className="page" id="content">
+        <main className="page" id="content" key={section}>
           <Outlet />
         </main>
       </div>

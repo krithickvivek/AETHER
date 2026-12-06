@@ -1,7 +1,8 @@
 import { CheckCheck, FolderTree, PencilRuler } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useConfig, useHealth, useJobs, useOllamaStatus } from '../../api/hooks'
+import { useConfig, useHealth, useJobs, useModels, useOllamaStatus, useRun } from '../../api/hooks'
 import { useRunGroups } from '../../app/derived'
+import { agentState, approvalState } from '../orchestrator/OrchestratorPage'
 import { Button } from '../../components/ui/Button'
 import { PageHead, Panel } from '../../components/ui/Page'
 import { EmptyState, ErrorBanner, LoadingBlock } from '../../components/ui/States'
@@ -14,6 +15,7 @@ function SystemStatus() {
   const config = useConfig()
   const wantsOllama = config.data?.default_planner === 'ollama'
   const ollama = useOllamaStatus(wantsOllama)
+  const models = useModels()
   const rows = [
     {
       name: 'API',
@@ -34,13 +36,41 @@ function SystemStatus() {
           : 'Rule-based'
         : 'Checking…',
     },
+    ...(models.data
+      ? [{ name: 'Code model', status: models.data.code_ready ? 'done' : 'waiting', text: models.data.code_ready ? 'Ready' : models.data.code_message ?? 'Not ready' }]
+      : []),
   ]
   return (
     <Panel title="System status" flush>
-      <div className="divided">
-        {rows.map((row) => (
-          <div className="list-row" key={row.name}>
-            <div className="row"><StatusChip status={row.status} label={row.name} /><span className="muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{row.text}</span></div>
+      {rows.map((row) => (
+        <div className="health-row" key={row.name}>
+          <StatusChip status={row.status} label={row.name} />
+          <span className="health-text">{row.text}</span>
+        </div>
+      ))}
+    </Panel>
+  )
+}
+
+/** What each agent did on the run that matters most right now (the one running, else one waiting, else the latest). */
+function Agents({ runId }: { runId: string | null }) {
+  const run = useRun(runId)
+  if (!run.data) return null
+  const events = run.data.events ?? []
+  const rows = [
+    { name: 'Manager', state: agentState(events, 'Manager') },
+    { name: 'Planner', state: agentState(events, 'Planner') },
+    { name: 'Approval', state: approvalState(run.data) },
+    { name: 'Developer', state: agentState(events, 'Developer') },
+  ]
+  return (
+    <Panel title="Agents" flush actions={<Link to={`/orchestrator/${runId}`} className="muted">Open run</Link>}>
+      <div className="agents">
+        {rows.map(({ name, state }) => (
+          <div className="agent-row" key={name}>
+            <span className="agent-name">{name}</span>
+            <span className="agent-detail" title={state.detail}>{state.detail === state.status ? '' : state.detail}</span>
+            <span className={`chip tone-${state.tone}`}><span className="dot" aria-hidden="true" />{state.status}</span>
           </div>
         ))}
       </div>
@@ -58,16 +88,42 @@ export function DashboardPage() {
     .filter((item) => item.data?.state === 'running')
   const recentJobs = tracked.map((job, index) => ({ job, data: jobQueries[index]?.data })).slice(0, 5)
   const latestWithFiles = withFiles[0]
+  const focus = running[0] ?? pending[0] ?? entries.find((entry) => entry.run_id) ?? null
+  const busy = activeJobs.length > 0 || running.length > 0
 
   return (
-    <div className="stack" style={{ gap: 28 }}>
+    <div className="stack" style={{ gap: 32 }}>
       <PageHead
         title="Dashboard"
-        subtitle="What AETHER is doing, what needs your decision, and what it has built."
-        actions={<Button variant="primary" icon={<PencilRuler size={15} />} onClick={() => navigate('/planning')}>New plan</Button>}
+        subtitle="What AETHER is doing now, what needs your decision, and what it has built."
       />
 
       {query.isError ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} title="Could not load your runs." /> : null}
+
+      <div className="now" role="status" aria-label="Current activity">
+        {query.isPending ? <span className="faint">Checking activity…</span> : busy ? (
+          <>
+            <div className="now-text">
+              <span className="chip tone-active"><span className="dot" aria-hidden="true" />Working</span>
+              <span><strong>{activeJobs[0]?.job.label ?? (running[0] ? truncate(running[0].requirement, 80) : 'A job is running')}</strong><div className="now-sub">The agents are building. You can leave this page; progress is saved.</div></span>
+            </div>
+            <Link to={running[0]?.run_id ? `/execution/${running[0].run_id}` : '/execution'} className="btn btn-sm">Watch progress</Link>
+          </>
+        ) : pending.length > 0 ? (
+          <>
+            <div className="now-text">
+              <span className="chip tone-wait"><span className="dot" aria-hidden="true" />Needs you</span>
+              <span><strong>{plural(pending.length, 'plan')} waiting for your decision</strong><div className="now-sub">Nothing is built until you approve.</div></span>
+            </div>
+            <Link to="/approvals" className="btn btn-sm btn-primary">Review and decide</Link>
+          </>
+        ) : (
+          <div className="now-text">
+            <span className="chip tone-idle"><span className="dot" aria-hidden="true" />Idle</span>
+            <span><strong>Nothing is running and nothing is waiting.</strong><div className="now-sub">Describe what you want built to start a new plan.</div></span>
+          </div>
+        )}
+      </div>
 
       <div className="strip" role="group" aria-label="Run summary">
         <div className="strip-item"><span className="label">Plans saved</span><span className="strip-value">{query.isPending ? '–' : entries.length}</span></div>
@@ -76,13 +132,13 @@ export function DashboardPage() {
         <div className="strip-item"><span className="label">Failed</span><span className="strip-value" style={{ color: failed.length ? 'var(--fail)' : undefined }}>{query.isPending ? '–' : failed.length}</span></div>
       </div>
 
-      <div className="quick">
-        <Link to="/planning" className="quick-item"><PencilRuler size={18} /><span>Plan new software<small>Describe it and let the agents plan</small></span></Link>
-        <Link to="/approvals" className="quick-item"><CheckCheck size={18} /><span>Review approvals<small>{pending.length ? plural(pending.length, 'plan') + ' waiting' : 'Nothing waiting'}</small></span></Link>
-        <Link to={latestWithFiles?.run_id ? `/files/${latestWithFiles.run_id}` : '/files'} className="quick-item"><FolderTree size={18} /><span>Browse generated files<small>{latestWithFiles ? truncate(latestWithFiles.requirement, 34) : 'No projects built yet'}</small></span></Link>
+      <div className="actions-row">
+        <Link to="/planning" className="action-link"><PencilRuler size={18} /><span>Plan new software<small>Describe it and let the agents plan</small></span></Link>
+        <Link to="/approvals" className="action-link"><CheckCheck size={18} /><span>Review approvals<small>{pending.length ? plural(pending.length, 'plan') + ' waiting' : 'Nothing waiting'}</small></span></Link>
+        <Link to={latestWithFiles?.run_id ? `/files/${latestWithFiles.run_id}` : '/files'} className="action-link"><FolderTree size={18} /><span>Browse generated files<small>{latestWithFiles ? truncate(latestWithFiles.requirement, 34) : 'No projects built yet'}</small></span></Link>
       </div>
 
-      <div className="grid-2">
+      <div className="console">
         <Panel title="Recent runs" flush actions={<Link to="/history" className="muted">All history</Link>}>
           {query.isPending ? <LoadingBlock rows={4} /> : entries.length === 0 ? (
             <EmptyState title="No runs yet" action={<Button variant="primary" size="sm" onClick={() => navigate('/planning')}>Create the first plan</Button>}>
@@ -106,6 +162,7 @@ export function DashboardPage() {
         </Panel>
 
         <div className="stack">
+          <Agents runId={focus?.run_id ?? null} />
           <SystemStatus />
           <Panel title="Active jobs" flush>
             {recentJobs.length === 0 && running.length === 0 ? (

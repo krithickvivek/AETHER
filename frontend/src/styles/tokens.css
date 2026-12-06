@@ -1,43 +1,58 @@
-/* Design tokens. Near-black surfaces, one refined violet accent, restrained status colours.
-   The palette mirrors aether_ui/theme.py (dark) so the Streamlit and React interfaces agree. */
+/* Design tokens: graphite and warm neutrals with one restrained champagne-bronze accent.
+   No purple, no gradients, no glow. Contrast is checked against --bg / --surface:
+   --text 14.9:1, --text-2 7.3:1, --text-3 4.9:1, --accent-text 8.4:1 (all above WCAG AA for body text). */
 :root {
   color-scheme: dark;
 
-  --bg: #09090b;
-  --bg-raised: #0d0d10;
-  --bg-panel: #111115;
-  --bg-hover: #16161b;
-  --bg-inset: #0a0a0d;
+  /* surfaces, from the page outward */
+  --bg: #151514;          /* page */
+  --bg-side: #0f0f0e;     /* sidebar: a step darker than the page */
+  --surface: #1b1b19;     /* panels */
+  --surface-2: #222220;   /* hover, raised controls */
+  --bg-inset: #121211;    /* inputs, code */
+  /* legacy names kept so every existing component keeps working */
+  --bg-raised: var(--surface);
+  --bg-panel: var(--surface);
+  --bg-hover: var(--surface-2);
 
-  --border: #1d1d24;
-  --border-strong: #2a2a33;
+  --line: #2b2a27;        /* hairline: separators */
+  --line-strong: #3a3834; /* controls */
+  --border: var(--line);
+  --border-strong: var(--line-strong);
 
-  --text: #ececf0;
-  --text-2: #a3a3ad;
-  --text-3: #6f6f7b;
+  --text: #ece7dd;        /* warm ivory */
+  --text-2: #b0aa9e;
+  --text-3: #8d877b;
 
-  --accent: #8b5cf6;
-  --accent-strong: #7c4de8;
-  --accent-text: #b8a1fb;
-  --accent-soft: rgba(139, 92, 246, 0.12);
-  --accent-line: rgba(139, 92, 246, 0.45);
+  --accent: #b9996a;      /* champagne bronze */
+  --accent-strong: #a8885a;
+  --accent-ink: #17140f;  /* text on the accent */
+  --accent-text: #d6bb8c;
+  --accent-soft: rgba(185, 153, 106, 0.1);
+  --accent-line: rgba(185, 153, 106, 0.4);
 
-  --done: #34d399;
-  --wait: #fbbf24;
-  --fail: #f87171;
-  --idle: #6f6f7b;
-  --done-soft: rgba(52, 211, 153, 0.1);
-  --wait-soft: rgba(251, 191, 36, 0.1);
-  --fail-soft: rgba(248, 113, 113, 0.1);
+  --done: #86b595;        /* muted green */
+  --wait: #d29a4a;        /* understated amber */
+  --fail: #cf726b;        /* controlled red */
+  --idle: #8d877b;
+  --done-soft: rgba(134, 181, 149, 0.09);
+  --wait-soft: rgba(210, 154, 74, 0.09);
+  --fail-soft: rgba(207, 114, 107, 0.09);
 
   --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: ui-serif, 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
 
-  --radius-sm: 6px;
-  --radius: 8px;
-  --radius-lg: 12px;
+  /* type scale (px): meta 13, body 14.5, lead 16, section 18, page 30, figure 38 */
+  --fs-meta: 13px;
+  --fs-body: 14.5px;
 
-  --sidebar: 244px;
-  --topbar: 56px;
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --radius-sm: 3px;
+  --radius: 5px;
+  --radius-lg: 7px;
+
+  --sidebar: 252px;
+  --topbar: 60px;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --t: 140ms;
 }
