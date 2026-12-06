@@ -9,7 +9,7 @@ test.skip(!process.env.AETHER_SCREENSHOTS, 'set AETHER_SCREENSHOTS=1 to capture 
 test.describe.configure({ mode: 'serial' })
 
 const FAKE = `http://127.0.0.1:${process.env.AETHER_E2E_OLLAMA_PORT ?? 11555}`
-const OUT = join(import.meta.dirname, '..', '..', 'docs', 'screenshots', 'redesign')
+const OUT = join(import.meta.dirname, '..', '..', 'docs', 'screenshots', 'themes')
 const EXPENSES = 'Build an expense tracker in Python with a core module, a command-line entry point and unit tests.'
 const CALCULATOR = 'Build a command-line calculator in Python that adds, subtracts, multiplies and divides two numbers.'
 const setMode = (page: Page, mode: string) => page.request.post(`${FAKE}/__mode`, { data: { mode } })
@@ -49,19 +49,24 @@ const PAGES = (): [string, string][] => [
   ['execution', `/execution/${doneRun}`], ['files', `/files/${doneRun}`], ['history', '/history'], ['settings', '/settings'],
 ]
 
-for (const [width, height] of [[1440, 900], [1280, 800], [820, 1180], [390, 844]]) {
-  test(`screenshots at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: width === 1440 ? 1500 : height })
-    for (const [name, path] of width === 1440 ? PAGES() : PAGES().slice(0, 1)) {
-      await page.goto(path)
-      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-      await page.waitForTimeout(500)
-      await page.screenshot({ path: join(OUT, `${name}-${width}.png`), fullPage: width !== 1440 || name === 'dashboard' })
-    }
-    if (width === 390) {
-      await page.goto('/approvals/' + pendingRun)
-      await page.waitForTimeout(500)
-      await page.screenshot({ path: join(OUT, `approvals-${width}.png`), fullPage: true })
-    }
-  })
+for (const theme of ['light', 'dark'] as const) {
+  for (const [width, height] of [[1440, 900], [1280, 800], [820, 1180], [390, 844]] as const) {
+    test(`${theme} screenshots at ${width}px`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem('aether-theme', value), theme)
+      await page.setViewportSize({ width, height: width === 1440 ? 1500 : height })
+      for (const [name, path] of width === 1440 ? PAGES() : PAGES().slice(0, 1)) {
+        await page.goto(path)
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+        await page.waitForTimeout(500)
+        await page.screenshot({ path: join(OUT, `${theme}-${name}-${width}.png`), fullPage: width !== 1440 || name === 'dashboard' })
+      }
+      if (width === 390 || width === 820) {
+        for (const [name, path] of [['approvals', '/approvals/' + pendingRun], ['settings', '/settings']] as const) {
+          await page.goto(path)
+          await page.waitForTimeout(500)
+          await page.screenshot({ path: join(OUT, `${theme}-${name}-${width}.png`), fullPage: true })
+        }
+      }
+    })
+  }
 }

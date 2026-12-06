@@ -187,20 +187,20 @@ function Result({ runId, jobId }: { runId: string | undefined; jobId: string | n
         : run.isError ? <ErrorBanner error={run.error} onRetry={() => void run.refetch()} title="Could not load this plan." />
         : (
           <Panel title="Plan" flush actions={run.data.plan ? <a className="btn btn-sm" href={api.planDownloadUrl(runId)} download><Download size={13} /> plan.md</a> : undefined}>
-            <div className="stack" style={{ padding: '18px 20px', borderBottom: '1px solid var(--border)', gap: 10 }}>
-              <div className="spread"><h2 style={{ fontSize: 16 }}>{truncate(run.data.requirement, 140)}</h2><StatusChip status={run.data.status} /></div>
+            <div className="stack" style={{ padding: '18px 20px', borderBottom: '1px solid var(--line-strong)', gap: 10 }}>
+              <div className="spread"><h2 style={{ fontSize: 16 }}>{truncate(run.data.requirement, 140)}</h2><StatusChip status={run.data.status} variant="tonal" /></div>
               <Features run={run.data} />
               {run.data.plan ? <span className="faint">{run.data.plan.steps.length} steps · {run.data.plan.planner_name}</span> : null}
             </div>
             {run.data.status === 'running' && !run.data.plan ? <LoadingBlock rows={4} label="Planning in progress" /> : <PlanPanel run={run.data} />}
             {run.data.architecture ? (
-              <div className="stack" style={{ padding: '18px 20px', borderTop: '1px solid var(--border)' }}>
+              <div className="stack" style={{ padding: '18px 20px', borderTop: '1px solid var(--line-strong)' }}>
                 <h3>Architecture</h3>
                 <ArchitecturePanel architecture={run.data.architecture} />
               </div>
             ) : null}
             {run.data.status === 'awaiting_approval' ? (
-              <div className="spread" style={{ padding: '16px 20px', borderTop: '1px solid var(--border)' }}>
+              <div className="spread" style={{ padding: '16px 20px', borderTop: '1px solid var(--line-strong)' }}>
                 <span className="muted">Nothing has been built. Review the plan, then approve or reject it.</span>
                 <Link to={`/approvals/${runId}`} className="btn btn-primary">Review and decide <ArrowRight size={15} /></Link>
               </div>

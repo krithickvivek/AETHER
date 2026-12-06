@@ -66,10 +66,10 @@ function Detail({ run }: { run: Run }) {
         <div className="stack" style={{ gap: 12 }}>
           <div className="spread">
             <div className="row" style={{ minWidth: 0 }}>
-              <StatusChip status={run.status} />
+              <StatusChip status={run.status} variant="icon" />
               <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{truncate(run.requirement, 120)}</strong>
             </div>
-            {live ? <span className="chip tone-active"><span className="dot" /> <Radio size={12} /> Live</span> : null}
+            {live ? <span className="status status-icon tone-active"><Radio className="status-glyph" size={15} strokeWidth={1.9} aria-hidden="true" /><span className="status-label">Live</span></span> : null}
           </div>
           <ProgressStrip steps={run.progress} />
         </div>

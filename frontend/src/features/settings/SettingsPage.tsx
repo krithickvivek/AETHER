@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { PageHead, Panel } from '../../components/ui/Page'
 import { Banner, ErrorBanner, LoadingBlock } from '../../components/ui/States'
 import { StatusChip } from '../../components/ui/Status'
+import { THEME_OPTIONS, useTheme } from '../../lib/theme'
 
 export function SettingsPage() {
   const health = useHealth()
@@ -12,10 +13,26 @@ export function SettingsPage() {
   const ollama = useOllamaStatus(true)
   const models = useModels(true)
   const client = useQueryClient()
+  const theme = useTheme()
 
   return (
     <div className="stack" style={{ gap: 28 }}>
       <PageHead title="Settings" subtitle="What the API reports about itself and its configuration. These values are read-only here: they are set by environment variables and startup options." />
+
+      <Panel title="Appearance">
+        <div className="stack" style={{ gap: 12 }}>
+          <div role="group" aria-label="Theme" className="segmented">
+            {THEME_OPTIONS.map((option) => (
+              <button key={option.value} type="button" aria-pressed={theme.preference === option.value}
+                onClick={() => theme.setPreference(option.value)}>{option.label}</button>
+            ))}
+          </div>
+          <p className="muted">
+            {theme.preference === 'system' ? `Following your operating system: currently ${theme.resolved}.` : `Always ${theme.preference}.`}{' '}
+            The choice is saved in this browser and applied immediately.
+          </p>
+        </div>
+      </Panel>
 
       <div className="grid-2">
         <Panel title="API">

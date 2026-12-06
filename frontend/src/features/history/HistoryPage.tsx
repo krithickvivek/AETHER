@@ -46,7 +46,7 @@ function EntryDetail({ entry }: { entry: HistoryEntry }) {
     <div className="stack">
       <Panel>
         <div className="stack" style={{ gap: 10 }}>
-          <div className="spread"><h2 style={{ fontSize: 16 }}>{truncate(entry.requirement, 160)}</h2><StatusChip status={entry.run_status} /></div>
+          <div className="spread"><h2 style={{ fontSize: 16 }}>{truncate(entry.requirement, 160)}</h2><StatusChip status={entry.run_status} variant="text" /></div>
           <div className="row faint"><span>{formatDateTime(entry.started_at)}</span><span>{entry.planner_name || 'no planner'}</span><span>{plural(entry.step_count, 'step')}</span>{entry.file_count ? <span>{plural(entry.file_count, 'file')}</span> : null}</div>
           <div className="row">
             {entry.run_id ? (
@@ -63,7 +63,7 @@ function EntryDetail({ entry }: { entry: HistoryEntry }) {
       {detail.isPending ? <Panel><LoadingBlock rows={5} /></Panel> : detail.isError ? <ErrorBanner error={detail.error} onRetry={() => void detail.refetch()} /> : (
         <>
           <Panel title="Saved plan" flush>
-            <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border)' }}><Features run={detail.data} /></div>
+            <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--line-strong)' }}><Features run={detail.data} /></div>
             <PlanPanel run={detail.data} />
           </Panel>
           {detail.data.progress.length > 0 ? <Panel title="Progress"><ProgressStrip steps={detail.data.progress} /></Panel> : null}
@@ -113,7 +113,7 @@ export function HistoryPage() {
                     <tr key={entry.entry_id} className={`is-clickable${selected?.entry_id === entry.entry_id ? ' is-selected' : ''}`} onClick={() => setSearch({ entry: entry.entry_id })}
                       onKeyDown={(event) => { if (event.key === 'Enter') setSearch({ entry: entry.entry_id }) }} tabIndex={0} aria-selected={selected?.entry_id === entry.entry_id}>
                       <td className="cell-title">{truncate(entry.requirement, 70)}</td>
-                      <td><StatusChip status={entry.run_status} /></td>
+                      <td><StatusChip status={entry.run_status} variant="text" /></td>
                       <td className="muted nowrap">{formatDateTime(entry.started_at)}</td>
                       <td className="num muted">{entry.file_count ?? '–'}</td>
                     </tr>

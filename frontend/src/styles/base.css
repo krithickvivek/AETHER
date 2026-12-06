@@ -27,7 +27,7 @@ ul { margin: 0; padding: 0; list-style: none; }
 button { font: inherit; color: inherit; }
 ::selection { background: var(--accent-line); color: var(--text); }
 
-:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; border-radius: 3px; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: 3px; }
 
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 

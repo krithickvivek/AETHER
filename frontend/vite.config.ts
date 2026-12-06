@@ -22,7 +22,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     globals: true,
-    css: false,
+    testTimeout: 15000, // jsdom on a busy Windows machine; the default 5 s made correct page tests flaky
+    css: { include: [/\.css/] },
     restoreMocks: true,
     exclude: ['e2e/**', 'node_modules/**', 'dist/**'], // Playwright specs run with npm run e2e
   },

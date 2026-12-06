@@ -6,7 +6,7 @@ import { agentState, approvalState } from '../orchestrator/OrchestratorPage'
 import { Button } from '../../components/ui/Button'
 import { PageHead, Panel } from '../../components/ui/Page'
 import { EmptyState, ErrorBanner, LoadingBlock } from '../../components/ui/States'
-import { StatusChip } from '../../components/ui/Status'
+import { StatusChip, ToneStatus } from '../../components/ui/Status'
 import { formatRelative, plural, truncate } from '../../lib/format'
 import { useJobTracker } from '../../lib/jobTracker'
 
@@ -44,7 +44,7 @@ function SystemStatus() {
     <Panel title="System status" flush>
       {rows.map((row) => (
         <div className="health-row" key={row.name}>
-          <StatusChip status={row.status} label={row.name} />
+          <StatusChip status={row.status} label={row.name} variant="text" />
           <span className="health-text">{row.text}</span>
         </div>
       ))}
@@ -70,7 +70,7 @@ function Agents({ runId }: { runId: string | null }) {
           <div className="agent-row" key={name}>
             <span className="agent-name">{name}</span>
             <span className="agent-detail" title={state.detail}>{state.detail === state.status ? '' : state.detail}</span>
-            <span className={`chip tone-${state.tone}`}><span className="dot" aria-hidden="true" />{state.status}</span>
+            <ToneStatus tone={state.tone} label={state.status} />
           </div>
         ))}
       </div>
@@ -104,7 +104,7 @@ export function DashboardPage() {
         {query.isPending ? <span className="faint">Checking activity…</span> : busy ? (
           <>
             <div className="now-text">
-              <span className="chip tone-active"><span className="dot" aria-hidden="true" />Working</span>
+              <ToneStatus tone="active" label="Working" />
               <span><strong>{activeJobs[0]?.job.label ?? (running[0] ? truncate(running[0].requirement, 80) : 'A job is running')}</strong><div className="now-sub">The agents are building. You can leave this page; progress is saved.</div></span>
             </div>
             <Link to={running[0]?.run_id ? `/execution/${running[0].run_id}` : '/execution'} className="btn btn-sm">Watch progress</Link>
@@ -112,14 +112,14 @@ export function DashboardPage() {
         ) : pending.length > 0 ? (
           <>
             <div className="now-text">
-              <span className="chip tone-wait"><span className="dot" aria-hidden="true" />Needs you</span>
+              <ToneStatus tone="wait" label="Needs you" />
               <span><strong>{plural(pending.length, 'plan')} waiting for your decision</strong><div className="now-sub">Nothing is built until you approve.</div></span>
             </div>
             <Link to="/approvals" className="btn btn-sm btn-primary">Review and decide</Link>
           </>
         ) : (
           <div className="now-text">
-            <span className="chip tone-idle"><span className="dot" aria-hidden="true" />Idle</span>
+            <ToneStatus tone="idle" label="Idle" />
             <span><strong>Nothing is running and nothing is waiting.</strong><div className="now-sub">Describe what you want built to start a new plan.</div></span>
           </div>
         )}
@@ -127,9 +127,9 @@ export function DashboardPage() {
 
       <div className="strip" role="group" aria-label="Run summary">
         <div className="strip-item"><span className="label">Plans saved</span><span className="strip-value">{query.isPending ? '–' : entries.length}</span></div>
-        <div className="strip-item"><span className="label">Awaiting approval</span><span className="strip-value" style={{ color: pending.length ? 'var(--wait)' : undefined }}>{query.isPending ? '–' : pending.length}</span></div>
+        <div className="strip-item"><span className="label">Awaiting approval</span><span className="strip-value" style={{ color: pending.length ? 'var(--status-warning-text)' : undefined }}>{query.isPending ? '–' : pending.length}</span></div>
         <div className="strip-item"><span className="label">Completed</span><span className="strip-value">{query.isPending ? '–' : completed.length}</span></div>
-        <div className="strip-item"><span className="label">Failed</span><span className="strip-value" style={{ color: failed.length ? 'var(--fail)' : undefined }}>{query.isPending ? '–' : failed.length}</span></div>
+        <div className="strip-item"><span className="label">Failed</span><span className="strip-value" style={{ color: failed.length ? 'var(--status-error-text)' : undefined }}>{query.isPending ? '–' : failed.length}</span></div>
       </div>
 
       <div className="actions-row">

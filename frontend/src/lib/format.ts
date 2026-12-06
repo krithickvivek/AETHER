@@ -1,6 +1,8 @@
 /** Presentation helpers only. No business rules: eligibility, fit and progress always come from the API. */
 
-export type Tone = 'done' | 'active' | 'wait' | 'fail' | 'idle'
+/** Presentation tones. Each maps to one semantic colour family (--status-*): done=success, wait=warning, fail=error,
+ *  info=information, active=running, idle=neutral. Unknown statuses fall back to idle (neutral grey, never a colour). */
+export type Tone = 'done' | 'active' | 'wait' | 'fail' | 'info' | 'idle'
 
 const TONES: Record<string, Tone> = {
   // run status
@@ -10,6 +12,8 @@ const TONES: Record<string, Tone> = {
   // event and progress step status
   done: 'done', current: 'active', waiting: 'wait', skipped: 'idle', pending: 'idle',
   // other
+  // approval decisions
+  approved: 'done', rejected: 'fail', expired: 'idle', info: 'info',
   ok: 'done', warn: 'wait', neutral: 'idle', fail: 'fail',
 }
 
@@ -17,6 +21,7 @@ const LABELS: Record<string, string> = {
   awaiting_approval: 'Awaiting approval',
   approved: 'Approved',
   rejected: 'Rejected',
+  expired: 'Expired',
 }
 
 export const toneOf = (status: string | null | undefined): Tone => (status ? (TONES[status] ?? 'idle') : 'idle')

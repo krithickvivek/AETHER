@@ -135,7 +135,7 @@ function Review({ run }: { run: Run }) {
     <div className="stack">
       <Panel>
         <div className="stack" style={{ gap: 10 }}>
-          <div className="spread"><h2 style={{ fontSize: 16 }}>{truncate(run.requirement, 160)}</h2><StatusChip status={resume ? 'awaiting_approval' : run.status} label={resume ? 'Approved, not finished' : undefined} /></div>
+          <div className="spread"><h2 style={{ fontSize: 16 }}>{truncate(run.requirement, 160)}</h2><StatusChip variant="decision" status={resume ? 'awaiting_approval' : run.status} label={resume ? 'Approved, not finished' : undefined} /></div>
           <Features run={run} />
           <span className="faint mono">run {runId} · {formatRelative(run.started_at)}</span>
         </div>
@@ -209,7 +209,7 @@ function Review({ run }: { run: Run }) {
             </div>
 
             {actions.can_override && !resume && checkpoint.data ? (
-              <div className="stack" style={{ borderTop: '1px solid var(--border)', paddingTop: 16 }}>
+              <div className="stack" style={{ borderTop: '1px solid var(--line-strong)', paddingTop: 16 }}>
                 <div className="row"><ShieldAlert size={16} color="var(--wait)" /><h3>Override: build a template anyway</h3></div>
                 <p className="muted">AETHER did not choose a template because none clearly fits. An override builds a tested template exactly as it is. It is not adapted to your requirement.</p>
                 <div className="field">

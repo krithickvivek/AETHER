@@ -39,14 +39,14 @@ export function ConnectionPill() {
   if (health.isError) {
     return (
       <span className="pill tone-fail" title="The AETHER API did not answer. Start it with: python -m aether_api --dev">
-        <span className="dot" style={{ background: 'var(--fail)' }} /> API offline
+        <span className="dot" /> API offline
       </span>
     )
   }
   const data = health.data
   return (
-    <span className="pill" title={`API ${data.api_version} · instance ${data.instance_id}`}>
-      <span className="dot" style={{ background: data.writes_enabled ? 'var(--done)' : 'var(--wait)' }} />
+    <span className={`pill ${data.writes_enabled ? 'tone-done' : 'tone-wait'}`} title={`API ${data.api_version} · instance ${data.instance_id}`}>
+      <span className="dot" />
       {data.writes_enabled ? 'API connected' : 'API read-only'}
     </span>
   )

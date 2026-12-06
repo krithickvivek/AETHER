@@ -2,16 +2,13 @@
 AETHER DEVELOPMENT LOG  (REFRESHED EVERY TASK: previous content is replaced)
 ================================================================================
 Rule (owner): overwrite this file after every task with only the latest results. Earlier records are in git history.
-Never include secrets.
 
 Last updated: 2026-12-06
-Current task: React UI redesign. Branch: feature/aether-ui-redesign (local only, not pushed). Design: docs/UI_DESIGN_SYSTEM.md.
+Task: unified theme system (Light, True Black Dark, System) and hybrid status design. Branch feature/aether-ui-redesign, local only.
 
-Done: hamburger button and drawer removed (no menu at any width; sidebar permanent on desktop, tab row under 980px);
-new tokens/typography/components/pages CSS (graphite + champagne, no purple); AppShell; Dashboard rebuilt from real API data
-(activity line, counts, recent runs, agents, system status). Backend and API untouched.
-Tests (executed): vitest 85 passed; tsc and eslint clean; production build ok; Playwright isolated 27 passed
-(new responsive spec: no menu button, all 8 links, no overflow, sidebar never covers content at 1440/1280/820/390).
-Could not reproduce a blank page on hamburger click in a fresh build (see report); real defects found in the drawer are gone.
-Open: owner's dev server may need a hard refresh; stray test run in the owner's real history from earlier (not deleted).
-Not done: Mission 3, ML modes. No push, no merge, no model download.
+Done: semantic tokens for two themes (tokens.css); theme.ts + pre-paint script; Settings > Appearance control; status system with five
+presentations (dot, icon, tonal, decision, text) sharing one tone map; no colour literals outside tokens.css.
+Executed results: vitest 152 passed; tsc and eslint clean; build ok; Playwright isolated 52 passed (incl. 21 theme specs measuring rendered
+contrast on 8 pages x 2 themes). Rendered-contrast test caught and fixed one real bug (status-icon class collision).
+User servers 5173/8765/11434 untouched. Backend and API unchanged. No push, no merge, no model download.
+Known: Orchestrator "Manager: Waiting" after approval comes from the run's recorded event log (backend data), not changed here.
