@@ -178,6 +178,8 @@ npm install                  # once
 - `npm run e2e` runs the Playwright tests (11 tests in real Google Chrome against a real API and the Vite server, using throw-away data in `%TEMP%\aether-e2e-data`; no mocked responses). Stop your own dev servers on ports 8765 and 5173 first. `AETHER_SCREENSHOTS=1 npm run e2e -- screenshots` regenerates `docs/screenshots/`. See `docs/demo-guide.md` section 6.
 - Pages: Dashboard, Planning (new requirement), Approvals (approve, reject, override), Execution, Orchestrator (agent activity), Files, History, Settings. A step-by-step walkthrough is in `docs/demo-guide.md`.
 
+The interface follows a documented design system (graphite and warm neutrals, one bronze accent, permanent sidebar, no collapsible menu): see `docs/UI_DESIGN_SYSTEM.md` and the screenshots in `docs/screenshots/redesign/`.
+
 ## Using the web app and the API together
 
 Both can run at the same time on the same data (the same `AETHER_RUNS_DIR` and `AETHER_HISTORY_FILE`); to start both on this computer, open two terminals in the project folder (with the virtual environment active):

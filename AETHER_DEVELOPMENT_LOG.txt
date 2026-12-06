@@ -4,14 +4,14 @@ AETHER DEVELOPMENT LOG  (REFRESHED EVERY TASK: previous content is replaced)
 Rule (owner): overwrite this file after every task with only the latest results. Earlier records are in git history.
 Never include secrets.
 
-Last updated: 2026-12-05
-Current task: Mission 2 verification and extended work. Branch: feature/aether-extended-work (local only, not pushed).
-Reports: AETHER_MISSION_2_REPORT.md, AETHER_EXTENDED_WORK_REPORT.md. Docs: docs/ENGINEERING_AUDIT.md, MISSION_3_DESIGN.md,
-THREE_MODE_ARCHITECTURE.md, PLAYWRIGHT_MISSION_2_PLAN.md.
+Last updated: 2026-12-06
+Current task: React UI redesign. Branch: feature/aether-ui-redesign (local only, not pushed). Design: docs/UI_DESIGN_SYSTEM.md.
 
-Tests (executed): backend 1057 OK; frontend vitest 80 OK, tsc/eslint/build clean; Playwright isolated 18 passed, 1 skipped, 0 failed.
-Evaluation llama3.2:1b: Run A 0/4, Run B 0/4 (Run B contaminated: tests overlapped expense_tracker; 0.33 GB free at start).
-Security: path and generated-code hardening; rules mutation-checked (gap: '..' check alone is covered by overlapping layers).
-Incident: a Playwright spec with a hard-coded port wrote one test run into the owner's real history (not deleted; fixed).
-Open decisions for the owner: isolation technology (Podman/WSL2 recommended), qwen2.5-coder:3b evaluation, stray test run.
-Not done: Mission 3, UI redesign, ML modes. No push, no merge, no model download, no installs.
+Done: hamburger button and drawer removed (no menu at any width; sidebar permanent on desktop, tab row under 980px);
+new tokens/typography/components/pages CSS (graphite + champagne, no purple); AppShell; Dashboard rebuilt from real API data
+(activity line, counts, recent runs, agents, system status). Backend and API untouched.
+Tests (executed): vitest 85 passed; tsc and eslint clean; production build ok; Playwright isolated 27 passed
+(new responsive spec: no menu button, all 8 links, no overflow, sidebar never covers content at 1440/1280/820/390).
+Could not reproduce a blank page on hamburger click in a fresh build (see report); real defects found in the drawer are gone.
+Open: owner's dev server may need a hard refresh; stray test run in the owner's real history from earlier (not deleted).
+Not done: Mission 3, ML modes. No push, no merge, no model download.
