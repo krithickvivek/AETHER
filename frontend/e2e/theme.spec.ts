@@ -68,10 +68,10 @@ test.describe('theme selection', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     expect(await themeOf(page), 'set by the inline script before the app has rendered').toBe('dark')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-    expect(await bg(page)).toBe('rgb(9, 9, 9)')
+    expect(await bg(page)).toBe('rgb(8, 26, 29)')
     await page.emulateMedia({ colorScheme: 'light' })
     await expect.poll(() => themeOf(page)).toBe('light')
-    expect(await bg(page)).not.toBe('rgb(9, 9, 9)')
+    expect(await bg(page)).not.toBe('rgb(8, 26, 29)')
   })
 
   test('an explicit choice overrides the system, survives a reload and applies without one', async ({ page }) => {
@@ -81,7 +81,7 @@ test.describe('theme selection', () => {
     const group = page.getByRole('group', { name: 'Theme' })
     await group.getByRole('button', { name: 'Dark' }).click()
     expect(await themeOf(page)).toBe('dark') // immediately, no reload
-    expect(await bg(page)).toBe('rgb(9, 9, 9)')
+    expect(await bg(page)).toBe('rgb(8, 26, 29)')
     await page.reload({ waitUntil: 'domcontentloaded' })
     expect(await themeOf(page)).toBe('dark')
     await expect(group.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')

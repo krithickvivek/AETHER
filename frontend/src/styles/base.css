@@ -17,10 +17,10 @@ body {
 }
 
 h1, h2, h3, h4, p { margin: 0; }
-h1 { font-family: var(--font-display); font-size: 30px; font-weight: 500; letter-spacing: -0.012em; line-height: 1.15; }
-h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.005em; }
+h1 { font-family: var(--font-display); font-size: var(--fs-display); font-weight: 500; letter-spacing: -0.018em; line-height: 1.1; }
+h2 { font-size: var(--fs-section); font-weight: 600; letter-spacing: -0.005em; }
 h3 { font-size: var(--fs-body); font-weight: 600; }
-a { color: var(--accent-text); text-decoration: none; }
+a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 code, pre, kbd { font-family: var(--font-mono); font-size: 13px; }
 ul { margin: 0; padding: 0; list-style: none; }
@@ -43,7 +43,7 @@ button { font: inherit; color: inherit; }
 }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 10px 26px; color: var(--text); }
 .brand:hover { text-decoration: none; }
-.brand-mark { width: 30px; height: 30px; display: grid; place-items: center; color: var(--accent); }
+.brand-mark { width: 30px; height: 30px; display: grid; place-items: center; color: var(--highlight); }
 .brand-name { font-family: var(--font-display); font-weight: 500; letter-spacing: 0.32em; font-size: 16px; line-height: 1.1; }
 .brand-sub { color: var(--text-3); font-size: 12px; letter-spacing: 0.04em; margin-top: 3px; }
 
@@ -55,9 +55,9 @@ button { font: inherit; color: inherit; }
   padding: 8px 12px; border-radius: var(--radius); color: var(--text-2); font-weight: 500; font-size: 14px;
   transition: background var(--t) var(--ease), color var(--t) var(--ease);
 }
-.nav-link:hover { background: var(--surface); color: var(--text); text-decoration: none; }
-.nav-link.active { background: var(--surface); color: var(--text); }
-.nav-link.active::before { content: ''; position: absolute; left: -16px; top: 7px; bottom: 7px; width: 2px; background: var(--accent); }
+.nav-link:hover { background: var(--nav-hover); color: var(--text); text-decoration: none; }
+.nav-link.active { background: var(--nav-active); color: var(--text); box-shadow: var(--shadow-1); }
+.nav-link.active::before { content: ''; position: absolute; left: -16px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 2px 2px 0; background: var(--highlight); }
 .nav-link svg { color: var(--text-3); flex: none; stroke-width: 1.6; transition: color var(--t) var(--ease); }
 .nav-link:hover svg { color: var(--text-2); }
 .nav-link.active svg { color: var(--accent); }
@@ -79,7 +79,7 @@ button { font: inherit; color: inherit; }
 .page { width: 100%; max-width: 1280px; padding: 44px 56px 96px; margin: 0 auto; animation: page-in 260ms var(--ease) both; }
 @keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 4px; flex-wrap: wrap; }
-.page-head p { color: var(--text-2); margin-top: 8px; max-width: 62ch; font-size: 15px; }
+.page-head p { color: var(--text-2); margin-top: 8px; max-width: 62ch; font-size: var(--fs-lead); }
 .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
@@ -123,7 +123,7 @@ button { font: inherit; color: inherit; }
   .sidebar-foot { display: none; }
   .topbar { padding: 0 20px; position: static; }
   .page { padding: 28px 20px 72px; }
-  h1 { font-size: 26px; }
+  h1 { font-size: 28px; }
 }
 @media (max-width: 520px) {
   .brand-name { letter-spacing: 0.22em; font-size: 14px; }

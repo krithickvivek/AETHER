@@ -9,7 +9,7 @@ test.skip(!process.env.AETHER_SCREENSHOTS, 'set AETHER_SCREENSHOTS=1 to capture 
 test.describe.configure({ mode: 'serial' })
 
 const FAKE = `http://127.0.0.1:${process.env.AETHER_E2E_OLLAMA_PORT ?? 11555}`
-const OUT = join(import.meta.dirname, '..', '..', 'docs', 'screenshots', 'aether-2-refinement')
+const OUT = join(import.meta.dirname, '..', '..', 'docs', 'screenshots', 'identity-redesign')
 const EXPENSES = 'Build an expense tracker in Python with a core module, a command-line entry point and unit tests.'
 const CALCULATOR = 'Build a command-line calculator in Python that adds, subtracts, multiplies and divides two numbers.'
 const setMode = (page: Page, mode: string) => page.request.post(`${FAKE}/__mode`, { data: { mode } })

@@ -29,17 +29,19 @@ const ratio = (a: string, b: string) => {
   const x = lum(a), y = lum(b)
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
-const hue = (hex: string) => {
+function hsl(hex: string): { h: number; s: number; l: number } {
   const [r, g, b] = rgb(hex).map((v) => v / 255) as [number, number, number]
   const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min
-  if (d === 0) return -1
+  const l = (max + min) / 2
+  if (d === 0) return { h: -1, s: 0, l: l * 100 }
   const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4
-  return (h * 60 + 360) % 360
+  return { h: (h * 60 + 360) % 360, s: (d / (1 - Math.abs(2 * l - 1))) * 100, l: l * 100 }
 }
+const hue = (hex: string) => hsl(hex).h
 
 const STATUSES = ['success', 'warning', 'error', 'info', 'neutral', 'running']
 const SURFACES = ['--color-background', '--color-sidebar', '--color-surface', '--color-surface-secondary', '--color-surface-elevated']
-const TOKENS = [...SURFACES, '--color-border', '--color-border-subtle', '--color-border-control', '--color-text-primary', '--color-text-secondary', '--color-text-muted', '--color-text-disabled', '--color-text-inverse', '--color-accent', '--color-accent-hover', '--color-accent-active', '--color-accent-subtle', '--color-accent-border', '--color-accent-text', '--color-focus']
+const TOKENS = [...SURFACES, '--color-border', '--color-border-subtle', '--color-border-control', '--color-text-primary', '--color-text-secondary', '--color-text-muted', '--color-text-disabled', '--color-text-inverse', '--color-accent', '--color-accent-hover', '--color-accent-active', '--color-accent-subtle', '--color-accent-border', '--color-accent-text', '--color-focus', '--color-highlight', '--color-nav-hover', '--color-nav-active', '--color-btn-secondary', '--color-btn-secondary-hover']
 
 for (const [name, t] of [['light', LIGHT], ['dark', DARK]] as const) {
   describe(`${name} theme contrast`, () => {
@@ -63,6 +65,17 @@ for (const [name, t] of [['light', LIGHT], ['dark', DARK]] as const) {
         expect(ratio(t('--color-text-inverse'), t(state)), `inverse text on ${state}`).toBeGreaterThanOrEqual(4.5)
       }
       expect(ratio(t('--color-accent-text'), t('--color-accent-subtle'))).toBeGreaterThanOrEqual(4.5)
+    })
+
+    it('navigation and secondary-button states keep their text readable', () => {
+      for (const fill of ['--color-nav-hover', '--color-nav-active', '--color-btn-secondary', '--color-btn-secondary-hover']) {
+        for (const text of ['--color-text-primary', '--color-text-secondary']) expect(ratio(t(text), t(fill)), `${text} on ${fill}`).toBeGreaterThanOrEqual(4.5)
+      }
+      expect(ratio(t('--color-accent-text'), t('--color-nav-active'))).toBeGreaterThanOrEqual(4.5)
+    })
+
+    it('the metal highlight is visible (3:1) on the sidebar and the page; it is decorative, never text', () => {
+      for (const surface of ['--color-sidebar', '--color-background']) expect(ratio(t('--color-highlight'), t(surface)), `highlight on ${surface}`).toBeGreaterThanOrEqual(3)
     })
 
     it('control borders are at least 3:1 against the surface they sit on', () => {
@@ -104,16 +117,47 @@ describe('semantic identity is the same in both themes', () => {
       expect(h >= 350 || h <= 10, `error-${part} hue ${h.toFixed(0)}`).toBe(true)
     }
   })
-  it('neutral stays grey (channels within 16 of each other)', () => {
-    for (const t of [LIGHT, DARK]) {
-      const [r, g, b] = rgb(t('--status-neutral-indicator'))
-      expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThanOrEqual(16)
+  it('neutral stays a quiet grey (saturation at most 20%)', () => {
+    for (const t of [LIGHT, DARK]) expect(hsl(t('--status-neutral-indicator')).s).toBeLessThanOrEqual(20)
+  })
+})
+
+describe('the two palettes: Midnight Teal (dark) and Porcelain and Sage (light)', () => {
+  it('dark surfaces are blue-green midnight (hue 170-205), restrained (saturation <= 60%), and never pure black', () => {
+    for (const k of SURFACES) {
+      const c = hsl(DARK(k))
+      expect(c.h >= 170 && c.h <= 205, `${k} hue ${c.h.toFixed(0)}`).toBe(true)
+      expect(c.s, `${k} saturation`).toBeLessThanOrEqual(60)
+      expect(c.l, `${k} lightness`).toBeGreaterThan(3)
+      expect(c.l, `${k} lightness`).toBeLessThan(28)
     }
   })
-  it('dark surfaces are neutral black/charcoal, not blue-tinted', () => {
+  it('dark surfaces step up in lightness: sidebar < page < card < raised < overlay', () => {
+    const order = ['--color-sidebar', '--color-background', '--color-surface', '--color-surface-secondary', '--color-surface-elevated']
+    const values = order.map((k) => lum(DARK(k)))
+    expect([...values].sort((a, b) => a - b)).toEqual(values)
+  })
+  it('light surfaces are porcelain and sage (hue 120-175, channel spread <= 16 so they stay pale) and never pure white', () => {
     for (const k of SURFACES) {
-      const [r, , b] = rgb(DARK(k))
-      expect(b - r, k).toBeLessThanOrEqual(3)
+      const c = hsl(LIGHT(k))
+      expect(c.h >= 120 && c.h <= 175, `${k} hue ${c.h.toFixed(0)}`).toBe(true)
+      const ch = rgb(LIGHT(k))
+      expect(Math.max(...ch) - Math.min(...ch), `${k} channel spread`).toBeLessThanOrEqual(16)
+      expect(LIGHT(k).toLowerCase(), k).not.toBe('#ffffff')
+    }
+  })
+  it('the accent is teal in both themes, a different hue family from success green, and the highlight is a warm metal', () => {
+    for (const t of [LIGHT, DARK]) {
+      const a = hue(t('--color-accent')), s = hue(t('--status-success-indicator')), m = hue(t('--color-highlight'))
+      expect(a >= 160 && a <= 190, `accent hue ${a.toFixed(0)}`).toBe(true)
+      expect(Math.abs(a - s), 'accent vs success').toBeGreaterThanOrEqual(15)
+      expect(m >= 30 && m <= 55, `highlight hue ${m.toFixed(0)}`).toBe(true)
+    }
+  })
+  it('light and dark are distinct experiences: every surface differs and light is the lighter theme', () => {
+    for (const k of SURFACES) {
+      expect(LIGHT(k)).not.toBe(DARK(k))
+      expect(lum(LIGHT(k)), k).toBeGreaterThan(lum(DARK(k)))
     }
   })
 })

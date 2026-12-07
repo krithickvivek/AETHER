@@ -7,10 +7,17 @@
 /* ======================= shared (not colour) ======================= */
 :root {
   --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: ui-serif, 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+  /* editorial serif for titles and figures: the first one installed wins (Palatino Linotype ships with Windows, Iowan Old Style with macOS) */
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', 'Source Serif 4', Georgia, serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
-  --fs-meta: 13px;
+  /* type scale (px): metric 44, display 34, section 17, lead 15.5, body 14.5, meta 13, label 12 */
+  --fs-metric: 44px;
+  --fs-display: 34px;
+  --fs-section: 17px;
+  --fs-lead: 15.5px;
   --fs-body: 14.5px;
+  --fs-meta: 13px;
+  --fs-label: 12px;
   --radius-sm: 3px;
   --radius: 5px;
   --radius-lg: 7px;
@@ -20,88 +27,104 @@
   --t: 140ms;
 }
 
-/* ======================= LIGHT: soft warm neutrals, charcoal text, bronze accent ======================= */
+/* ======================= LIGHT: Porcelain and Sage ======================= */
+/* Cool porcelain page, sage sidebar, near-white cards (never pure white), deep forest-teal accent, antique-brass details. */
 :root,
 :root[data-theme='light'] {
   color-scheme: light;
 
-  /* A. foundation */
-  --color-background: #f3f1ec;
-  --color-sidebar: #ebe8e1;
-  --color-surface: #faf9f6;
-  --color-surface-secondary: #efece6;
-  --color-surface-elevated: #fcfbf9;
-  --color-border: #d6d2c9;
-  --color-border-subtle: #e4e1d9;
-  --color-border-control: #8a867c;     /* inputs and outlined buttons: 3:1 against the page (WCAG 1.4.11) */
-  --color-overlay: rgba(30, 29, 26, 0.45);
+  /* A. foundation: page < card < raised < overlay; sidebar is its own sage tone */
+  --color-background: #eef3f0;
+  --color-sidebar: #e1eae5;
+  --color-surface: #f8fbf9;
+  --color-surface-secondary: #e9f0ec;
+  --color-surface-elevated: #fcfefd;
+  --color-border: #c9d9d2;
+  --color-border-subtle: #dce7e2;
+  --color-border-control: #6f8a82;     /* inputs and outlined buttons: 3:1 against page and card (WCAG 1.4.11) */
+  --color-overlay: rgba(16, 33, 29, 0.42);
 
   /* B. text */
-  --color-text-primary: #1e1d1a;
-  --color-text-secondary: #4f4c45;
-  --color-text-muted: #67635a;
-  --color-text-disabled: #a09c92;
-  --color-text-inverse: #fbf9f4;       /* text on the accent and on solid danger buttons */
+  --color-text-primary: #13211e;
+  --color-text-secondary: #38504a;
+  --color-text-muted: #52675f;
+  --color-text-disabled: #9db1aa;
+  --color-text-inverse: #f6fcfa;       /* text on the accent and on solid danger buttons */
 
-  /* C. accent: champagne bronze, deepened for light surfaces */
-  --color-accent: #7e5f2e;
-  --color-accent-hover: #6e5226;
-  --color-accent-active: #5f4620;
-  --color-accent-subtle: #ece3d2;
-  --color-accent-border: #c4ae84;
-  --color-accent-text: #7a5a28;
-  --color-focus: #7e5f2e;
+  /* C. accent: forest teal (actions, links, selection, focus) + brass highlight (brand mark and active-navigation bar only) */
+  --color-accent: #0e6b5c;
+  --color-accent-hover: #0a5a4d;
+  --color-accent-active: #074b40;
+  --color-accent-subtle: #d8ece6;
+  --color-accent-border: #8fc4b8;
+  --color-accent-text: #0a6153;        /* links and accent text */
+  --color-focus: #0e6b5c;
+  --color-highlight: #94722f;          /* decorative metal, never text */
 
-  /* D. status: success / warning / error / information / neutral / running (each: text, bg, border, indicator) */
-  --status-success-text: #17653a;   --status-success-bg: #e3f3e9;   --status-success-border: #9fd3b5;   --status-success-indicator: #1a8f50;
+  /* D. navigation and secondary controls */
+  --color-nav-hover: #e9f1ed;
+  --color-nav-active: #f8fbf9;
+  --color-btn-secondary: #f1f6f3;
+  --color-btn-secondary-hover: #e3ece7;
+
+  /* E. status: success / warning / error / information / neutral / running (each: text, bg, border, indicator) */
+  --status-success-text: #15643a;   --status-success-bg: #e0f2e7;   --status-success-border: #9fd3b5;   --status-success-indicator: #1a8f50;
   --status-warning-text: #7a4b00;   --status-warning-bg: #fff1d0;   --status-warning-border: #e3be62;   --status-warning-indicator: #b87400;
   --status-error-text: #a8201a;     --status-error-bg: #fce8e6;     --status-error-border: #edb1ac;     --status-error-indicator: #c9302a;
   --status-info-text: #1a55ac;      --status-info-bg: #e6effc;      --status-info-border: #a9c5ee;      --status-info-indicator: #2468d0;
-  --status-neutral-text: #4f4c45;   --status-neutral-bg: #ece9e3;   --status-neutral-border: #cfcbc1;   --status-neutral-indicator: #76726a;
+  --status-neutral-text: #3f544e;   --status-neutral-bg: #e6eeea;   --status-neutral-border: #c3d2cb;   --status-neutral-indicator: #6c827b;
   --status-running-text: #1a55ac;   --status-running-bg: #e6effc;   --status-running-border: #a9c5ee;   --status-running-indicator: #1b5fc9;
 
-  /* depth: light surfaces use a soft shadow; dark ones separate by tone instead */
-  --shadow-1: 0 1px 2px rgba(40, 36, 28, 0.06);
-  --shadow-2: 0 10px 30px rgba(40, 36, 28, 0.16);
+  /* depth: porcelain cards lift with a soft green-tinted shadow */
+  --shadow-1: 0 1px 2px rgba(16, 42, 36, 0.07), 0 1px 1px rgba(16, 42, 36, 0.04);
+  --shadow-2: 0 12px 32px rgba(16, 42, 36, 0.18);
 }
 
-/* ======================= DARK: natural black and charcoal (no navy, no blue tint) ======================= */
+/* ======================= DARK: Midnight Teal ======================= */
+/* Deep blue-green midnight, layered teal-tinted surfaces, jade accent, champagne highlight. Never pure black, no gradients, no glow. */
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-background: #090909;
-  --color-sidebar: #0c0c0c;
-  --color-surface: #151515;
-  --color-surface-secondary: #1b1b1b;
-  --color-surface-elevated: #222222;
-  --color-border: #303030;
-  --color-border-subtle: #212121;
-  --color-border-control: #717171;
-  --color-overlay: rgba(0, 0, 0, 0.66);
+  --color-background: #081a1d;
+  --color-sidebar: #061316;
+  --color-surface: #0e2428;
+  --color-surface-secondary: #143036;
+  --color-surface-elevated: #1b3e45;
+  --color-border: #27484f;
+  --color-border-subtle: #1a3438;
+  --color-border-control: #6b979d;
+  --color-overlay: rgba(2, 12, 14, 0.72);
 
-  --color-text-primary: #f2f2f2;
-  --color-text-secondary: #b0b0b0;
-  --color-text-muted: #8d8d8d;
-  --color-text-disabled: #5c5c5c;
-  --color-text-inverse: #121110;
+  --color-text-primary: #e9f2f0;
+  --color-text-secondary: #b6cccb;
+  --color-text-muted: #8fadad;
+  --color-text-disabled: #587578;
+  --color-text-inverse: #04191b;
 
-  --color-accent: #b9996a;
-  --color-accent-hover: #c9ab7e;
-  --color-accent-active: #a8885a;
-  --color-accent-subtle: #221d15;
-  --color-accent-border: #5c4b30;
-  --color-accent-text: #d6bb8c;
-  --color-focus: #d6bb8c;
+  --color-accent: #43c0ad;
+  --color-accent-hover: #66d4c2;
+  --color-accent-active: #33a695;
+  --color-accent-subtle: #0f3030;
+  --color-accent-border: #2b6b66;
+  --color-accent-text: #7fdccb;
+  --color-focus: #7fdccb;
+  --color-highlight: #dcc28f;          /* champagne */
 
-  --status-success-text: #6fd39b;   --status-success-bg: #0f2a1c;   --status-success-border: #21603d;   --status-success-indicator: #3fbf7f;
-  --status-warning-text: #f5b84b;   --status-warning-bg: #2e2108;   --status-warning-border: #6e4e12;   --status-warning-indicator: #f0a92e;
-  --status-error-text: #ff8f85;     --status-error-bg: #331513;     --status-error-border: #7e2d27;     --status-error-indicator: #f0645a;
-  --status-info-text: #86b8ff;      --status-info-bg: #11233f;      --status-info-border: #28528f;      --status-info-indicator: #5c9df5;
-  --status-neutral-text: #b0b0b0;   --status-neutral-bg: #1b1b1b;   --status-neutral-border: #353535;   --status-neutral-indicator: #8d8d8d;
-  --status-running-text: #86b8ff;   --status-running-bg: #11233f;   --status-running-border: #28528f;   --status-running-indicator: #4d93f7;
+  --color-nav-hover: #0e2428;
+  --color-nav-active: #143036;
+  --color-btn-secondary: #0e2428;
+  --color-btn-secondary-hover: #1b3e45;
 
-  --shadow-1: none;
-  --shadow-2: 0 14px 40px rgba(0, 0, 0, 0.6);
+  --status-success-text: #6fd48c;   --status-success-bg: #0e2b1f;   --status-success-border: #21603d;   --status-success-indicator: #46c27a;
+  --status-warning-text: #f2bb4e;   --status-warning-bg: #2d2409;   --status-warning-border: #6e4e12;   --status-warning-indicator: #f0a92e;
+  --status-error-text: #ff9186;     --status-error-bg: #341718;     --status-error-border: #7e2d27;     --status-error-indicator: #f0675c;
+  --status-info-text: #86b9ff;      --status-info-bg: #10253f;      --status-info-border: #28528f;      --status-info-indicator: #5f9ff7;
+  --status-neutral-text: #a9bfbf;   --status-neutral-bg: #14292d;   --status-neutral-border: #2f4b50;   --status-neutral-indicator: #8aa3a3;
+  --status-running-text: #86b9ff;   --status-running-bg: #10253f;   --status-running-border: #28528f;   --status-running-indicator: #4f95f7;
+
+  /* depth in the dark comes from tone; a hairline of light on the card's top edge and a deep shadow for overlays */
+  --shadow-1: 0 1px 0 rgba(160, 220, 215, 0.04) inset;
+  --shadow-2: 0 16px 44px rgba(0, 6, 8, 0.65);
 }
 
 /* ======================= short aliases used by the component CSS (still shared tokens) ======================= */
@@ -122,6 +145,12 @@
   --accent-text: var(--color-accent-text);
   --accent-soft: var(--color-accent-subtle);
   --accent-line: var(--color-accent-border);
+  --highlight: var(--color-highlight);
+  --link: var(--color-accent-text);
+  --nav-hover: var(--color-nav-hover);
+  --nav-active: var(--color-nav-active);
+  --btn2: var(--color-btn-secondary);
+  --btn2-hover: var(--color-btn-secondary-hover);
   --done: var(--status-success-indicator);
   --wait: var(--status-warning-indicator);
   --fail: var(--status-error-indicator);

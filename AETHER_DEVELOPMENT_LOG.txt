@@ -4,16 +4,15 @@ AETHER DEVELOPMENT LOG  (REFRESHED EVERY TASK: previous content is replaced)
 Rule (owner): overwrite this file after every task with only the latest results. Earlier records are in git history.
 
 Last updated: 2026-12-07
-Task: unified development startup. Branch feature/aether-ui-redesign, local only.
+Task: AETHER 2.0 visual identity redesign. Branch feature/aether-ui-redesign, local only.
 
-Cause of the HTTP 502: nothing ever started the API for the React frontend (no start script existed in git history); the API
-process started by hand on 5 Dec had ended. Vite only proxies /api to 127.0.0.1:8765.
-Done: scripts/dev.ps1 (Windows PowerShell 5.1): starts the API (python -m aether_api --dev) and Vite, waits for both, checks the
-dashboard-to-backend path through the proxy, supervises, Ctrl+C stops only what it started (process id + start time recorded in
-.aether/dev-<api>-<ui>.json). Reuses a healthy service, refuses foreign port holders and an API without --dev, reports missing
-tools, startup failure, readiness timeout and a service that dies. -Check, -Stop, -ReadOnly, -Streamlit. README updated.
-Tested on spare ports and on the real ports (reused the user's Vite, started the API, proxy returned 200, Ctrl+C removed only the API).
-Untouched: backend, frontend, agents, API, test orchestration.
-Known: powershell.exe itself takes ~17 s to start on this machine; recent Vite refuses a second dev server of the same project;
-closing the window with the X button skips cleanup (use -Stop afterwards).
-Still open from earlier: stray test run in the real history (e00aeceae47349dd95e5f4c190e64f0f); Mission 3 isolation choice; qwen2.5-coder:3b; clean Run B.
+Dark = Midnight Teal (blue-green surfaces #061316 sidebar, #081a1d page, #0e2428 card, #143036 raised, #1b3e45 overlay; jade accent
+#43c0ad; champagne #dcc28f for brand mark and active-nav bar). Light = Porcelain and Sage (#eef3f0 page, #e1eae5 sidebar, #f8fbf9 card;
+forest-teal accent #0e6b5c; antique brass #94722f). Status colours keep their meaning (green/amber/red/blue/grey) in both themes.
+New tokens: highlight, nav-hover/active, secondary button, link; type scale (metric 44, display 34, section 17, lead 15.5, body 14.5,
+meta 13, label 12). Serif display (Palatino/Iowan stack) for page titles and metric figures, Inter-style sans for everything else.
+Changed: tokens.css, base.css, components.css, contrast.test.ts (palette rules replace the old "neutral black" rule), theme.spec.ts
+(new dark page colour), redesign-shots.spec.ts (output folder). No backend, API, agent or component logic changes.
+Checks: vitest 160 passed, tsc/eslint/build clean, Playwright 60 passed (8 screenshot seeders skipped), 40 screenshots reviewed in
+docs/screenshots/identity-redesign/.
+Note: theme.spec "every status word" depends on runs seeded by other specs; fails if run alone (pre-existing).
