@@ -4,14 +4,16 @@ AETHER DEVELOPMENT LOG  (REFRESHED EVERY TASK: previous content is replaced)
 Rule (owner): overwrite this file after every task with only the latest results. Earlier records are in git history.
 
 Last updated: 2026-12-07
-Task: AETHER 2.0 visual refinement (surface hierarchy, cards, dashboard and page refinements). Branch feature/aether-ui-redesign, local only.
+Task: unified development startup. Branch feature/aether-ui-redesign, local only.
 
-Starting point: 3145a5f. Finding: the previous phase changed tokens, not the look; panels were flat hairline-divided sections.
-Done: panels are cards (page < card < raised row < overlay) in both themes; dashboard banner, summary, quick actions as cards;
-list rows no longer overhang the column; undecided approval card and "Needs you" banner carry a status bar; recessed input
-well; Files path moved out of the heading; approvals evidence shown as "Matched on" tags; execution header uses the tonal status;
-progress strip 2 columns on phones; settings cards equal height; 18 new browser checks (surface hierarchy, overlap and overflow at 4 widths
-x 2 themes, keyboard focus, theme control by keyboard, decision card). Screenshots: docs/screenshots/aether-2-refinement/.
-Untouched: backend, API, agent logic, approval behaviour. Nothing pushed or merged.
-Known: Orchestrator "Manager: Waiting" on a completed run comes from the recorded event log (backend data); tab row at 390 px scrolls.
+Cause of the HTTP 502: nothing ever started the API for the React frontend (no start script existed in git history); the API
+process started by hand on 5 Dec had ended. Vite only proxies /api to 127.0.0.1:8765.
+Done: scripts/dev.ps1 (Windows PowerShell 5.1): starts the API (python -m aether_api --dev) and Vite, waits for both, checks the
+dashboard-to-backend path through the proxy, supervises, Ctrl+C stops only what it started (process id + start time recorded in
+.aether/dev-<api>-<ui>.json). Reuses a healthy service, refuses foreign port holders and an API without --dev, reports missing
+tools, startup failure, readiness timeout and a service that dies. -Check, -Stop, -ReadOnly, -Streamlit. README updated.
+Tested on spare ports and on the real ports (reused the user's Vite, started the API, proxy returned 200, Ctrl+C removed only the API).
+Untouched: backend, frontend, agents, API, test orchestration.
+Known: powershell.exe itself takes ~17 s to start on this machine; recent Vite refuses a second dev server of the same project;
+closing the window with the X button skips cleanup (use -Stop afterwards).
 Still open from earlier: stray test run in the real history (e00aeceae47349dd95e5f4c190e64f0f); Mission 3 isolation choice; qwen2.5-coder:3b; clean Run B.

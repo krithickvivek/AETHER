@@ -168,9 +168,21 @@ A second web interface (React, Vite, TypeScript, TanStack Query) talks to the we
 ```bash
 cd frontend
 npm install                  # once
-# terminal 1 (project folder):  python -m aether_api --dev
-# terminal 2 (frontend/):       npm run dev        # http://localhost:5173
 ```
+
+**Start everything with one command** (Windows PowerShell 5.1 or newer, from the project folder):
+
+```powershell
+.\scripts\dev.ps1            # then open http://localhost:5173/
+```
+
+It starts the API (`python -m aether_api --dev`) and the Vite dev server, waits until both answer, checks that the dashboard reaches the backend through the Vite proxy, prints the URLs and keeps running; **Ctrl+C** stops what it started.
+- **Reuse, never duplicate:** a service that already answers on its port is reused. A port held by something that is not AETHER (or an AETHER API started without `--dev`) is reported and nothing is started.
+- **Ownership:** it records every process it starts (with its start time) in `.aether/dev-<api port>-<ui port>.json` and ends only those process trees. It never stops a service you started yourself.
+- **Options:** `-Check` (report only, starts nothing), `-Stop` (end processes a crashed earlier run left behind), `-ReadOnly`, `-Streamlit` (also start the legacy interface on 8501), `-ApiPort`, `-UiPort`, `-StartupTimeoutSec`. Logs: `.aether/logs/`.
+- **Exit codes:** 0 stopped normally, 1 a service failed, 2 could not start (missing tool, busy port, already supervised), 3 not ready in time. It installs nothing; if Python packages or `frontend/node_modules` are missing it tells you which command to run.
+- If PowerShell blocks the script: `powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1`.
+- The manual way still works: terminal 1 `python -m aether_api --dev`, terminal 2 `cd frontend; npm run dev`. Recent Vite versions refuse a second dev server for the same project (they report the first one's PID), so do not mix the manual way with a second copy.
 
 - The browser only talks to the Vite server. Vite forwards every `/api` request to the API (default `http://127.0.0.1:8765`; set `AETHER_API_TARGET` to change it, `AETHER_UI_PORT` to change port 5173). Because the API checks the `Origin` header, start it with `--dev`; without it the page shows a message telling you so.
 - Without hot reload: `npm run build` then `npm run preview` (same port and proxy). The API itself does not serve the built files.
