@@ -1,19 +1,10 @@
-================================================================================
-AETHER DEVELOPMENT LOG  (REFRESHED EVERY TASK: previous content is replaced)
-================================================================================
-Rule (owner): overwrite this file after every task with only the latest results. Earlier records are in git history.
+AETHER - final QA pass on the 3.0 redesign
 
-Last updated: 2026-12-08
-Task: AETHER 3.0 product redesign (frontend only). Branch feature/aether-ui-redesign, local only.
-
-Brand: forest teal #0B3935 (identity), warm orange #F28A24 (primary action, active-nav mark), warm ivory #F5F0E8, deep ink #172421.
-Light = Warm Ivory; Dark = Deep Forest (own palette, not an inversion). Instrument Serif (new dependency @fontsource/instrument-serif,
-bundled locally) for display, Inter for UI, JetBrains Mono for technical text.
-New: BrandMark module (src/components/brand) - the ONE place the logo lives; the existing interim mark and favicon are unchanged and
-the approved logo was NOT created (reference image not supplied). WaveMesh hero artwork, ThemeToggle in the header, 5 dashboard
-metrics, Current workflow and Agent team panels, Orchestrator requirement/coordination/outputs layout, Approvals "why / if you approve /
-if you reject" panel, Files filter, new empty/error copy. No backend, API or agent changes.
-Tests: vitest 162, tsc, eslint, build clean; Playwright full suite passed after fixes (hero background-color; hard-coded dark colour).
-Screenshots: docs/screenshots/aether-3-redesign (60).
-Known: no logo asset set yet; no boot/loading splash; History shows "Unknown" status for old entries (existing data, unchanged).
-Still open from earlier: stray test run in real history; Mission 3 isolation choice; qwen2.5-coder:3b; clean Run B.
+Fixed:
+- 820/1024 px: a stray empty band above the page content (shell grid rows).
+- 390 px: History and Settings model tables now stack as labelled cards instead of scrolling sideways.
+- Tab row: left fade so a clipped neighbouring tab is not cut mid-word.
+- Flaky generation test: asserted no '7b' anywhere on the page, but the random hex API instance id contains '7b' about 4 percent of the time. Now scoped to the models table (test bug, not an app bug).
+- screenshots.spec.ts locator made unambiguous after the new View Recent Runs button.
+Not changed: scripts/dev.ps1 (supervisor pid anomaly not reproducible; controlled run matched and cleaned up).
+No backend, API, agent or persistence files changed.

@@ -92,7 +92,7 @@ a.list-row:hover, button.list-row:hover, .list-row.is-clickable:hover { backgrou
 /* inside a card the rows run edge to edge, so separators and hover meet the card border exactly */
 .panel .list-row { margin: 0 -20px; padding: 13px 20px; border-radius: 0; }
 .panel button.list-row { width: calc(100% + 40px); }
-.panel .divided > .list-row:last-child:hover { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+.panel .divided > .list-row:last-child { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 .list-row-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-row-meta { color: var(--text-3); font-size: var(--fs-meta); grid-column: 1 / -1; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 button.list-row { width: calc(100% + 24px); background: none; border: 0; text-align: left; }
@@ -191,3 +191,16 @@ button.list-row { width: calc(100% + 24px); background: none; border: 0; text-al
 .tree-row.is-selected svg { color: var(--accent); }
 .tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-size { margin-left: auto; color: var(--text-3); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+/* wide tables become stacked cards on a phone: no sideways scrolling to find a column */
+@media (max-width: 600px) {
+  .table-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .table-stack, .table-stack tbody { display: block; }
+  .table-stack tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .table-stack tr:last-child { border-bottom: 0; }
+  .table-stack td { display: block; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .table-stack td::before { content: attr(data-label); display: block; color: var(--text-3); font-size: 12px; margin-bottom: 1px; }
+  .table-stack td.cell-title { grid-column: 1 / -1; max-width: none; white-space: normal; font-weight: 600; }
+  .table-stack td.cell-title::before, .table-stack td:not([data-label])::before { content: none; }
+  .table-stack td.num { text-align: left; }
+}

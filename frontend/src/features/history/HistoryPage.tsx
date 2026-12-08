@@ -106,16 +106,16 @@ export function HistoryPage() {
               </select>
             ) : undefined}>
             <div className="table-scroll">
-              <table className="table">
+              <table className="table table-stack">
                 <thead><tr><th>Requirement</th><th>Status</th><th>When</th><th className="num">Files</th></tr></thead>
                 <tbody>
                   {shown.map((entry) => (
                     <tr key={entry.entry_id} className={`is-clickable${selected?.entry_id === entry.entry_id ? ' is-selected' : ''}`} onClick={() => setSearch({ entry: entry.entry_id })}
                       onKeyDown={(event) => { if (event.key === 'Enter') setSearch({ entry: entry.entry_id }) }} tabIndex={0} aria-selected={selected?.entry_id === entry.entry_id}>
                       <td className="cell-title">{truncate(entry.requirement, 70)}</td>
-                      <td><StatusChip status={entry.run_status} variant="text" /></td>
-                      <td className="muted nowrap">{formatDateTime(entry.started_at)}</td>
-                      <td className="num muted">{entry.file_count ?? '–'}</td>
+                      <td data-label="Status"><StatusChip status={entry.run_status} variant="text" /></td>
+                      <td className="muted nowrap" data-label="When">{formatDateTime(entry.started_at)}</td>
+                      <td className="num muted" data-label="Files">{entry.file_count ?? '–'}</td>
                     </tr>
                   ))}
                 </tbody>

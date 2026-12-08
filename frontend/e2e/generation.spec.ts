@@ -104,5 +104,6 @@ test('@fake-ollama settings list both roles and the candidate model is not the d
   await page.goto('/settings')
   await expect(page.getByText('candidate (not default)')).toBeVisible()
   await expect(page.getByText('qwen2.5-coder:3b').first()).toBeVisible()
-  await expect(page.getByText(/7b/i)).toHaveCount(0)
+  // no 7b model is registered. Scoped to the model table: the page also prints the API's random hex instance id, which contains "7b" by chance about 4% of the time.
+  await expect(page.getByRole('table', { name: 'Registered models' }).getByText(/7b/i)).toHaveCount(0)
 })

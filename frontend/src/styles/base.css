@@ -106,7 +106,7 @@ button { font: inherit; color: inherit; }
 
 /* ---------- narrow screens: the same navigation as an always-visible row of tabs (nothing to open or close) ---------- */
 @media (max-width: 980px) {
-  .shell { grid-template-columns: minmax(0, 1fr); }
+  .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .sidebar {
     position: sticky; top: 0; z-index: 10; height: auto; flex-direction: row; align-items: center; gap: 6px;
     padding: 0 14px 0 16px; border-right: 0; border-bottom: 1px solid var(--line);
@@ -116,7 +116,7 @@ button { font: inherit; color: inherit; }
   .nav { flex-direction: row; align-items: center; gap: 2px; overflow-x: auto; overflow-y: hidden; flex: 1; min-width: 0; scrollbar-width: none; padding: 8px 0; }
   .nav::-webkit-scrollbar { display: none; }
   .nav-group { display: none; }
-  .nav { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px; }
+  .nav { -webkit-mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 28px), transparent); padding-right: 24px; }
   .nav-link { flex: none; padding: 8px 12px; gap: 8px; white-space: nowrap; }
   .nav-link svg { display: none; }
   .nav-link.active { background: none; box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }

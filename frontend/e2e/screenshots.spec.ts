@@ -29,6 +29,6 @@ test('capture the demo flow', async ({ page }) => {
   await expect(page.getByRole('cell', { name: /calculator/ })).toBeVisible()
   await page.screenshot({ path: out('07-history'), fullPage: true })
   await page.goto('/')
-  await expect(page.getByText('Recent runs')).toBeVisible()
+  await expect(page.getByText('Recent runs', { exact: true })).toBeVisible()
   await page.screenshot({ path: out('01-dashboard'), fullPage: true })
 })

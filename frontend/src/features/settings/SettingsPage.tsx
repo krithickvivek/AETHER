@@ -74,18 +74,18 @@ export function SettingsPage() {
               {models.data.config_error ? <Banner tone="warn" title="A model setting is invalid.">{models.data.config_error}</Banner> : null}
             </div>
             <div className="table-scroll">
-              <table className="table" aria-label="Registered models">
+              <table className="table table-stack" aria-label="Registered models">
                 <thead><tr><th>Role</th><th>Model</th><th>Status</th><th>Downloaded</th><th className="num">Context</th><th className="num">RAM needed</th><th>License</th></tr></thead>
                 <tbody>
                   {models.data.models.map((model) => (
                     <tr key={`${model.role}:${model.tag}`}>
-                      <td>{model.role}</td>
-                      <td className="mono">{model.tag}{model.in_use ? ' · in use' : ''}</td>
-                      <td><span className={`tag${model.status === 'baseline' ? ' tag-accent' : ''}`}>{model.status === 'candidate' ? 'candidate (not default)' : model.status}</span></td>
-                      <td>{model.installed === null ? 'unknown' : model.installed ? 'yes' : `no (${model.download_gb} GB)`}</td>
-                      <td className="num">{model.num_ctx.toLocaleString()}</td>
-                      <td className="num">{model.min_free_ram_gb} GB</td>
-                      <td className="muted" title={model.license_note}>{model.license_name}</td>
+                      <td data-label="Role">{model.role}</td>
+                      <td className="mono" data-label="Model">{model.tag}{model.in_use ? ' · in use' : ''}</td>
+                      <td data-label="Status"><span className={`tag${model.status === 'baseline' ? ' tag-accent' : ''}`}>{model.status === 'candidate' ? 'candidate (not default)' : model.status}</span></td>
+                      <td data-label="Downloaded">{model.installed === null ? 'unknown' : model.installed ? 'yes' : `no (${model.download_gb} GB)`}</td>
+                      <td className="num" data-label="Context">{model.num_ctx.toLocaleString()}</td>
+                      <td className="num" data-label="RAM needed">{model.min_free_ram_gb} GB</td>
+                      <td className="muted" data-label="License" title={model.license_note}>{model.license_name}</td>
                     </tr>
                   ))}
                 </tbody>
