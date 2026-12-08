@@ -1,8 +1,9 @@
 // The spotlight navigation: an active pill that travels on springs (the edge in front is stiffer, so the pill
 // stretches and settles), a dashed hover well that follows the pointer, labels that light up as the pill passes
-// under them, and, in the narrow tab row, a beam of dots over the active tab that thins to a thread while the pill
-// travels and blooms in the accent colour when it arrives. Adapted from a "spotlight tabs" template: the motion
-// numbers are the template's, the colours come from the design tokens (--color-spot-*) in both themes.
+// under them, and a field of dots drawn INSIDE the box you point at (and inside the pill for a moment after you
+// arrive): dots near the pointer light up in the accent colour and the rest stay faint, so labels stay readable.
+// Adapted from a "spotlight tabs" template: the motion numbers are the template's, the colours come from the design
+// tokens (--color-spot-*) in both themes.
 //
 // React renders the markup once. This module steps the state every animation frame and writes positions and colours
 // straight to the DOM (never React state), and is cleaned up on unmount.
@@ -22,9 +23,7 @@ function pull(s: Spring, target: number, dt: number) {
 // the template's motion numbers
 const PILL_K0 = 300, PILL_K_LEAD = 230, PILL_K_TRAIL = 150, PILL_K_RATE = 6
 const HOVER_K = 420, HOVER_C = 36, FADE_K = 200, FADE_C = 26
-const SPEED_THIN = 35, FOCUS_THIN = 0.12, FOCUS_K = 90, FOCUS_C = 17, FOCUS_MAX = 1.25
-const BLOOM = 0.75, REARM = 0.4, PULSE_DECAY = 0.12
-const FOLLOW_RATE = 9, TILT_RATE = 6, TILT = -0.05, TILT_MAX = 10
+const POINTER_RATE = 14
 const LIT_RATE = 9, COVER_SPAN = 0.7, COVER = 0.6, HOVER_LIT = 0.35
 const DT_MAX = 0.04
 
@@ -46,102 +45,42 @@ function readPalette(): Palette {
   }
 }
 const mix = (a: RGB, b: RGB, u: number) => `rgb(${Math.round(lerp(a[0], b[0], u))},${Math.round(lerp(a[1], b[1], u))},${Math.round(lerp(a[2], b[2], u))})`
-const mixRaw = (a: RGB, b: RGB, u: number) => `${Math.round(lerp(a[0], b[0], u))},${Math.round(lerp(a[1], b[1], u))},${Math.round(lerp(a[2], b[2], u))}`
 
-// ----------------------------------------------------------------------------------------------- the dot beam
-// The template's beam, scaled to the size of a tab row (S = 0.4): dots on a grid that stays put while the canvas
-// travels, a cone that switches them on, nine breathing rays at its edges, dashed ghost rings and drifting dust.
-const S = 0.4
-const PITCH = 20 * S, R_TOP = 1.9 * S + 0.25, R_FOOT = 6.1 * S, R_UNLIT = 1.5 * S + 0.1, RING_WIDTH = 1.2 * S + 0.2
-const RING_DASH = [2 * S, 2.4 * S], RING_ALPHA = 0.34, EDGE = 0.45, RING_MIN = 3.2 * S
-const BEAM_W = 160
-const BEAM_RES = 2
-
-const DUST = Array.from({ length: 18 }, () => ({ x: Math.random(), y: Math.random(), s: (0.4 + Math.random() * 1.3) * S + 0.2, v: 0.03 + Math.random() * 0.08, p: Math.random() * 6 }))
-const RAYS = Array.from({ length: 9 }, (_, i) => ({ o: (i - 4) / 4, a: 0.25 + Math.random() * 0.5, p: Math.random() * 6, s: 0.6 + Math.random() * 0.8 }))
-
+// ----------------------------------------------------------------------------------------------- the dots in the box
+const PITCH = 7, DOT_RES = 2, REACH = 64
 /**
- * One frame of the beam. It is drawn in "beam space" (x across the beam, y up from the foot at y = H) and, in the
- * sidebar, turned a quarter so it shines to the right of the item instead of up. `alpha` fades the whole beam in and out.
+ * Draws a field of dots filling a box (the hover well or the active pill). Dots near (px, py), the pointer, grow and take
+ * the accent colour; the others stay small and faint. `strength` fades the field; `ink` colours the faint dots.
  */
-function drawBeam(g: CanvasRenderingContext2D, pal: Palette, H: number, T: number, w: number, focus: number, pulse: number, bm: number, tilt: number, vertical: boolean, alpha: number) {
-  const W = BEAM_W
-  const rowFoot = H - 3
-  if (vertical) g.setTransform(0, BEAM_RES, -BEAM_RES, 0, H * BEAM_RES, 0)
-  else g.setTransform(BEAM_RES, 0, 0, BEAM_RES, 0, 0)
-  g.globalAlpha = 1
-  g.clearRect(0, 0, W, H)
-  g.globalAlpha = alpha
-  const f = clamp(focus)
-  const top = (4 + 6 * f) * S, bot = lerp(14 * S, w * 0.95, f)
-  const lean = Math.tan((tilt * Math.PI) / 180)
-  const rays = RAYS.map((r) => ({ cx: r.o * bot * 0.36, br: 0.55 + 0.45 * Math.sin(T * r.s + r.p), a: r.a }))
-  const lit = (x: number, y: number) => {
-    if (y > rowFoot + 1) return 0
-    const yy = y / H
-    const dx = x - (W / 2 + (y - H) * lean)
-    let breath = 0, sum = 0
-    rays.forEach((r) => {
-      const k = 1 / (1 + Math.abs(dx - r.cx * yy) / (14 * S))
-      breath += k * r.a * r.br
-      sum += k * r.a
-    })
-    const half = (lerp(top, bot, yy) / 2) * lerp(1, 0.82 + 0.36 * (breath / sum), f) + PITCH / 2
-    return clamp((half - Math.abs(dx)) / (PITCH * 0.45))
-  }
-  const hot = smooth((f - 0.5) / 0.3)
-  const first = Math.ceil((bm - W / 2) / PITCH)
-  for (let k = first; ; k++) {
-    const x = k * PITCH - bm + W / 2
-    if (x > W) break
-    const side = smooth((W / 2 - 8 * S - Math.abs(x - W / 2)) / (60 * S))
-    for (let y = rowFoot; y > 0; y -= PITCH) {
-      const yy = y / H
-      const rise = smooth((yy - 0.08) / 0.4)
-      const on = lit(x, y)
-      const size = lerp(R_TOP, R_FOOT, Math.pow(yy, 1.5))
-      if (on >= EDGE) {
-        const r = size * lerp(0.72, 1, (on - EDGE) / (1 - EDGE)) * (1 + 0.12 * pulse)
-        const accent: RGB = [0, 1, 2].map((i) => lerp(lerp(pal.top[i] ?? 0, pal.foot[i] ?? 0, yy), pal.flash[i] ?? 0, clamp(pulse))) as unknown as RGB
-        g.fillStyle = `rgba(${mixRaw(pal.ink, accent, hot)},${(lerp(0.25, 1, rise) * side).toFixed(3)})`
-        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill()
-        continue
-      }
-      g.fillStyle = `rgba(${pal.unlit.join(',')},${(rise * side).toFixed(3)})`
-      g.beginPath(); g.arc(x, y, R_UNLIT, 0, Math.PI * 2); g.fill()
-      if (on > 0.02 && size > RING_MIN) {
-        g.strokeStyle = `rgba(${pal.ink.join(',')},${(RING_ALPHA * smooth(on / EDGE + 0.35) * rise * side * hot).toFixed(3)})`
-        g.lineWidth = RING_WIDTH
-        g.setLineDash(RING_DASH)
-        g.beginPath(); g.arc(x, y, size, 0, Math.PI * 2); g.stroke()
-        g.setLineDash([])
-      }
+function drawDots(g: CanvasRenderingContext2D, w: number, h: number, T: number, px: number, py: number, strength: number, accent: RGB, ink: RGB) {
+  g.setTransform(DOT_RES, 0, 0, DOT_RES, 0, 0)
+  g.clearRect(0, 0, w, h)
+  if (strength < 0.01) return
+  const ox = (w % PITCH) / 2, oy = (h % PITCH) / 2
+  for (let y = oy + PITCH / 2; y < h; y += PITCH) {
+    for (let x = ox + PITCH / 2; x < w; x += PITCH) {
+      const d = Math.hypot(x - px, y - py)
+      const k = smooth(1 - d / REACH) * (0.8 + 0.2 * Math.sin(T * 2.4 + x * 0.09 - y * 0.13))
+      g.fillStyle = k > 0.05 ? `rgba(${accent.join(',')},${((0.16 + 0.5 * k) * strength).toFixed(3)})` : `rgba(${ink.join(',')},${(0.1 * strength).toFixed(3)})`
+      g.beginPath(); g.arc(x, y, k > 0.05 ? 0.9 + 1.0 * k : 0.8, 0, Math.PI * 2); g.fill()
     }
   }
-  DUST.forEach((d) => {
-    const yy = (((d.y - T * d.v) % 1) + 1) % 1
-    const half = lerp(top, bot, yy) / 2
-    const xx = W / 2 + (yy * H - H) * lean + (d.x - 0.5) * 2 * half * 0.9 + Math.sin(T + d.p) * 3 * S
-    g.fillStyle = `rgba(${mixRaw(pal.ink, pal.foot, hot)},${((0.12 + 0.45 * yy) * (0.5 + 0.5 * Math.sin(T * 2 + d.p)) * f).toFixed(3)})`
-    g.beginPath(); g.arc(xx, yy * H, d.s, 0, Math.PI * 2); g.fill()
-  })
-  g.globalAlpha = 1
 }
 
 // ------------------------------------------------------------------------------------------------- the loop
 /**
  * Runs the spotlight on a navigation element. It expects `.nav-link` children (one with the `active` class) and the
- * elements `[data-spot-part="pill" | "well" | "beam"]` inside it. `narrow` says whether the links run in a row.
+ * elements `[data-spot-part="pill" | "well" | "dots-well" | "dots-pill"]` inside it. `narrow` says whether the links run in a row.
  */
 export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () => void {
   const pill = nav.querySelector<HTMLElement>('[data-spot-part="pill"]')
   const well = nav.querySelector<HTMLElement>('[data-spot-part="well"]')
-  const beam = nav.querySelector<HTMLCanvasElement>('[data-spot-part="beam"]')
-  const beamSide = nav.parentElement?.querySelector<HTMLCanvasElement>('[data-spot-part="beam-side"]') ?? null
+  const dotsWell = nav.querySelector<HTMLCanvasElement>('[data-spot-part="dots-well"]')
+  const dotsPill = nav.querySelector<HTMLCanvasElement>('[data-spot-part="dots-pill"]')
   if (!pill || !well || typeof requestAnimationFrame !== 'function') return () => {}
-  let g: CanvasRenderingContext2D | null = null
-  let gSide: CanvasRenderingContext2D | null = null
-  try { g = beam?.getContext('2d') ?? null; gSide = beamSide?.getContext('2d') ?? null } catch { g = null; gSide = null }
+  let gWell: CanvasRenderingContext2D | null
+  let gPill: CanvasRenderingContext2D | null
+  try { gWell = dotsWell?.getContext('2d') ?? null; gPill = dotsPill?.getContext('2d') ?? null } catch { gWell = null; gPill = null }
 
   const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   let pal = readPalette()
@@ -150,8 +89,8 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
 
   const L = spring(PILL_K0, 0), R = spring(PILL_K0, 0)
   const HL = spring(HOVER_K, HOVER_C), HR = spring(HOVER_K, HOVER_C), HO = spring(FADE_K, FADE_C)
-  const FO = { x: 1, v: 0 }
-  let BM = 0, SK = 0, pulse = 0, bloomed = true, act = -1, dirK = 0, hov = -1, wake = 0, wakeUntil = 0
+  const ptr = { x: 0, y: 0 }, sm = { x: 0, y: 0 }
+  let act = -1, dirK = 0, hov = -1, wake = 0, wakeUntil = 0
   let wasHover = false, wasNarrow: boolean | null = null, last: number | null = null, raf = 0, lit: number[] = []
   const written = new WeakMap<Element, Map<string, string>>()
   const css = (el: HTMLElement, prop: string, value: string) => {
@@ -167,9 +106,14 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
     const link = (e.target as Element | null)?.closest?.('.nav-link')
     hov = link ? links().indexOf(link as HTMLElement) : -1
   }
+  const onMove = (e: PointerEvent) => {
+    const r = nav.getBoundingClientRect()
+    ptr.x = e.clientX - r.left + nav.scrollLeft; ptr.y = e.clientY - r.top + nav.scrollTop
+  }
   const onLeave = () => { hov = -1 }
   const onUp = (e: PointerEvent) => { if (e.pointerType !== 'mouse') hov = -1 } // a finger leaves no pointer behind
   nav.addEventListener('pointerover', onOver)
+  nav.addEventListener('pointermove', onMove)
   nav.addEventListener('pointerleave', onLeave)
   nav.addEventListener('pointerup', onUp)
 
@@ -193,10 +137,10 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
     const first = act === -1 || wasNarrow !== horizontal
     if (first) {
       L.x = a0; R.x = a1; L.v = R.v = 0; HL.x = a0; HR.x = a1
-      BM = a0 + (a1 - a0) / 2; SK = 0; act = idx; wasNarrow = horizontal
+      act = idx; wasNarrow = horizontal
       lit = all.map((_, i) => (i === idx ? 1 : 0))
     }
-    if (idx !== act) { dirK = idx > act ? 1 : -1; act = idx; wakeUntil = T + 1.6 } // the beam answers a change of page, then fades
+    if (idx !== act) { dirK = idx > act ? 1 : -1; act = idx; wakeUntil = T + 1.6 } // the dots answer a change of page, then fade
     nav.setAttribute('data-spot', '')
 
     // the active pill: the edge in front is stiffer, so it runs ahead and the pill stretches
@@ -219,23 +163,10 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
     wasHover = Boolean(hovered)
     pull(HO, hovered ? 1 : 0, dt)
 
-    // the beam focuses into a thread while the pill moves fast, and blooms when it opens up again
     const speed = Math.abs(L.v) + Math.abs(R.v)
-    FO.v += (FOCUS_K * ((speed > SPEED_THIN ? FOCUS_THIN : 1) - FO.x) - FOCUS_C * FO.v) * dt
-    FO.x += FO.v * dt
-    const fo = clamp(FO.x, 0, FOCUS_MAX)
-    if (fo > BLOOM && !bloomed) { bloomed = true; pulse = 1 }
-    if (fo < REARM) bloomed = false
-    pulse *= Math.pow(PULSE_DECAY, dt)
     const mid = L.x + w / 2
-    // the beam shines on whatever the pointer is on (the active item, or the one under the well); it follows with a lag
-    const bmT = hovered ? (HL.x + HR.x) / 2 : mid
-    const coneW = hovered ? Math.max(1, HR.x - HL.x) : w
-    BM += (bmT - BM) * Math.min(1, dt * FOLLOW_RATE)
-    SK += ((bmT - BM) * TILT - SK) * Math.min(1, dt * TILT_RATE)
-    if (reduced) { BM = bmT; SK = 0 }
-    // it shows only while someone points at an item (or for a moment after a page change), never at rest
-    const wakeT = !reduced && (hov >= 0 || T < wakeUntil) ? 1 : 0
+    // the pill shows its dots for a moment after a page change, never at rest
+    const wakeT = !reduced && T < wakeUntil ? 1 : 0
     wake += (wakeT - wake) * Math.min(1, dt * (wakeT > wake ? 10 : 3.5))
 
     // write the pills (cross-axis geometry comes from the active link itself)
@@ -245,7 +176,6 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
       css(pill, 'top', `${L.x}px`); css(pill, 'height', `${w}px`); css(pill, 'left', `${link.offsetLeft}px`); css(pill, 'width', `${link.offsetWidth}px`)
     }
     const hl = all[hov] ?? link
-    const f = clamp(fo)
     if (horizontal) {
       css(well, 'left', `${HL.x}px`); css(well, 'width', `${Math.max(0, HR.x - HL.x)}px`); css(well, 'top', `${hl.offsetTop}px`); css(well, 'height', `${hl.offsetHeight}px`)
     } else {
@@ -253,7 +183,7 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
     }
     css(well, 'opacity', String(clamp(HO.x).toFixed(3)))
     // the light that falls into the pill from above: an accent flash on arrival
-    const glow = `radial-gradient(60% 90% at 50% 0%, rgba(${pal.flash.join(',')},${(0.1 * f + 0.4 * pulse).toFixed(3)}), transparent 70%)`
+    const glow = `radial-gradient(60% 90% at 50% 0%, rgba(${pal.flash.join(',')},${0.1}), transparent 70%)`
     css(pill, 'background-image', glow)
 
     // labels and icons light up as the pill passes over them
@@ -277,39 +207,27 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
       if (icon) css(icon, 'color', (lit[i] ?? 0) > 0.02 ? mix(pal.dim, pal.icon, (lit[i] ?? 0) * gate) : '')
     })
 
-    // the beam: above the item in the tab row, to the right of it in the sidebar
-    const alpha = clamp(wake) * 0.92
-    const tilt = clamp(SK, -TILT_MAX, TILT_MAX)
-    const aim = (canvas: HTMLCanvasElement | null, ctx: CanvasRenderingContext2D | null, on: boolean) => {
-      if (!canvas || !ctx) return false
-      const show = on && alpha > 0.01
-      canvas.classList.toggle('is-on', show)
-      return show
+    // the dots: inside the hover well while you point at an item, inside the pill for a moment after you arrive.
+    // They are drawn under the labels, light and small, so the words stay clear.
+    sm.x += (ptr.x - sm.x) * Math.min(1, dt * POINTER_RATE); sm.y += (ptr.y - sm.y) * Math.min(1, dt * POINTER_RATE)
+    const paintDots = (canvas: HTMLCanvasElement | null, ctx: CanvasRenderingContext2D | null, box: HTMLElement, strength: number, lx: number, ly: number, ox: number, oy: number, bw: number, bh: number) => {
+      if (!canvas || !ctx) return
+      const on = strength > 0.01 && bw > 4 && bh > 4
+      canvas.classList.toggle('is-on', on)
+      if (!on) return
+      const cw = Math.round(bw * DOT_RES), ch = Math.round(bh * DOT_RES)
+      if (canvas.width !== cw) canvas.width = cw
+      if (canvas.height !== ch) canvas.height = ch
+      css(canvas, 'left', `${ox}px`); css(canvas, 'top', `${oy}px`); css(canvas, 'width', `${bw}px`); css(canvas, 'height', `${bh}px`)
+      drawDots(ctx, bw, bh, T, lx, ly, strength, pal.top, box === well ? pal.ink : pal.lit)
     }
-    if (horizontal) {
-      const H = link.offsetTop
-      if (beamSide) beamSide.classList.remove('is-on')
-      if (beam && g && aim(beam, g, H >= 10)) {
-        const bw = BEAM_W * BEAM_RES, bh = Math.round(H * BEAM_RES)
-        if (beam.width !== bw) beam.width = bw
-        if (beam.height !== bh) beam.height = bh
-        css(beam, 'width', `${BEAM_W}px`); css(beam, 'height', `${H}px`); css(beam, 'left', `${BM - BEAM_W / 2}px`)
-        drawBeam(g, pal, H, T, coneW, fo, pulse, BM, tilt, false, alpha)
-      }
-    } else {
-      if (beam) beam.classList.remove('is-on')
-      const LEN = 76
-      if (beamSide && gSide && aim(beamSide, gSide, true)) {
-        const bw = LEN * BEAM_RES, bh = BEAM_W * BEAM_RES
-        if (beamSide.width !== bw) beamSide.width = bw
-        if (beamSide.height !== bh) beamSide.height = bh
-        // positions are relative to the sidebar: the nav's own offset plus the link's, less the nav's scroll
-        css(beamSide, 'width', `${LEN}px`); css(beamSide, 'height', `${BEAM_W}px`)
-        css(beamSide, 'left', `${nav.offsetLeft + link.offsetLeft + link.offsetWidth - 6}px`)
-        css(beamSide, 'top', `${nav.offsetTop - nav.scrollTop + BM - BEAM_W / 2}px`)
-        drawBeam(gSide, pal, LEN, T, coneW, fo, pulse, BM, tilt, true, alpha)
-      }
-    }
+    const hb = all[hov] ?? link
+    const wellX = horizontal ? HL.x : hb.offsetLeft, wellY = horizontal ? hb.offsetTop : HL.x
+    const wellW = horizontal ? Math.max(0, HR.x - HL.x) : hb.offsetWidth, wellH = horizontal ? hb.offsetHeight : Math.max(0, HR.x - HL.x)
+    paintDots(dotsWell, gWell, well, clamp(HO.x), sm.x - wellX, sm.y - wellY, wellX, wellY, wellW, wellH)
+    const pillX = horizontal ? L.x : link.offsetLeft, pillY = horizontal ? link.offsetTop : L.x
+    const pillW = horizontal ? w : link.offsetWidth, pillH = horizontal ? link.offsetHeight : w
+    paintDots(dotsPill, gPill, pill, clamp(wake) * 0.9, pillW / 2 + Math.sin(T * 1.3) * pillW * 0.25, pillH / 2, pillX, pillY, pillW, pillH)
   }
   raf = requestAnimationFrame(frame)
 
@@ -317,10 +235,11 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
     cancelAnimationFrame(raf)
     themeWatch.disconnect()
     nav.removeEventListener('pointerover', onOver)
+    nav.removeEventListener('pointermove', onMove)
     nav.removeEventListener('pointerleave', onLeave)
     nav.removeEventListener('pointerup', onUp)
     nav.removeAttribute('data-spot')
-    beamSide?.classList.remove('is-on')
+    dotsWell?.classList.remove('is-on'); dotsPill?.classList.remove('is-on')
     links().forEach((l) => { l.style.removeProperty('color'); l.style.removeProperty('background-image'); l.removeAttribute('data-settled'); l.querySelector<HTMLElement>('svg')?.style.removeProperty('color') })
   }
 }

@@ -178,7 +178,7 @@ describe('the palette: white and grey surfaces, ink black, coral red (from the s
   })
 })
 
-describe('the spotlight navigation (pill, labels, beam) is readable in both themes', () => {
+describe('the spotlight navigation (pill, labels, dots) is readable in both themes', () => {
   for (const [name, t] of [['light', LIGHT], ['dark', DARK]] as const) {
     it(name, () => {
       const side = t('--color-sidebar')

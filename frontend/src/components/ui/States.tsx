@@ -3,15 +3,19 @@ import type { ReactNode } from 'react'
 import { ApiError } from '../../api/client'
 import { describeError } from '../../api/hooks'
 import { Button } from './Button'
-import { GlassLoader } from './GlassLoader'
 
 export function Skeleton({ height = 16, width = '100%' }: { height?: number; width?: number | string }) {
   return <div className="skeleton" style={{ height, width }} aria-hidden="true" />
 }
 
-/** Every wait in the app looks like this: the AETHER dot loader. `rows` only says how big the thing being loaded is. */
 export function LoadingBlock({ rows = 3, label = 'Loading' }: { rows?: number; label?: string }) {
-  return <GlassLoader label={label} size={rows >= 5 ? 'lg' : 'md'} />
+  return (
+    <div className="stack" style={{ padding: 20 }} role="status" aria-label={label}>
+      {Array.from({ length: rows }, (_, index) => (
+        <Skeleton key={index} height={index === 0 ? 20 : 14} width={index === 0 ? '55%' : `${92 - index * 12}%`} />
+      ))}
+    </div>
+  )
 }
 
 export function EmptyState({ title, children, action, icon }: { title: string; children?: ReactNode; action?: ReactNode; icon?: ReactNode }) {

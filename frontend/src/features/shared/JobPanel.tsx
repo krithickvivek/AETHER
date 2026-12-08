@@ -2,9 +2,10 @@ import { useEffect } from 'react'
 import { ApiError } from '../../api/client'
 import { useJob } from '../../api/hooks'
 import { isTerminal } from '../../api/types'
+import { AgentLoader } from '../../components/ui/AgentLoader'
 import { Banner, ErrorBanner, LoadingBlock } from '../../components/ui/States'
 import { ProgressStrip, StatusChip } from '../../components/ui/Status'
-import { formatDuration, labelOf, parseTime, plural } from '../../lib/format'
+import { formatDuration, labelOf, parseTime, plural, toneOf } from '../../lib/format'
 import { useNow } from '../../lib/useNow'
 
 interface Props {
@@ -16,6 +17,16 @@ interface Props {
 }
 
 const KIND_LABEL = { plan: 'Planning', approve: 'Developer' } as const
+
+/** How far along a job is, from what the job itself reports: file by file while code is generated, otherwise by steps. */
+function jobProgress(progress: { steps: { status: string }[]; generation?: { number: number | null; total: number | null } | null }) {
+  const g = progress.generation
+  if (g && g.total) return { done: Math.min(g.number ?? 0, g.total), total: g.total, unit: 'files', percent: (Math.min(g.number ?? 0, g.total) / g.total) * 100 }
+  const total = progress.steps.length || 1
+  const finished = progress.steps.filter((step) => toneOf(step.status) === 'done').length
+  const active = progress.steps.filter((step) => toneOf(step.status) === 'active').length
+  return { done: finished, total, unit: 'steps', percent: ((finished + active * 0.5) / total) * 100 }
+}
 
 /** A background job, polled until it ends. Shows only what the job endpoint reports. */
 export function JobPanel({ jobId, onSettled, slowAfterSeconds = 45 }: Props) {
@@ -55,14 +66,18 @@ export function JobPanel({ jobId, onSettled, slowAfterSeconds = 45 }: Props) {
         </div>
         <span className="faint mono">job {data.job_id.slice(0, 8)}</span>
       </div>
-      <ProgressStrip steps={data.progress.steps} />
+      {finished ? <ProgressStrip steps={data.progress.steps} /> : (() => {
+        const p = jobProgress(data.progress)
+        const last = data.progress.last_event
+        return <AgentLoader title={KIND_LABEL[data.kind]} detail={last ? `${last.agent} · ${last.action}` : 'Starting'} percent={p.percent} done={p.done} total={p.total} unit={p.unit} />
+      })()}
       {data.progress.generation && data.progress.generation.total ? (
         <div className="stack" style={{ gap: 4 }} aria-label="Generation progress">
           <progress max={data.progress.generation.total} value={Math.min(data.progress.generation.number ?? 0, data.progress.generation.total)} style={{ width: '100%' }} />
           <span className="muted">{data.progress.generation.detail}</span>
         </div>
       ) : null}
-      {data.progress.last_event ? (
+      {finished && data.progress.last_event ? (
         <div className="muted">
           Latest: <strong style={{ color: 'var(--text)' }}>{data.progress.last_event.agent}</strong> · {data.progress.last_event.action}{' '}
           <span className="faint">({labelOf(data.progress.last_event.status).toLowerCase()})</span>

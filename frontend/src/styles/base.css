@@ -121,8 +121,7 @@ button { font: inherit; color: inherit; }
   .nav-link svg { display: none; }
   .nav-link.active { background: none; box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
   .nav-link.active::before { display: none; }
-  /* the beam of dots needs headroom above the active tab */
-  .nav { padding-top: 28px; padding-left: 14px; align-items: flex-end; }
+  .nav { padding-left: 14px; }
   .nav[data-spot] .nav-link.active { box-shadow: none; border-radius: 999px; }
   .sidebar-toggle { display: none; }
   .topbar { padding: 0 20px; position: static; }
@@ -138,12 +137,11 @@ button { font: inherit; color: inherit; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* ---------- spotlight navigation (lib/navSpotlight.ts): active pill, hover well, dot beam ---------- */
+/* ---------- spotlight navigation (lib/navSpotlight.ts): active pill, hover well, dots inside the box ---------- */
 .spot-pill, .spot-well { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 999px; pointer-events: none; z-index: 0; display: none; }
-.spot-beam { position: absolute; left: 0; top: 0; pointer-events: none; display: none; }
+.spot-dots { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 999px; pointer-events: none; z-index: 0; display: none; }
 .nav[data-spot] .spot-pill, .nav[data-spot] .spot-well { display: block; }
-.nav[data-spot] .spot-beam.is-on { display: block; }
-.sidebar > .spot-beam-side.is-on { display: block; z-index: 20; }
+.nav[data-spot] .spot-dots.is-on { display: block; }
 .spot-pill { background: var(--spot-pill); box-shadow: var(--spot-shadow); }
 .spot-well { background: var(--spot-well); opacity: 0; }
 .spot-well::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1.2px dashed var(--spot-ring); }

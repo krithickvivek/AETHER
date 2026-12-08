@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { apiRun, settle } from './helpers'
+import { apiRun } from './helpers'
 
 // Documentation screenshots of the redesigned interface, taken from real runs (built by the fake Ollama in the throw-away
 // data folder, so the pages show genuine API data). Only when asked: AETHER_SCREENSHOTS=1 npm run e2e:isolated -- redesign-shots
@@ -61,7 +61,7 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto(path)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         await page.waitForTimeout(500)
-        await settle(page); await page.screenshot({ path: join(OUT, `${theme}-${name}-${width}.png`), fullPage: true })
+        await page.screenshot({ path: join(OUT, `${theme}-${name}-${width}.png`), fullPage: true })
       }
     })
   }
@@ -76,14 +76,14 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Reject plan' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.waitForTimeout(400)
-    await settle(page); await page.screenshot({ path: join(OUT, `${theme}-state-reject-dialog-1280.png`) })
+    await page.screenshot({ path: join(OUT, `${theme}-state-reject-dialog-1280.png`) })
     await page.getByRole('button', { name: 'Keep reviewing' }).click()
     await page.goto(`/files/${doneRun}`)
     await page.getByLabel('Filter files').fill('core')
     await page.waitForTimeout(300)
-    await settle(page); await page.screenshot({ path: join(OUT, `${theme}-state-file-filter-1280.png`) })
+    await page.screenshot({ path: join(OUT, `${theme}-state-file-filter-1280.png`) })
     await page.goto('/')
     await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab')
-    await settle(page); await page.screenshot({ path: join(OUT, `${theme}-state-focus-1280.png`) })
+    await page.screenshot({ path: join(OUT, `${theme}-state-focus-1280.png`) })
   })
 }

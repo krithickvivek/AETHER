@@ -55,7 +55,8 @@ describe('Orchestrator page', () => {
     }))
     renderApp('/orchestrator/r1')
     expect(await screen.findByText('Live')).toBeInTheDocument()
-    expect(await screen.findByText(/Latest:/)).toBeInTheDocument()
+    // while the agents work, the dot-matrix loader shows how far along the job is
+    expect(await screen.findByRole('status', { name: /Planning: \d+ percent/ })).toBeInTheDocument()
     expect(screen.getByText(/running for/)).toBeInTheDocument()
   })
 

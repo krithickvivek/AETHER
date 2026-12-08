@@ -1,7 +1,6 @@
 AETHER DEVELOPMENT LOG - latest task
 
-Task: glass dot loader on every load, and a dotted background that reacts to the pointer.
-Result: every wait now shows the AETHER loader (coral light from above, 'Loading' pill with a blinking dot, a bar of dots with a sweeping head). It is used by LoadingBlock (all panel loads), a card that shows for about half a second each time a page opens, and a three-dot spinner in buttons. A fine dotted ground sits behind every page; dots near the pointer lean away, grow slightly and warm to coral, eased and idle when the pointer is still. Reduced motion: still dots, no sweep.
-Files: frontend/src/lib/dotField.ts, lib/glassLoader.ts, components/ui/GlassLoader.tsx (+test), States.tsx, Spinner.tsx, AppShell.tsx, styles (tokens, base, components), e2e settle helper.
-Checks: tsc, eslint, vitest, build clean; Playwright isolated 60 passed first run, the one failure (a status-word test racing the loader) was fixed and theme.spec re-run 21/21.
-Screenshots in docs were not regenerated. Not pushed.
+Task: limit the loader to agent work; no light effects; dots inside the sidebar hover box.
+Result: removed the page-opening loader and the per-panel loaders (panels show their plain placeholders again). The dot-matrix loader (rolling dot percentage, 46-dot bar, pill with a blinking dot, step or file count) now shows only inside JobPanel while an agent job runs (Planning, Approvals, Execution, Orchestrator). Its percentage comes from the job's own steps or generated-file count. No light cone or rays anywhere. Sidebar and tab-row hover: the dot beam outside the item is gone; dots are drawn inside the hovered box (and inside the active pill for a moment after arriving), lighting up near the pointer, under the label so it stays readable. The pointer-reactive dotted page background is kept.
+Files: lib/dotMatrix.ts, components/ui/AgentLoader.tsx, features/shared/JobPanel.tsx, lib/navSpotlight.ts, AppShell.tsx, styles, tests.
+Checks: tsc, eslint, build clean; vitest 165; Playwright isolated 61 passed, 14 skipped. Not pushed.

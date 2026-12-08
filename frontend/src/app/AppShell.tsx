@@ -8,7 +8,6 @@ import { useHealth } from '../api/hooks'
 import { BrandLockup } from '../components/brand/BrandMark'
 import { Button } from '../components/ui/Button'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
-import { GlassLoader } from '../components/ui/GlassLoader'
 import { mountDotField } from '../lib/dotField'
 import { mountNavSpotlight } from '../lib/navSpotlight'
 import { useRunGroups } from './derived'
@@ -80,7 +79,7 @@ export function AppShell() {
   const navigate = useNavigate()
   const { pending } = useRunGroups()
   const section = location.pathname.split('/')[1] ?? ''
-  // The active pill, hover well and dot beam of the navigation run on their own animation loop (lib/navSpotlight.ts).
+  // The active pill, hover well and the dots inside them run on their own animation loop (lib/navSpotlight.ts).
   const navRef = useRef<HTMLElement>(null)
   useEffect(() => {
     const nav = navRef.current
@@ -90,13 +89,6 @@ export function AppShell() {
   // The dotted ground behind every page reacts slightly to the pointer (lib/dotField.ts).
   const dotsRef = useRef<HTMLCanvasElement>(null)
   useEffect(() => (dotsRef.current ? mountDotField(dotsRef.current) : undefined), [])
-  // Each time a page opens, the AETHER loader shows for a moment, however quick the page is.
-  const [shown, setShown] = useState<string | null>(null)
-  const opening = shown !== section
-  useEffect(() => {
-    const timer = window.setTimeout(() => setShown(section), 560)
-    return () => window.clearTimeout(timer)
-  }, [section])
   // On a narrow screen the tabs scroll sideways: keep the current page's tab in view.
   useEffect(() => {
     document.querySelector('.nav-link.active')?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
@@ -112,7 +104,8 @@ export function AppShell() {
         <nav className="nav" ref={navRef}>
           <span className="spot-pill" data-spot-part="pill" aria-hidden="true" />
           <span className="spot-well" data-spot-part="well" aria-hidden="true" />
-          <canvas className="spot-beam" data-spot-part="beam" aria-hidden="true" />
+          <canvas className="spot-dots" data-spot-part="dots-pill" aria-hidden="true" />
+          <canvas className="spot-dots" data-spot-part="dots-well" aria-hidden="true" />
           {NAV.map((group) => (
             <div key={group.group} style={{ display: 'contents' }}>
               <div className="nav-group">{group.group}</div>
@@ -128,7 +121,6 @@ export function AppShell() {
             </div>
           ))}
         </nav>
-        <canvas className="spot-beam spot-beam-side" data-spot-part="beam-side" aria-hidden="true" />
       </aside>
 
       <div className="main">
@@ -146,9 +138,6 @@ export function AppShell() {
         <main className="page" id="content" key={section}>
           <Outlet />
         </main>
-        <div className="route-loader" data-show={opening ? 'true' : 'false'} aria-hidden="true">
-          {opening ? <GlassLoader pill="Opening" label={TITLES[section] ?? 'AETHER'} card announce={false} /> : null}
-        </div>
       </div>
     </div>
   )
