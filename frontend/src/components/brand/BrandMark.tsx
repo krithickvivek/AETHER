@@ -2,17 +2,17 @@
  * THE ONE PLACE THE AETHER SYMBOL LIVES.
  * Every logo placement (sidebar, mobile header, loading screen) renders <BrandMark />, and public/favicon.svg carries the
  * same drawing, so changing the symbol means changing the <svg> below and that one file.
- * The symbol is a bold, rounded "A" with a four-point star at its upper right corner. The A draws with `currentColor`
+ * The symbol is a sharp, faceted "A" cut from two blades, with a four-point star at its upper right corner. The A draws with `currentColor`
  * (the surrounding CSS picks it per theme); the star is the coral action colour.
  */
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" focusable="false">
-      <g stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4.5 24.5 12.5 5.5l8 19" />
-        <path d="M8.2 18.4h8.6" />
+      <g fill="currentColor">
+        <path d="M2 26 12.2 4l3.2 6.8L7.8 26z" />
+        <path d="M16.6 13.4 24.6 26h-6.2l-5.2-9.8z" />
       </g>
-      <path className="brand-star" d="M22.6 1.6l1.15 3.6 3.6 1.15-3.6 1.15-1.15 3.6-1.15-3.6-3.6-1.15 3.6-1.15z" />
+      <path className="brand-star" d="M23 1.2l1.2 3.7 3.7 1.2-3.7 1.2L23 11l-1.2-3.7-3.7-1.2 3.7-1.2z" />
     </svg>
   )
 }

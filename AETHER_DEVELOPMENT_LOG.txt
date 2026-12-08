@@ -1,9 +1,7 @@
-AETHER - hover beam, new logo, simpler dashboard, closable side panel
+AETHER DEVELOPMENT LOG - latest task
 
-- Dot beam now appears on hover (and briefly after a page change), never at rest: above the item in the tab row, to the right of the item in the sidebar. Reduced motion shows no beam.
-- Logo: a bold rounded A with a coral four-point star at its upper right (BrandMark.tsx and public/favicon.svg).
-- Dashboard: hero, activity line, current workflow and three actions only. Total runs, recent runs, agent team, system status and active jobs removed (run history is on the History page).
-- Sidebar: footer (API version, write mode, classic interface link) removed.
-- Side panel: open by default, can be closed to an icon rail and reopened; remembered in localStorage (aether-sidebar). Desktop only.
-- Coral: approvals badge, needs-you banner edge, action card hover.
-Checks: vitest 165, tsc, eslint, Playwright 75 passed; 60 screenshots regenerated.
+Task: restyle the logo A.
+Result: the A is now a sharp, faceted mark cut from two blades (heavy left blade, shorter right blade with a diagonal gap), with the coral four-point star at the upper right.
+Files: frontend/src/components/brand/BrandMark.tsx, frontend/public/favicon.svg.
+Checks: tsc clean, vitest 165 passed, visual check in light and dark themes.
+Not pushed.
