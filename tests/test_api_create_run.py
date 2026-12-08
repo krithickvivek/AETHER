@@ -389,6 +389,9 @@ class SecurityTests(CreateRunTestCase):
                 response = self.client.post(f"{API}/runs", content=body,
                                             headers={"Origin": ORIGIN, "Content-Type": content_type})
                 self.assertEqual(response.status_code, 202, response.text)
+                # the registry admits only max_jobs at once: let this job finish before the next variant is posted
+                self.assertTrue(wait_until(lambda: self.registry.stats()["active"] == 0, timeout=10.0),
+                                "the accepted job did not finish in time")
 
     def test_a_body_over_16_kib_is_refused_before_it_is_parsed(self):
         padding = "x" * (MAX_BODY_BYTES)
