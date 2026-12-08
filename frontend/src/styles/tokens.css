@@ -1,5 +1,5 @@
 /* AETHER 3.0 design tokens: ONE brand identity, two appearances (Warm Ivory and Deep Forest).
-   Brand: forest teal #0B3935 (identity), warm orange #F28A24 (primary action and selection), warm ivory #F5F0E8, deep ink #172421.
+   Palette (from the spotlight-tabs design): white and light grey surfaces, ink black #111111, coral red #FF7A55 / #F2542D for action, selection and the dot beam.
    Components never contain a colour literal; they use only the tokens below (see docs/UI_DESIGN_SYSTEM.md).
    Themes are selected by <html data-theme="light|dark"> (set before first paint by the script in index.html, and
    afterwards by src/lib/theme.ts). Contrast of every pair that is actually rendered is asserted by
@@ -36,151 +36,151 @@
 :root[data-theme='light'] {
   color-scheme: light;
 
-  /* A. foundation: page < card < raised; the sidebar is a slightly deeper ivory */
-  --color-background: #f5f0e8;
-  --color-sidebar: #eee8de;
-  --color-surface: #fffcf7;
-  --color-surface-secondary: #f8f4ec;
+  /* A. foundation: page < card < raised; the sidebar is a slightly deeper grey */
+  --color-background: #f3f3f5;
+  --color-sidebar: #eeeef0;
+  --color-surface: #ffffff;
+  --color-surface-secondary: #f7f7f8;
   --color-surface-elevated: #ffffff;
-  --color-border: #ddd5c6;
-  --color-border-subtle: #e8e1d3;
-  --color-border-control: #85897f;     /* inputs and outlined buttons: 3:1 against page and card (WCAG 1.4.11) */
-  --color-overlay: rgba(23, 36, 33, 0.46);
+  --color-border: #dcdce0;
+  --color-border-subtle: #e8e8eb;
+  --color-border-control: #85858c;     /* inputs and outlined buttons: 3:1 against page and card (WCAG 1.4.11) */
+  --color-overlay: rgba(17, 17, 17, 0.46);
 
   /* B. text */
-  --color-text-primary: #172421;
-  --color-text-secondary: #43524c;
-  --color-text-muted: #5a6862;
-  --color-text-disabled: #a4aaa0;
-  --color-text-inverse: #fffcf7;       /* text on solid forest-teal and on solid danger buttons */
+  --color-text-primary: #111111;
+  --color-text-secondary: #3f3f44;
+  --color-text-muted: #5f5f66;
+  --color-text-disabled: #a5a5ab;
+  --color-text-inverse: #ffffff;       /* text on solid ink and on solid danger buttons */
 
-  /* C. brand accent (identity): forest teal for links, selection, focus and the brand surfaces */
-  --color-accent: #0b3935;
-  --color-accent-hover: #0f4a44;
-  --color-accent-active: #072b28;
-  --color-accent-subtle: #e1e9e2;
-  --color-accent-border: #a9c0b6;
-  --color-accent-text: #0b3935;
-  --color-focus: #0b3935;
-  --color-highlight: #c9680b;          /* the orange where it is a thin mark on ivory (active navigation), deepened to keep 3:1 */
+  /* C. accent (identity): ink black in light, coral in dark, for links, selection and focus */
+  --color-accent: #111111;
+  --color-accent-hover: #2a2a2d;
+  --color-accent-active: #000000;
+  --color-accent-subtle: #ececef;
+  --color-accent-border: #c4c4ca;
+  --color-accent-text: #111111;
+  --color-focus: #111111;
+  --color-highlight: #e0441c;          /* the coral where it is a thin mark on white, deepened to keep 3:1 */
 
   /* D. primary action: warm orange with deep-ink text */
-  --color-action: #f28a24;
-  --color-action-hover: #f49a42;
-  --color-action-active: #e07b14;
-  --color-on-action: #172421;
+  --color-action: #ff7a55;
+  --color-action-hover: #ff8f70;
+  --color-action-active: #f2542d;
+  --color-on-action: #111111;
 
   /* E. navigation, secondary controls, brand surface (hero) */
-  --color-nav-hover: #e6dfd2;
-  --color-nav-active: #fffcf7;
-  --color-btn-secondary: #fbf8f1;
-  --color-btn-secondary-hover: #f0eadf;
+  --color-nav-hover: #e4e4e7;
+  --color-nav-active: #ffffff;
+  --color-btn-secondary: #ffffff;
+  --color-btn-secondary-hover: #f0f0f2;
   /* F. spotlight navigation: the pill, the hover well, the dot beam (see lib/navSpotlight.ts) */
-  --color-spot-pill: #0b3935;
-  --color-spot-lit: #f5f0e8;
-  --color-spot-icon: #f28a24;
-  --color-spot-dim: #4f5d57;
-  --color-spot-hover-text: #172421;
-  --color-spot-well: #e6dfd2;
-  --color-spot-ring: rgba(23, 36, 33, 0.3);
-  --color-spot-shadow: rgba(11, 57, 53, 0.35);
-  --color-spot-ink: #0b3935;
-  --color-spot-top: #f28a24;
-  --color-spot-foot: #c9680b;
-  --color-spot-flash: #ffb066;
-  --color-spot-unlit: #cfc6b6;
+  --color-spot-pill: #111111;
+  --color-spot-lit: #ffffff;
+  --color-spot-icon: #ff7a55;
+  --color-spot-dim: #5d5d63;
+  --color-spot-hover-text: #111111;
+  --color-spot-well: #e4e4e7;
+  --color-spot-ring: rgba(17, 17, 17, 0.26);
+  --color-spot-shadow: rgba(0, 0, 0, 0.4);
+  --color-spot-ink: #111111;
+  --color-spot-top: #f87854;
+  --color-spot-foot: #e84622;
+  --color-spot-flash: #ff7a55;
+  --color-spot-unlit: #c8c8ce;
   --grain-opacity: 0.06;
-  --color-brand-surface: #0b3935;
-  --color-brand-surface-2: #114a45;
-  --color-on-brand: #f5f0e8;
-  --color-on-brand-muted: #b9cbc3;
-  --color-wave: #7fb5a6;
-  --color-wave-faint: #2d6a61;
+  --color-brand-surface: #111111;
+  --color-brand-surface-2: #1d1d20;
+  --color-on-brand: #ffffff;
+  --color-on-brand-muted: #b9b9c0;
+  --color-wave: #ff7a55;
+  --color-wave-faint: #5a2a1e;
 
   /* F. status: success / warning / error / information / neutral / running (each: text, bg, border, indicator) */
   --status-success-text: #1b6a3d;   --status-success-bg: #e3f0e2;   --status-success-border: #a6d1ae;   --status-success-indicator: #1f8a4f;
   --status-warning-text: #7a4b00;   --status-warning-bg: #fbecc9;   --status-warning-border: #e3bc62;   --status-warning-indicator: #b87400;
   --status-error-text: #a8201a;     --status-error-bg: #fbe5e0;     --status-error-border: #ebb0a8;     --status-error-indicator: #c9302a;
   --status-info-text: #1a55ac;      --status-info-bg: #e5edf8;      --status-info-border: #aac3e8;      --status-info-indicator: #2468d0;
-  --status-neutral-text: #43524c;   --status-neutral-bg: #ece6da;   --status-neutral-border: #d3cabb;   --status-neutral-indicator: #6a766f;
+  --status-neutral-text: #43434a;   --status-neutral-bg: #ececef;   --status-neutral-border: #cfcfd5;   --status-neutral-indicator: #6e6e76;
   --status-running-text: #1a55ac;   --status-running-bg: #e5edf8;   --status-running-border: #aac3e8;   --status-running-indicator: #1b5fc9;
 
   /* elevation: warm, soft, never grey-blue */
-  --shadow-1: 0 1px 2px rgba(60, 44, 20, 0.06), 0 1px 1px rgba(60, 44, 20, 0.03);
-  --shadow-2: 0 18px 44px rgba(40, 30, 14, 0.2);
-  --shadow-card: 0 1px 2px rgba(60, 44, 20, 0.05), 0 8px 24px rgba(60, 44, 20, 0.05);
+  --shadow-1: 0 1px 2px rgba(20, 20, 30, 0.06), 0 1px 1px rgba(20, 20, 30, 0.03);
+  --shadow-2: 0 18px 44px rgba(20, 20, 30, 0.2);
+  --shadow-card: 0 1px 2px rgba(20, 20, 30, 0.05), 0 8px 24px rgba(20, 20, 30, 0.05);
 }
 
 /* ======================= DARK: Deep Forest ======================= */
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-background: #0a1512;
-  --color-sidebar: #07100e;
-  --color-surface: #101e1a;
-  --color-surface-secondary: #162622;
-  --color-surface-elevated: #1d312c;
-  --color-border: #2a413b;
-  --color-border-subtle: #1c2e29;
-  --color-border-control: #6f8f86;
-  --color-overlay: rgba(2, 8, 6, 0.74);
+  --color-background: #0c0c0d;
+  --color-sidebar: #08080a;
+  --color-surface: #151517;
+  --color-surface-secondary: #1b1b1e;
+  --color-surface-elevated: #232327;
+  --color-border: #34343a;
+  --color-border-subtle: #232327;
+  --color-border-control: #8a8a92;
+  --color-overlay: rgba(0, 0, 0, 0.74);
 
-  --color-text-primary: #f1ede4;
-  --color-text-secondary: #bcc7c0;
-  --color-text-muted: #92a39b;
-  --color-text-disabled: #587068;
-  --color-text-inverse: #04110e;
+  --color-text-primary: #f4f4f5;
+  --color-text-secondary: #c4c4ca;
+  --color-text-muted: #9a9aa2;
+  --color-text-disabled: #62626a;
+  --color-text-inverse: #0c0c0d;
 
-  --color-accent: #3fa593;
-  --color-accent-hover: #5cbcab;
-  --color-accent-active: #2f8c7b;
-  --color-accent-subtle: #12332e;
-  --color-accent-border: #2c6a5f;
-  --color-accent-text: #7ccdbd;
-  --color-focus: #7ccdbd;
-  --color-highlight: #f28a24;
+  --color-accent: #ff7a55;
+  --color-accent-hover: #ff9275;
+  --color-accent-active: #f2542d;
+  --color-accent-subtle: #2a1a16;
+  --color-accent-border: #6b3a2c;
+  --color-accent-text: #ff9a7e;
+  --color-focus: #ff9a7e;
+  --color-highlight: #ff7a55;
 
-  --color-action: #f28a24;
-  --color-action-hover: #f49a42;
-  --color-action-active: #e07b14;
-  --color-on-action: #1a1208;
+  --color-action: #ff7a55;
+  --color-action-hover: #ff8f70;
+  --color-action-active: #f2542d;
+  --color-on-action: #111111;
 
-  --color-nav-hover: #101e1a;
-  --color-nav-active: #162622;
-  --color-btn-secondary: #101e1a;
-  --color-btn-secondary-hover: #1d312c;
+  --color-nav-hover: #151517;
+  --color-nav-active: #1b1b1e;
+  --color-btn-secondary: #151517;
+  --color-btn-secondary-hover: #232327;
   /* F. spotlight navigation: the pill, the hover well, the dot beam (see lib/navSpotlight.ts) */
-  --color-spot-pill: #14403a;
-  --color-spot-lit: #f1ede4;
-  --color-spot-icon: #f28a24;
-  --color-spot-dim: #a9bcb4;
-  --color-spot-hover-text: #f1ede4;
-  --color-spot-well: #101e1a;
-  --color-spot-ring: rgba(241, 237, 228, 0.3);
+  --color-spot-pill: #34343b;
+  --color-spot-lit: #ffffff;
+  --color-spot-icon: #ff7a55;
+  --color-spot-dim: #a9a9b1;
+  --color-spot-hover-text: #f4f4f5;
+  --color-spot-well: #151517;
+  --color-spot-ring: rgba(255, 255, 255, 0.3);
   --color-spot-shadow: rgba(0, 0, 0, 0.5);
-  --color-spot-ink: #7ccdbd;
-  --color-spot-top: #f28a24;
-  --color-spot-foot: #f59a3c;
-  --color-spot-flash: #ffc27a;
-  --color-spot-unlit: #2c3f3a;
+  --color-spot-ink: #f4f4f5;
+  --color-spot-top: #f87854;
+  --color-spot-foot: #ff6a3d;
+  --color-spot-flash: #ff9a7e;
+  --color-spot-unlit: #3a3a40;
   --grain-opacity: 0.05;
-  --color-brand-surface: #0f2b27;
-  --color-brand-surface-2: #14403a;
-  --color-on-brand: #f1ede4;
-  --color-on-brand-muted: #a9bcb4;
-  --color-wave: #4fae9c;
-  --color-wave-faint: #1f5149;
+  --color-brand-surface: #161618;
+  --color-brand-surface-2: #202024;
+  --color-on-brand: #f4f4f5;
+  --color-on-brand-muted: #b0b0b8;
+  --color-wave: #ff7a55;
+  --color-wave-faint: #5a2a1e;
 
   --status-success-text: #72d493;   --status-success-bg: #0f2b1e;   --status-success-border: #22603e;   --status-success-indicator: #46c27a;
   --status-warning-text: #f2bb4e;   --status-warning-bg: #2b2208;   --status-warning-border: #6e4e12;   --status-warning-indicator: #f0a92e;
   --status-error-text: #ff9a8f;     --status-error-bg: #341a17;     --status-error-border: #7e2f28;     --status-error-indicator: #f0675c;
   --status-info-text: #8cbcff;      --status-info-bg: #112339;      --status-info-border: #2a5390;      --status-info-indicator: #62a2f7;
-  --status-neutral-text: #adbfb8;   --status-neutral-bg: #162622;   --status-neutral-border: #30493f;   --status-neutral-indicator: #8da59c;
+  --status-neutral-text: #b4b4bc;   --status-neutral-bg: #1b1b1e;   --status-neutral-border: #3a3a40;   --status-neutral-indicator: #92929a;
   --status-running-text: #8cbcff;   --status-running-bg: #112339;   --status-running-border: #2a5390;   --status-running-indicator: #5398f6;
 
-  --shadow-1: 0 1px 0 rgba(180, 230, 215, 0.04) inset;
+  --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
   --shadow-2: 0 18px 48px rgba(0, 6, 4, 0.7);
-  --shadow-card: 0 1px 0 rgba(180, 230, 215, 0.04) inset, 0 8px 24px rgba(0, 6, 4, 0.28);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.4);
 }
 
 /* ======================= short aliases used by the component CSS (still shared tokens) ======================= */

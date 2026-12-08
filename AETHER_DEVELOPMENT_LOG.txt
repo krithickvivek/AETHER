@@ -1,10 +1,7 @@
-AETHER - spotlight navigation (adapted from a hover-animation template)
+AETHER - palette changed to the spotlight-tabs design (white, ink black, coral red)
 
-Added:
-- Navigation indicator: the active item is a pill on springs (the edge in front is stiffer, so it stretches and settles); a dashed hover well follows the pointer; labels and icons light up as the pill passes. Works in the sidebar (vertical) and the mobile/tablet tab row (horizontal).
-- Dot beam above the active tab in the tab row: thins to a thread while the pill travels, blooms in the action orange on arrival. Narrow screens only (the desktop sidebar is vertical).
-- Texture: fine film grain over the app (token --grain).
-- All colours are tokens (--color-spot-*) in both themes; contrast pairs are tested. Brand palette, logo and Inter are unchanged; no new dependency.
-- Not ported: the template's demo cursor and stage (not needed in a real navigation).
-Files: frontend/src/lib/navSpotlight.ts (new), AppShell.tsx, base.css, tokens.css, contrast.test.ts.
-Checks: vitest 164, tsc, eslint, build, Playwright 75 passed; 60 screenshots regenerated.
+- Light: white and pale grey surfaces, ink #111111, coral #FF7A55 / #F2542D for actions, highlights and the dot beam.
+- Dark: near-black neutrals, coral accent.
+- Hero, nav pill, hover well and beam all follow the new tokens; status colours (green/amber/red/blue) are unchanged.
+- Tests: palette tests rewritten for the new identity; e2e dark background updated. vitest 164, tsc, eslint, Playwright 75 passed; 60 screenshots regenerated.
+- Not done: the full template page (floating bar with the large beam and demo cursor) is not placed anywhere; only the nav adaptation exists.

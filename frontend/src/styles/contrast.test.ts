@@ -122,44 +122,43 @@ describe('semantic identity is the same in both themes', () => {
   })
 })
 
-describe('the AETHER 3.0 brand: Warm Ivory (light) and Deep Forest (dark)', () => {
-  it('uses the official brand colours', () => {
-    expect(LIGHT('--color-accent').toLowerCase()).toBe('#0b3935')       // forest teal
-    expect(LIGHT('--color-action').toLowerCase()).toBe('#f28a24')       // warm orange
-    expect(DARK('--color-action').toLowerCase()).toBe('#f28a24')
-    expect(LIGHT('--color-background').toLowerCase()).toBe('#f5f0e8')   // warm ivory
-    expect(LIGHT('--color-text-primary').toLowerCase()).toBe('#172421') // deep ink
+describe('the palette: white and grey surfaces, ink black, coral red (from the spotlight-tabs design)', () => {
+  it('uses the design colours', () => {
+    expect(LIGHT('--color-accent').toLowerCase()).toBe('#111111')       // ink
+    expect(LIGHT('--color-action').toLowerCase()).toBe('#ff7a55')       // coral
+    expect(DARK('--color-action').toLowerCase()).toBe('#ff7a55')
+    expect(LIGHT('--color-text-primary').toLowerCase()).toBe('#111111')
+    expect(LIGHT('--color-spot-pill').toLowerCase()).toBe('#111111')
+    expect(LIGHT('--color-surface').toLowerCase()).toBe('#ffffff')
   })
-  it('dark surfaces are deep forest (hue 140-185, saturation <= 45%), never pure black, stepping up in lightness', () => {
+  it('dark surfaces are near-black neutrals (saturation <= 12%), stepping up in lightness', () => {
     for (const k of SURFACES) {
       const c = hsl(DARK(k))
-      expect(c.h >= 140 && c.h <= 185, `${k} hue ${c.h.toFixed(0)}`).toBe(true)
-      expect(c.s, `${k} saturation`).toBeLessThanOrEqual(45)
-      expect(c.l, `${k} lightness`).toBeGreaterThan(3)
-      expect(c.l, `${k} lightness`).toBeLessThan(25)
+      expect(c.s, `${k} saturation`).toBeLessThanOrEqual(12)
+      expect(c.l, `${k} lightness`).toBeGreaterThan(2)
+      expect(c.l, `${k} lightness`).toBeLessThan(18)
     }
     const order = ['--color-sidebar', '--color-background', '--color-surface', '--color-surface-secondary', '--color-surface-elevated']
     const values = order.map((k) => lum(DARK(k)))
     expect([...values].sort((a, b) => a - b)).toEqual(values)
   })
-  it('light surfaces are warm ivory (hue 25-50, a pale warm tint); only the raised surface may be white', () => {
+  it('light surfaces are white or pale grey neutrals (saturation <= 12%, lightness > 90%)', () => {
     for (const k of SURFACES) {
-      if (LIGHT(k).toLowerCase() === '#ffffff') { expect(k).toBe('--color-surface-elevated'); continue }
       const c = hsl(LIGHT(k))
-      expect(c.h >= 25 && c.h <= 50, `${k} hue ${c.h.toFixed(0)}`).toBe(true)
-      expect(c.l, `${k} lightness`).toBeGreaterThan(88)
+      expect(c.s, `${k} saturation`).toBeLessThanOrEqual(12)
+      expect(c.l, `${k} lightness`).toBeGreaterThan(90)
     }
   })
-  it('the accent is teal in both themes, distinct from success green; orange is the action and the highlight', () => {
+  it('coral is the action and the highlight in both themes (hue 5-20), distinct from the error red', () => {
     for (const t of [LIGHT, DARK]) {
-      const a = hue(t('--color-accent')), s = hue(t('--status-success-indicator')), o = hue(t('--color-action')), m = hue(t('--color-highlight'))
-      expect(a >= 160 && a <= 190, `accent hue ${a.toFixed(0)}`).toBe(true)
-      expect(Math.abs(a - s), 'accent vs success').toBeGreaterThanOrEqual(15)
-      expect(o >= 25 && o <= 40, `action hue ${o.toFixed(0)}`).toBe(true)
-      expect(m >= 25 && m <= 40, `highlight hue ${m.toFixed(0)}`).toBe(true)
+      const o = hue(t('--color-action')), m = hue(t('--color-highlight'))
+      expect(o >= 5 && o <= 20, `action hue ${o.toFixed(0)}`).toBe(true)
+      expect(m >= 5 && m <= 20, `highlight hue ${m.toFixed(0)}`).toBe(true)
     }
+    expect(hsl(DARK('--color-accent')).h).toBeGreaterThanOrEqual(5)
+    expect(hsl(LIGHT('--color-accent')).l, 'ink accent in light').toBeLessThan(10)
   })
-  it('the primary action (orange) keeps readable text in every state, in both themes', () => {
+  it('the primary action (coral) keeps readable text in every state, in both themes', () => {
     for (const t of [LIGHT, DARK]) for (const state of ['--color-action', '--color-action-hover', '--color-action-active']) {
       expect(ratio(t('--color-on-action'), t(state)), `on-action on ${state}`).toBeGreaterThanOrEqual(4.5)
     }
