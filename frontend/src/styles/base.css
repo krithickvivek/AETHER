@@ -32,7 +32,7 @@ button { font: inherit; color: inherit; }
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 
 /* ---------- app shell: a permanent sidebar on desktop; there is no collapsible drawer and no toggle ---------- */
-.shell { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100%; }
+.shell { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100%; transition: grid-template-columns 220ms var(--ease); }
 
 .sidebar {
   position: sticky; top: 0; align-self: start; height: 100vh;
@@ -43,7 +43,8 @@ button { font: inherit; color: inherit; }
 }
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 10px 28px; color: var(--text); }
 .brand:hover { text-decoration: none; }
-.brand-mark { width: 32px; height: 32px; display: grid; place-items: center; color: var(--accent-text); }
+.brand-mark { width: 32px; height: 32px; display: grid; place-items: center; color: var(--text); }
+.brand-star { fill: var(--action); }
 .brand-name { display: block; font-family: var(--font-display); font-weight: 400; letter-spacing: 0.28em; font-size: 19px; line-height: 1.1; }
 .brand-sub { display: block; color: var(--text-3); font-size: 12px; letter-spacing: 0.02em; margin-top: 3px; }
 
@@ -61,10 +62,8 @@ button { font: inherit; color: inherit; }
 .nav-link svg { color: var(--text-3); flex: none; stroke-width: 1.6; transition: color var(--t) var(--ease); }
 .nav-link:hover svg { color: var(--text-2); }
 .nav-link.active svg { color: var(--accent); }
-.nav-badge { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-text); font-size: 12px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.nav-badge { margin-left: auto; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--action); color: var(--color-on-action); font-size: 12px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 
-.sidebar-foot { margin-top: auto; padding: 16px 12px 0; border-top: 1px solid var(--line); color: var(--text-3); font-size: 12.5px; display: grid; gap: 4px; }
-.sidebar-foot a { color: var(--text-3); }
 
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar {
@@ -74,7 +73,8 @@ button { font: inherit; color: inherit; }
   border-bottom: 1px solid var(--line);
 }
 .topbar-title { font-size: 14px; font-weight: 600; color: var(--text); }
-.theme-toggle { color: var(--text-2); }
+.theme-toggle, .sidebar-toggle { color: var(--text-2); }
+.sidebar-toggle { margin-left: -8px; }
 .topbar-spacer { flex: 1; }
 
 .page { width: 100%; max-width: 1320px; padding: 40px 56px 96px; margin: 0 auto; animation: page-in 260ms var(--ease) both; }
@@ -124,7 +124,7 @@ button { font: inherit; color: inherit; }
   /* the beam of dots needs headroom above the active tab */
   .nav { padding-top: 28px; padding-left: 14px; align-items: flex-end; }
   .nav[data-spot] .nav-link.active { box-shadow: none; border-radius: 999px; }
-  .sidebar-foot { display: none; }
+  .sidebar-toggle { display: none; }
   .topbar { padding: 0 20px; position: static; }
   .page { padding: 28px 20px 72px; }
   h1 { font-size: 34px; }
@@ -143,6 +143,7 @@ button { font: inherit; color: inherit; }
 .spot-beam { position: absolute; left: 0; top: 0; pointer-events: none; display: none; }
 .nav[data-spot] .spot-pill, .nav[data-spot] .spot-well { display: block; }
 .nav[data-spot] .spot-beam.is-on { display: block; }
+.sidebar > .spot-beam-side.is-on { display: block; z-index: 20; }
 .spot-pill { background: var(--spot-pill); box-shadow: var(--spot-shadow); }
 .spot-well { background: var(--spot-well); opacity: 0; }
 .spot-well::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1.2px dashed var(--spot-ring); }
@@ -154,3 +155,15 @@ button { font: inherit; color: inherit; }
 .nav[data-spot] .nav-link.active .nav-badge { background: var(--spot-lit); color: var(--spot-pill); }
 /* texture: fine film grain over the whole app */
 body::after { content: ''; position: fixed; inset: 0; z-index: 100; pointer-events: none; background-image: var(--grain); background-size: 200px 200px; opacity: var(--grain-opacity); mix-blend-mode: overlay; }
+
+/* ---------- the side panel can be closed to a slim icon rail and opened again (desktop; the tab row below 980px has no panel) ---------- */
+@media (min-width: 981px) {
+  .shell[data-collapsed] { grid-template-columns: 76px minmax(0, 1fr); }
+  .shell[data-collapsed] .sidebar { padding: 26px 10px 18px; }
+  .shell[data-collapsed] .brand { padding: 0 0 28px; justify-content: center; }
+  .shell[data-collapsed] .brand > span:last-child, .shell[data-collapsed] .nav-label { display: none; }
+  .shell[data-collapsed] .nav-group { height: 1px; margin: 12px 10px; padding: 0; font-size: 0; background: var(--line); }
+  .shell[data-collapsed] .nav-group:first-child { display: none; }
+  .shell[data-collapsed] .nav-link { justify-content: center; padding: 10px 0; }
+  .shell[data-collapsed] .nav-badge { position: absolute; top: 3px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10.5px; line-height: 16px; }
+}

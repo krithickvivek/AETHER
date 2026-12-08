@@ -1,14 +1,13 @@
 import {
-  CheckCheck, FolderTree, GitBranch, History, LayoutDashboard, PencilRuler, Play, Plus, Settings,
+  CheckCheck, FolderTree, GitBranch, History, LayoutDashboard, PanelLeftClose, PanelLeftOpen, PencilRuler, Play, Plus, Settings,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useHealth } from '../api/hooks'
 import { BrandLockup } from '../components/brand/BrandMark'
 import { Button } from '../components/ui/Button'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
-import { shortId } from '../lib/format'
 import { mountNavSpotlight } from '../lib/navSpotlight'
 import { useRunGroups } from './derived'
 
@@ -59,10 +58,24 @@ export function ConnectionPill() {
  * The shell has no collapsible menu. On a wide screen the sidebar is always there; on a narrow one the same links become
  * a row of tabs under the brand. Either way every page is one click away and there is no open/closed state to get wrong.
  */
+const SIDEBAR_KEY = 'aether-sidebar'
+
+/** The sidebar is open by default. A person can close it to a slim icon rail (and reopen it); the choice is remembered. */
+function useSidebarCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem(SIDEBAR_KEY) === 'closed' } catch { return false }
+  })
+  const toggle = () => setCollapsed((value) => {
+    try { localStorage.setItem(SIDEBAR_KEY, value ? 'open' : 'closed') } catch { /* the choice just is not remembered */ }
+    return !value
+  })
+  return [collapsed, toggle]
+}
+
 export function AppShell() {
+  const [collapsed, toggleSidebar] = useSidebarCollapsed()
   const location = useLocation()
   const navigate = useNavigate()
-  const health = useHealth()
   const { pending } = useRunGroups()
   const section = location.pathname.split('/')[1] ?? ''
   // The active pill, hover well and dot beam of the navigation run on their own animation loop (lib/navSpotlight.ts).
@@ -78,9 +91,9 @@ export function AppShell() {
   }, [section])
 
   return (
-    <div className="shell">
-      <aside className="sidebar" aria-label="Main navigation">
-        <NavLink to="/" className="brand" aria-label="AETHER home">
+    <div className="shell" data-collapsed={collapsed ? '' : undefined}>
+      <aside className="sidebar" id="sidebar" aria-label="Main navigation">
+        <NavLink to="/" className="brand" aria-label="AETHER home" title="AETHER">
           <BrandLockup />
         </NavLink>
         <nav className="nav" ref={navRef}>
@@ -91,9 +104,9 @@ export function AppShell() {
             <div key={group.group} style={{ display: 'contents' }}>
               <div className="nav-group">{group.group}</div>
               {group.items.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+                <NavLink key={item.to} to={item.to} end={item.end} title={item.label} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
                   <item.icon size={16} aria-hidden="true" />
-                  {item.label}
+                  <span className="nav-label">{item.label}</span>
                   {item.badge && pending.length > 0 ? (
                     <span className="nav-badge" aria-label={`${pending.length} waiting`}>{pending.length}</span>
                   ) : null}
@@ -102,21 +115,15 @@ export function AppShell() {
             </div>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          {health.data ? (
-            <>
-              <span>API {health.data.api_version} · {shortId(health.data.instance_id, 6)}</span>
-              <span>{health.data.writes_enabled ? 'Writes enabled' : 'Read-only mode'}</span>
-            </>
-          ) : (
-            <span>{health.isError ? 'API not reachable' : 'Connecting…'}</span>
-          )}
-          <a href="http://localhost:8501" target="_blank" rel="noreferrer" className="faint">Classic interface (Streamlit)</a>
-        </div>
+        <canvas className="spot-beam spot-beam-side" data-spot-part="beam-side" aria-hidden="true" />
       </aside>
 
       <div className="main">
         <header className="topbar">
+          <button type="button" className="btn btn-ghost btn-icon btn-sm sidebar-toggle" onClick={toggleSidebar} aria-expanded={!collapsed} aria-controls="sidebar"
+            aria-label={collapsed ? 'Open the side panel' : 'Close the side panel'} title={collapsed ? 'Open the side panel' : 'Close the side panel'}>
+            {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+          </button>
           <span className="topbar-title">{TITLES[section] ?? 'AETHER'}</span>
           <span className="topbar-spacer" />
           <ConnectionPill />

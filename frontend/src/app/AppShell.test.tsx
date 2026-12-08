@@ -13,6 +13,29 @@ const base = (over: Routes_ = {}): Routes_ => ({
 const LINKS = ['Dashboard', 'Orchestrator', 'Planning', 'Approvals', 'Execution', 'Files', 'History', 'Settings']
 
 describe('Navigation shell', () => {
+  it('has no sidebar footer: no API numbers, write mode or classic-interface link', async () => {
+    mockApi(base())
+    renderApp('/')
+    const nav = await screen.findByRole('complementary', { name: 'Main navigation' })
+    expect(within(nav).queryByText(/API v1|Writes enabled|Streamlit/)).not.toBeInTheDocument()
+  })
+
+  it('the side panel is open by default, can be closed and opened again, and remembers the choice', async () => {
+    localStorage.removeItem('aether-sidebar')
+    mockApi(base())
+    const { unmount } = renderApp('/')
+    const toggle = await screen.findByRole('button', { name: 'Close the side panel' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Open the side panel' })).toHaveAttribute('aria-expanded', 'false')
+    expect(localStorage.getItem('aether-sidebar')).toBe('closed')
+    unmount()
+    renderApp('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the side panel' }))
+    expect(localStorage.getItem('aether-sidebar')).toBe('open')
+    expect(screen.getByRole('button', { name: 'Close the side panel' })).toBeInTheDocument()
+  })
+
   it('has no menu button, only permanent links to every page', async () => {
     mockApi(base())
     renderApp('/')

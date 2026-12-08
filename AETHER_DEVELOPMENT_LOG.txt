@@ -1,7 +1,9 @@
-AETHER - palette changed to the spotlight-tabs design (white, ink black, coral red)
+AETHER - hover beam, new logo, simpler dashboard, closable side panel
 
-- Light: white and pale grey surfaces, ink #111111, coral #FF7A55 / #F2542D for actions, highlights and the dot beam.
-- Dark: near-black neutrals, coral accent.
-- Hero, nav pill, hover well and beam all follow the new tokens; status colours (green/amber/red/blue) are unchanged.
-- Tests: palette tests rewritten for the new identity; e2e dark background updated. vitest 164, tsc, eslint, Playwright 75 passed; 60 screenshots regenerated.
-- Not done: the full template page (floating bar with the large beam and demo cursor) is not placed anywhere; only the nav adaptation exists.
+- Dot beam now appears on hover (and briefly after a page change), never at rest: above the item in the tab row, to the right of the item in the sidebar. Reduced motion shows no beam.
+- Logo: a bold rounded A with a coral four-point star at its upper right (BrandMark.tsx and public/favicon.svg).
+- Dashboard: hero, activity line, current workflow and three actions only. Total runs, recent runs, agent team, system status and active jobs removed (run history is on the History page).
+- Sidebar: footer (API version, write mode, classic interface link) removed.
+- Side panel: open by default, can be closed to an icon rail and reopened; remembered in localStorage (aether-sidebar). Desktop only.
+- Coral: approvals badge, needs-you banner edge, action card hover.
+Checks: vitest 165, tsc, eslint, Playwright 75 passed; 60 screenshots regenerated.

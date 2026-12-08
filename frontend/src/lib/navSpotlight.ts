@@ -60,11 +60,18 @@ const BEAM_RES = 2
 const DUST = Array.from({ length: 18 }, () => ({ x: Math.random(), y: Math.random(), s: (0.4 + Math.random() * 1.3) * S + 0.2, v: 0.03 + Math.random() * 0.08, p: Math.random() * 6 }))
 const RAYS = Array.from({ length: 9 }, (_, i) => ({ o: (i - 4) / 4, a: 0.25 + Math.random() * 0.5, p: Math.random() * 6, s: 0.6 + Math.random() * 0.8 }))
 
-function drawBeam(g: CanvasRenderingContext2D, pal: Palette, H: number, T: number, w: number, focus: number, pulse: number, bm: number, tilt: number) {
+/**
+ * One frame of the beam. It is drawn in "beam space" (x across the beam, y up from the foot at y = H) and, in the
+ * sidebar, turned a quarter so it shines to the right of the item instead of up. `alpha` fades the whole beam in and out.
+ */
+function drawBeam(g: CanvasRenderingContext2D, pal: Palette, H: number, T: number, w: number, focus: number, pulse: number, bm: number, tilt: number, vertical: boolean, alpha: number) {
   const W = BEAM_W
   const rowFoot = H - 3
-  g.setTransform(BEAM_RES, 0, 0, BEAM_RES, 0, 0)
+  if (vertical) g.setTransform(0, BEAM_RES, -BEAM_RES, 0, H * BEAM_RES, 0)
+  else g.setTransform(BEAM_RES, 0, 0, BEAM_RES, 0, 0)
+  g.globalAlpha = 1
   g.clearRect(0, 0, W, H)
+  g.globalAlpha = alpha
   const f = clamp(focus)
   const top = (4 + 6 * f) * S, bot = lerp(14 * S, w * 0.95, f)
   const lean = Math.tan((tilt * Math.PI) / 180)
@@ -118,6 +125,7 @@ function drawBeam(g: CanvasRenderingContext2D, pal: Palette, H: number, T: numbe
     g.fillStyle = `rgba(${mixRaw(pal.ink, pal.foot, hot)},${((0.12 + 0.45 * yy) * (0.5 + 0.5 * Math.sin(T * 2 + d.p)) * f).toFixed(3)})`
     g.beginPath(); g.arc(xx, yy * H, d.s, 0, Math.PI * 2); g.fill()
   })
+  g.globalAlpha = 1
 }
 
 // ------------------------------------------------------------------------------------------------- the loop
@@ -129,9 +137,11 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
   const pill = nav.querySelector<HTMLElement>('[data-spot-part="pill"]')
   const well = nav.querySelector<HTMLElement>('[data-spot-part="well"]')
   const beam = nav.querySelector<HTMLCanvasElement>('[data-spot-part="beam"]')
+  const beamSide = nav.parentElement?.querySelector<HTMLCanvasElement>('[data-spot-part="beam-side"]') ?? null
   if (!pill || !well || typeof requestAnimationFrame !== 'function') return () => {}
   let g: CanvasRenderingContext2D | null = null
-  try { g = beam?.getContext('2d') ?? null } catch { g = null }
+  let gSide: CanvasRenderingContext2D | null = null
+  try { g = beam?.getContext('2d') ?? null; gSide = beamSide?.getContext('2d') ?? null } catch { g = null; gSide = null }
 
   const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   let pal = readPalette()
@@ -141,7 +151,7 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
   const L = spring(PILL_K0, 0), R = spring(PILL_K0, 0)
   const HL = spring(HOVER_K, HOVER_C), HR = spring(HOVER_K, HOVER_C), HO = spring(FADE_K, FADE_C)
   const FO = { x: 1, v: 0 }
-  let BM = 0, SK = 0, pulse = 0, bloomed = true, act = -1, dirK = 0, hov = -1
+  let BM = 0, SK = 0, pulse = 0, bloomed = true, act = -1, dirK = 0, hov = -1, wake = 0, wakeUntil = 0
   let wasHover = false, wasNarrow: boolean | null = null, last: number | null = null, raf = 0, lit: number[] = []
   const written = new WeakMap<Element, Map<string, string>>()
   const css = (el: HTMLElement, prop: string, value: string) => {
@@ -186,7 +196,7 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
       BM = a0 + (a1 - a0) / 2; SK = 0; act = idx; wasNarrow = horizontal
       lit = all.map((_, i) => (i === idx ? 1 : 0))
     }
-    if (idx !== act) { dirK = idx > act ? 1 : -1; act = idx }
+    if (idx !== act) { dirK = idx > act ? 1 : -1; act = idx; wakeUntil = T + 1.6 } // the beam answers a change of page, then fades
     nav.setAttribute('data-spot', '')
 
     // the active pill: the edge in front is stiffer, so it runs ahead and the pill stretches
@@ -218,9 +228,15 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
     if (fo < REARM) bloomed = false
     pulse *= Math.pow(PULSE_DECAY, dt)
     const mid = L.x + w / 2
-    BM += (mid - BM) * Math.min(1, dt * FOLLOW_RATE)
-    SK += ((mid - BM) * TILT - SK) * Math.min(1, dt * TILT_RATE)
-    if (reduced) { BM = mid; SK = 0 }
+    // the beam shines on whatever the pointer is on (the active item, or the one under the well); it follows with a lag
+    const bmT = hovered ? (HL.x + HR.x) / 2 : mid
+    const coneW = hovered ? Math.max(1, HR.x - HL.x) : w
+    BM += (bmT - BM) * Math.min(1, dt * FOLLOW_RATE)
+    SK += ((bmT - BM) * TILT - SK) * Math.min(1, dt * TILT_RATE)
+    if (reduced) { BM = bmT; SK = 0 }
+    // it shows only while someone points at an item (or for a moment after a page change), never at rest
+    const wakeT = !reduced && (hov >= 0 || T < wakeUntil) ? 1 : 0
+    wake += (wakeT - wake) * Math.min(1, dt * (wakeT > wake ? 10 : 3.5))
 
     // write the pills (cross-axis geometry comes from the active link itself)
     if (horizontal) {
@@ -261,17 +277,37 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
       if (icon) css(icon, 'color', (lit[i] ?? 0) > 0.02 ? mix(pal.dim, pal.icon, (lit[i] ?? 0) * gate) : '')
     })
 
-    // the beam, in the narrow row only: it rises from the pill's top into the headroom above the tabs
-    if (beam && g) {
+    // the beam: above the item in the tab row, to the right of it in the sidebar
+    const alpha = clamp(wake) * 0.92
+    const tilt = clamp(SK, -TILT_MAX, TILT_MAX)
+    const aim = (canvas: HTMLCanvasElement | null, ctx: CanvasRenderingContext2D | null, on: boolean) => {
+      if (!canvas || !ctx) return false
+      const show = on && alpha > 0.01
+      canvas.classList.toggle('is-on', show)
+      return show
+    }
+    if (horizontal) {
       const H = link.offsetTop
-      const on = horizontal && H >= 10
-      beam.classList.toggle('is-on', on)
-      if (on) {
+      if (beamSide) beamSide.classList.remove('is-on')
+      if (beam && g && aim(beam, g, H >= 10)) {
         const bw = BEAM_W * BEAM_RES, bh = Math.round(H * BEAM_RES)
         if (beam.width !== bw) beam.width = bw
         if (beam.height !== bh) beam.height = bh
         css(beam, 'width', `${BEAM_W}px`); css(beam, 'height', `${H}px`); css(beam, 'left', `${BM - BEAM_W / 2}px`)
-        drawBeam(g, pal, H, reduced ? 0 : T, w, fo, pulse, BM, clamp(SK, -TILT_MAX, TILT_MAX))
+        drawBeam(g, pal, H, T, coneW, fo, pulse, BM, tilt, false, alpha)
+      }
+    } else {
+      if (beam) beam.classList.remove('is-on')
+      const LEN = 76
+      if (beamSide && gSide && aim(beamSide, gSide, true)) {
+        const bw = LEN * BEAM_RES, bh = BEAM_W * BEAM_RES
+        if (beamSide.width !== bw) beamSide.width = bw
+        if (beamSide.height !== bh) beamSide.height = bh
+        // positions are relative to the sidebar: the nav's own offset plus the link's, less the nav's scroll
+        css(beamSide, 'width', `${LEN}px`); css(beamSide, 'height', `${BEAM_W}px`)
+        css(beamSide, 'left', `${nav.offsetLeft + link.offsetLeft + link.offsetWidth - 6}px`)
+        css(beamSide, 'top', `${nav.offsetTop - nav.scrollTop + BM - BEAM_W / 2}px`)
+        drawBeam(gSide, pal, LEN, T, coneW, fo, pulse, BM, tilt, true, alpha)
       }
     }
   }
@@ -284,6 +320,7 @@ export function mountNavSpotlight(nav: HTMLElement, narrow: MediaQueryList): () 
     nav.removeEventListener('pointerleave', onLeave)
     nav.removeEventListener('pointerup', onUp)
     nav.removeAttribute('data-spot')
+    beamSide?.classList.remove('is-on')
     links().forEach((l) => { l.style.removeProperty('color'); l.style.removeProperty('background-image'); l.removeAttribute('data-settled'); l.querySelector<HTMLElement>('svg')?.style.removeProperty('color') })
   }
 }

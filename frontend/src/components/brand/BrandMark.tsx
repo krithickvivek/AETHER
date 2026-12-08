@@ -1,16 +1,18 @@
 /**
  * THE ONE PLACE THE AETHER SYMBOL LIVES.
- * Every logo placement (sidebar, mobile header, loading screen) renders <BrandMark />, so replacing the symbol later means
- * replacing the <svg> below (and public/favicon.svg) with the approved artwork. Nothing else in the application knows what the
- * symbol looks like. The mark below is the existing interim symbol; it is deliberately not a reconstruction of the approved logo.
- * It draws with `currentColor`, so the surrounding CSS decides its colour per theme.
+ * Every logo placement (sidebar, mobile header, loading screen) renders <BrandMark />, and public/favicon.svg carries the
+ * same drawing, so changing the symbol means changing the <svg> below and that one file.
+ * The symbol is a bold, rounded "A" with a four-point star at its upper right corner. The A draws with `currentColor`
+ * (the surrounding CSS picks it per theme); the star is the coral action colour.
  */
 export function BrandMark({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M6 23 14 6l8 17" />
-      <path d="M9.6 17h8.8" />
-      <circle cx="14" cy="2.6" r="0.9" fill="currentColor" stroke="none" />
+    <svg width={size} height={size} viewBox="0 0 28 28" fill="none" aria-hidden="true" focusable="false">
+      <g stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4.5 24.5 12.5 5.5l8 19" />
+        <path d="M8.2 18.4h8.6" />
+      </g>
+      <path className="brand-star" d="M22.6 1.6l1.15 3.6 3.6 1.15-3.6 1.15-1.15 3.6-1.15-3.6-3.6-1.15 3.6-1.15z" />
     </svg>
   )
 }
