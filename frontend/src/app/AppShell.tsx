@@ -2,13 +2,14 @@ import {
   CheckCheck, FolderTree, GitBranch, History, LayoutDashboard, PencilRuler, Play, Plus, Settings,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useHealth } from '../api/hooks'
 import { BrandLockup } from '../components/brand/BrandMark'
 import { Button } from '../components/ui/Button'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
 import { shortId } from '../lib/format'
+import { mountNavSpotlight } from '../lib/navSpotlight'
 import { useRunGroups } from './derived'
 
 interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean; badge?: boolean }
@@ -64,6 +65,13 @@ export function AppShell() {
   const health = useHealth()
   const { pending } = useRunGroups()
   const section = location.pathname.split('/')[1] ?? ''
+  // The active pill, hover well and dot beam of the navigation run on their own animation loop (lib/navSpotlight.ts).
+  const navRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = navRef.current
+    if (!nav || typeof window.matchMedia !== 'function') return undefined
+    return mountNavSpotlight(nav, window.matchMedia('(max-width: 980px)'))
+  }, [])
   // On a narrow screen the tabs scroll sideways: keep the current page's tab in view.
   useEffect(() => {
     document.querySelector('.nav-link.active')?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
@@ -75,7 +83,10 @@ export function AppShell() {
         <NavLink to="/" className="brand" aria-label="AETHER home">
           <BrandLockup />
         </NavLink>
-        <nav className="nav">
+        <nav className="nav" ref={navRef}>
+          <span className="spot-pill" data-spot-part="pill" aria-hidden="true" />
+          <span className="spot-well" data-spot-part="well" aria-hidden="true" />
+          <canvas className="spot-beam" data-spot-part="beam" aria-hidden="true" />
           {NAV.map((group) => (
             <div key={group.group} style={{ display: 'contents' }}>
               <div className="nav-group">{group.group}</div>

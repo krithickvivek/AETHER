@@ -47,11 +47,11 @@ button { font: inherit; color: inherit; }
 .brand-name { display: block; font-family: var(--font-display); font-weight: 400; letter-spacing: 0.28em; font-size: 19px; line-height: 1.1; }
 .brand-sub { display: block; color: var(--text-3); font-size: 12px; letter-spacing: 0.02em; margin-top: 3px; }
 
-.nav { display: flex; flex-direction: column; gap: 1px; overflow-y: auto; }
+.nav { position: relative; display: flex; flex-direction: column; gap: 1px; overflow-y: auto; }
 .nav-group { color: var(--text-3); font-size: 12px; font-weight: 500; letter-spacing: 0.02em; padding: 26px 12px 8px; }
 .nav-group:first-child { padding-top: 4px; }
 .nav-link {
-  position: relative; display: flex; align-items: center; gap: 12px;
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 12px;
   padding: 9px 12px; border-radius: var(--radius); color: var(--text-2); font-weight: 500; font-size: 14px;
   transition: background var(--t) var(--ease), color var(--t) var(--ease);
 }
@@ -121,6 +121,9 @@ button { font: inherit; color: inherit; }
   .nav-link svg { display: none; }
   .nav-link.active { background: none; box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
   .nav-link.active::before { display: none; }
+  /* the beam of dots needs headroom above the active tab */
+  .nav { padding-top: 28px; padding-left: 14px; align-items: flex-end; }
+  .nav[data-spot] .nav-link.active { box-shadow: none; border-radius: 999px; }
   .sidebar-foot { display: none; }
   .topbar { padding: 0 20px; position: static; }
   .page { padding: 28px 20px 72px; }
@@ -134,3 +137,20 @@ button { font: inherit; color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- spotlight navigation (lib/navSpotlight.ts): active pill, hover well, dot beam ---------- */
+.spot-pill, .spot-well { position: absolute; left: 0; top: 0; width: 0; height: 0; border-radius: 999px; pointer-events: none; z-index: 0; display: none; }
+.spot-beam { position: absolute; left: 0; top: 0; pointer-events: none; display: none; }
+.nav[data-spot] .spot-pill, .nav[data-spot] .spot-well { display: block; }
+.nav[data-spot] .spot-beam.is-on { display: block; }
+.spot-pill { background: var(--spot-pill); box-shadow: var(--spot-shadow); }
+.spot-well { background: var(--spot-well); opacity: 0; }
+.spot-well::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 1.2px dashed var(--spot-ring); }
+.nav[data-spot] .nav-link { border-radius: 999px; transition: none; }
+.nav[data-spot] .nav-link:hover { background: none; }
+.nav[data-spot] .nav-link.active { background: none; box-shadow: none; }
+.nav[data-spot] .nav-link.active[data-settled] { background-color: var(--spot-pill); }
+.nav[data-spot] .nav-link.active::before { display: none; }
+.nav[data-spot] .nav-link.active .nav-badge { background: var(--spot-lit); color: var(--spot-pill); }
+/* texture: fine film grain over the whole app */
+body::after { content: ''; position: fixed; inset: 0; z-index: 100; pointer-events: none; background-image: var(--grain); background-size: 200px 200px; opacity: var(--grain-opacity); mix-blend-mode: overlay; }

@@ -178,3 +178,16 @@ describe('the AETHER 3.0 brand: Warm Ivory (light) and Deep Forest (dark)', () =
     }
   })
 })
+
+describe('the spotlight navigation (pill, labels, beam) is readable in both themes', () => {
+  for (const [name, t] of [['light', LIGHT], ['dark', DARK]] as const) {
+    it(name, () => {
+      const side = t('--color-sidebar')
+      expect(ratio(t('--color-spot-lit'), t('--color-spot-pill')), 'label on the pill').toBeGreaterThanOrEqual(7)
+      expect(ratio(t('--color-spot-icon'), t('--color-spot-pill')), 'icon on the pill').toBeGreaterThanOrEqual(3)
+      expect(ratio(t('--color-spot-dim'), side), 'resting label on the sidebar').toBeGreaterThanOrEqual(4.5)
+      expect(ratio(t('--color-spot-hover-text'), t('--color-spot-well')), 'label on the hover well').toBeGreaterThanOrEqual(4.5)
+      expect(ratio(t('--color-spot-pill'), side), 'the pill stands out from the sidebar').toBeGreaterThanOrEqual(1.5)
+    })
+  }
+})

@@ -75,6 +75,21 @@
   --color-nav-active: #fffcf7;
   --color-btn-secondary: #fbf8f1;
   --color-btn-secondary-hover: #f0eadf;
+  /* F. spotlight navigation: the pill, the hover well, the dot beam (see lib/navSpotlight.ts) */
+  --color-spot-pill: #0b3935;
+  --color-spot-lit: #f5f0e8;
+  --color-spot-icon: #f28a24;
+  --color-spot-dim: #4f5d57;
+  --color-spot-hover-text: #172421;
+  --color-spot-well: #e6dfd2;
+  --color-spot-ring: rgba(23, 36, 33, 0.3);
+  --color-spot-shadow: rgba(11, 57, 53, 0.35);
+  --color-spot-ink: #0b3935;
+  --color-spot-top: #f28a24;
+  --color-spot-foot: #c9680b;
+  --color-spot-flash: #ffb066;
+  --color-spot-unlit: #cfc6b6;
+  --grain-opacity: 0.06;
   --color-brand-surface: #0b3935;
   --color-brand-surface-2: #114a45;
   --color-on-brand: #f5f0e8;
@@ -134,6 +149,21 @@
   --color-nav-active: #162622;
   --color-btn-secondary: #101e1a;
   --color-btn-secondary-hover: #1d312c;
+  /* F. spotlight navigation: the pill, the hover well, the dot beam (see lib/navSpotlight.ts) */
+  --color-spot-pill: #14403a;
+  --color-spot-lit: #f1ede4;
+  --color-spot-icon: #f28a24;
+  --color-spot-dim: #a9bcb4;
+  --color-spot-hover-text: #f1ede4;
+  --color-spot-well: #101e1a;
+  --color-spot-ring: rgba(241, 237, 228, 0.3);
+  --color-spot-shadow: rgba(0, 0, 0, 0.5);
+  --color-spot-ink: #7ccdbd;
+  --color-spot-top: #f28a24;
+  --color-spot-foot: #f59a3c;
+  --color-spot-flash: #ffc27a;
+  --color-spot-unlit: #2c3f3a;
+  --grain-opacity: 0.05;
   --color-brand-surface: #0f2b27;
   --color-brand-surface-2: #14403a;
   --color-on-brand: #f1ede4;
@@ -175,6 +205,13 @@
   --link: var(--color-accent-text);
   --nav-hover: var(--color-nav-hover);
   --nav-active: var(--color-nav-active);
+  --spot-pill: var(--color-spot-pill);
+  --spot-well: var(--color-spot-well);
+  --spot-ring: var(--color-spot-ring);
+  --spot-shadow: 0 8px 16px -10px var(--color-spot-shadow);
+  --spot-lit: var(--color-spot-lit);
+  /* film grain: grey noise tile laid over the whole app (a texture, not a colour) */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E");
   --btn2: var(--color-btn-secondary);
   --btn2-hover: var(--color-btn-secondary-hover);
   --action: var(--color-action);

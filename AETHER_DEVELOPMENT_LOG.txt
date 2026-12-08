@@ -1,10 +1,10 @@
-AETHER - final QA pass on the 3.0 redesign
+AETHER - spotlight navigation (adapted from a hover-animation template)
 
-Fixed:
-- 820/1024 px: a stray empty band above the page content (shell grid rows).
-- 390 px: History and Settings model tables now stack as labelled cards instead of scrolling sideways.
-- Tab row: left fade so a clipped neighbouring tab is not cut mid-word.
-- Flaky generation test: asserted no '7b' anywhere on the page, but the random hex API instance id contains '7b' about 4 percent of the time. Now scoped to the models table (test bug, not an app bug).
-- screenshots.spec.ts locator made unambiguous after the new View Recent Runs button.
-Not changed: scripts/dev.ps1 (supervisor pid anomaly not reproducible; controlled run matched and cleaned up).
-No backend, API, agent or persistence files changed.
+Added:
+- Navigation indicator: the active item is a pill on springs (the edge in front is stiffer, so it stretches and settles); a dashed hover well follows the pointer; labels and icons light up as the pill passes. Works in the sidebar (vertical) and the mobile/tablet tab row (horizontal).
+- Dot beam above the active tab in the tab row: thins to a thread while the pill travels, blooms in the action orange on arrival. Narrow screens only (the desktop sidebar is vertical).
+- Texture: fine film grain over the app (token --grain).
+- All colours are tokens (--color-spot-*) in both themes; contrast pairs are tested. Brand palette, logo and Inter are unchanged; no new dependency.
+- Not ported: the template's demo cursor and stage (not needed in a real navigation).
+Files: frontend/src/lib/navSpotlight.ts (new), AppShell.tsx, base.css, tokens.css, contrast.test.ts.
+Checks: vitest 164, tsc, eslint, build, Playwright 75 passed; 60 screenshots regenerated.
