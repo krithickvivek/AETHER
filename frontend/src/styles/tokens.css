@@ -1,4 +1,5 @@
-/* Semantic design tokens: ONE visual identity, two appearances.
+/* AETHER 3.0 design tokens: ONE brand identity, two appearances (Warm Ivory and Deep Forest).
+   Brand: forest teal #0B3935 (identity), warm orange #F28A24 (primary action and selection), warm ivory #F5F0E8, deep ink #172421.
    Components never contain a colour literal; they use only the tokens below (see docs/UI_DESIGN_SYSTEM.md).
    Themes are selected by <html data-theme="light|dark"> (set before first paint by the script in index.html, and
    afterwards by src/lib/theme.ts). Contrast of every pair that is actually rendered is asserted by
@@ -7,124 +8,149 @@
 /* ======================= shared (not colour) ======================= */
 :root {
   --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* editorial serif for titles and figures: the first one installed wins (Palatino Linotype ships with Windows, Iowan Old Style with macOS) */
-  --font-display: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', 'Source Serif 4', Georgia, serif;
+  --font-display: 'Instrument Serif', 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
   --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'Cascadia Code', Consolas, monospace;
-  /* type scale (px): metric 44, display 34, section 17, lead 15.5, body 14.5, meta 13, label 12 */
-  --fs-metric: 44px;
-  --fs-display: 34px;
-  --fs-section: 17px;
-  --fs-lead: 15.5px;
+  /* type scale: hero 58, metric 46, display 44, section 18, lead 16.5, body 14.5, meta 13, label 12.5 (px) */
+  --fs-hero: 58px;
+  --fs-metric: 46px;
+  --fs-display: 44px;
+  --fs-section: 18px;
+  --fs-lead: 16.5px;
   --fs-body: 14.5px;
   --fs-meta: 13px;
-  --fs-label: 12px;
-  --radius-sm: 3px;
-  --radius: 5px;
-  --radius-lg: 7px;
-  --sidebar: 252px;
-  --topbar: 60px;
+  --fs-label: 12.5px;
+  /* spacing (4px base) */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  /* radii */
+  --radius-sm: 6px;
+  --radius: 9px;
+  --radius-lg: 16px;
+  --sidebar: 264px;
+  --topbar: 64px;
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --t: 140ms;
+  --t: 160ms;
 }
 
-/* ======================= LIGHT: Porcelain and Sage ======================= */
-/* Cool porcelain page, sage sidebar, near-white cards (never pure white), deep forest-teal accent, antique-brass details. */
+/* ======================= LIGHT: Warm Ivory ======================= */
 :root,
 :root[data-theme='light'] {
   color-scheme: light;
 
-  /* A. foundation: page < card < raised < overlay; sidebar is its own sage tone */
-  --color-background: #eef3f0;
-  --color-sidebar: #e1eae5;
-  --color-surface: #f8fbf9;
-  --color-surface-secondary: #e9f0ec;
-  --color-surface-elevated: #fcfefd;
-  --color-border: #c9d9d2;
-  --color-border-subtle: #dce7e2;
-  --color-border-control: #6f8a82;     /* inputs and outlined buttons: 3:1 against page and card (WCAG 1.4.11) */
-  --color-overlay: rgba(16, 33, 29, 0.42);
+  /* A. foundation: page < card < raised; the sidebar is a slightly deeper ivory */
+  --color-background: #f5f0e8;
+  --color-sidebar: #eee8de;
+  --color-surface: #fffcf7;
+  --color-surface-secondary: #f8f4ec;
+  --color-surface-elevated: #ffffff;
+  --color-border: #ddd5c6;
+  --color-border-subtle: #e8e1d3;
+  --color-border-control: #85897f;     /* inputs and outlined buttons: 3:1 against page and card (WCAG 1.4.11) */
+  --color-overlay: rgba(23, 36, 33, 0.46);
 
   /* B. text */
-  --color-text-primary: #13211e;
-  --color-text-secondary: #38504a;
-  --color-text-muted: #52675f;
-  --color-text-disabled: #9db1aa;
-  --color-text-inverse: #f6fcfa;       /* text on the accent and on solid danger buttons */
+  --color-text-primary: #172421;
+  --color-text-secondary: #43524c;
+  --color-text-muted: #5a6862;
+  --color-text-disabled: #a4aaa0;
+  --color-text-inverse: #fffcf7;       /* text on solid forest-teal and on solid danger buttons */
 
-  /* C. accent: forest teal (actions, links, selection, focus) + brass highlight (brand mark and active-navigation bar only) */
-  --color-accent: #0e6b5c;
-  --color-accent-hover: #0a5a4d;
-  --color-accent-active: #074b40;
-  --color-accent-subtle: #d8ece6;
-  --color-accent-border: #8fc4b8;
-  --color-accent-text: #0a6153;        /* links and accent text */
-  --color-focus: #0e6b5c;
-  --color-highlight: #94722f;          /* decorative metal, never text */
+  /* C. brand accent (identity): forest teal for links, selection, focus and the brand surfaces */
+  --color-accent: #0b3935;
+  --color-accent-hover: #0f4a44;
+  --color-accent-active: #072b28;
+  --color-accent-subtle: #e1e9e2;
+  --color-accent-border: #a9c0b6;
+  --color-accent-text: #0b3935;
+  --color-focus: #0b3935;
+  --color-highlight: #c9680b;          /* the orange where it is a thin mark on ivory (active navigation), deepened to keep 3:1 */
 
-  /* D. navigation and secondary controls */
-  --color-nav-hover: #e9f1ed;
-  --color-nav-active: #f8fbf9;
-  --color-btn-secondary: #f1f6f3;
-  --color-btn-secondary-hover: #e3ece7;
+  /* D. primary action: warm orange with deep-ink text */
+  --color-action: #f28a24;
+  --color-action-hover: #f49a42;
+  --color-action-active: #e07b14;
+  --color-on-action: #172421;
 
-  /* E. status: success / warning / error / information / neutral / running (each: text, bg, border, indicator) */
-  --status-success-text: #15643a;   --status-success-bg: #e0f2e7;   --status-success-border: #9fd3b5;   --status-success-indicator: #1a8f50;
-  --status-warning-text: #7a4b00;   --status-warning-bg: #fff1d0;   --status-warning-border: #e3be62;   --status-warning-indicator: #b87400;
-  --status-error-text: #a8201a;     --status-error-bg: #fce8e6;     --status-error-border: #edb1ac;     --status-error-indicator: #c9302a;
-  --status-info-text: #1a55ac;      --status-info-bg: #e6effc;      --status-info-border: #a9c5ee;      --status-info-indicator: #2468d0;
-  --status-neutral-text: #3f544e;   --status-neutral-bg: #e6eeea;   --status-neutral-border: #c3d2cb;   --status-neutral-indicator: #6c827b;
-  --status-running-text: #1a55ac;   --status-running-bg: #e6effc;   --status-running-border: #a9c5ee;   --status-running-indicator: #1b5fc9;
+  /* E. navigation, secondary controls, brand surface (hero) */
+  --color-nav-hover: #e6dfd2;
+  --color-nav-active: #fffcf7;
+  --color-btn-secondary: #fbf8f1;
+  --color-btn-secondary-hover: #f0eadf;
+  --color-brand-surface: #0b3935;
+  --color-brand-surface-2: #114a45;
+  --color-on-brand: #f5f0e8;
+  --color-on-brand-muted: #b9cbc3;
+  --color-wave: #7fb5a6;
+  --color-wave-faint: #2d6a61;
 
-  /* depth: porcelain cards lift with a soft green-tinted shadow */
-  --shadow-1: 0 1px 2px rgba(16, 42, 36, 0.07), 0 1px 1px rgba(16, 42, 36, 0.04);
-  --shadow-2: 0 12px 32px rgba(16, 42, 36, 0.18);
+  /* F. status: success / warning / error / information / neutral / running (each: text, bg, border, indicator) */
+  --status-success-text: #1b6a3d;   --status-success-bg: #e3f0e2;   --status-success-border: #a6d1ae;   --status-success-indicator: #1f8a4f;
+  --status-warning-text: #7a4b00;   --status-warning-bg: #fbecc9;   --status-warning-border: #e3bc62;   --status-warning-indicator: #b87400;
+  --status-error-text: #a8201a;     --status-error-bg: #fbe5e0;     --status-error-border: #ebb0a8;     --status-error-indicator: #c9302a;
+  --status-info-text: #1a55ac;      --status-info-bg: #e5edf8;      --status-info-border: #aac3e8;      --status-info-indicator: #2468d0;
+  --status-neutral-text: #43524c;   --status-neutral-bg: #ece6da;   --status-neutral-border: #d3cabb;   --status-neutral-indicator: #6a766f;
+  --status-running-text: #1a55ac;   --status-running-bg: #e5edf8;   --status-running-border: #aac3e8;   --status-running-indicator: #1b5fc9;
+
+  /* elevation: warm, soft, never grey-blue */
+  --shadow-1: 0 1px 2px rgba(60, 44, 20, 0.06), 0 1px 1px rgba(60, 44, 20, 0.03);
+  --shadow-2: 0 18px 44px rgba(40, 30, 14, 0.2);
+  --shadow-card: 0 1px 2px rgba(60, 44, 20, 0.05), 0 8px 24px rgba(60, 44, 20, 0.05);
 }
 
-/* ======================= DARK: Midnight Teal ======================= */
-/* Deep blue-green midnight, layered teal-tinted surfaces, jade accent, champagne highlight. Never pure black, no gradients, no glow. */
+/* ======================= DARK: Deep Forest ======================= */
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-background: #081a1d;
-  --color-sidebar: #061316;
-  --color-surface: #0e2428;
-  --color-surface-secondary: #143036;
-  --color-surface-elevated: #1b3e45;
-  --color-border: #27484f;
-  --color-border-subtle: #1a3438;
-  --color-border-control: #6b979d;
-  --color-overlay: rgba(2, 12, 14, 0.72);
+  --color-background: #0a1512;
+  --color-sidebar: #07100e;
+  --color-surface: #101e1a;
+  --color-surface-secondary: #162622;
+  --color-surface-elevated: #1d312c;
+  --color-border: #2a413b;
+  --color-border-subtle: #1c2e29;
+  --color-border-control: #6f8f86;
+  --color-overlay: rgba(2, 8, 6, 0.74);
 
-  --color-text-primary: #e9f2f0;
-  --color-text-secondary: #b6cccb;
-  --color-text-muted: #8fadad;
-  --color-text-disabled: #587578;
-  --color-text-inverse: #04191b;
+  --color-text-primary: #f1ede4;
+  --color-text-secondary: #bcc7c0;
+  --color-text-muted: #92a39b;
+  --color-text-disabled: #587068;
+  --color-text-inverse: #04110e;
 
-  --color-accent: #43c0ad;
-  --color-accent-hover: #66d4c2;
-  --color-accent-active: #33a695;
-  --color-accent-subtle: #0f3030;
-  --color-accent-border: #2b6b66;
-  --color-accent-text: #7fdccb;
-  --color-focus: #7fdccb;
-  --color-highlight: #dcc28f;          /* champagne */
+  --color-accent: #3fa593;
+  --color-accent-hover: #5cbcab;
+  --color-accent-active: #2f8c7b;
+  --color-accent-subtle: #12332e;
+  --color-accent-border: #2c6a5f;
+  --color-accent-text: #7ccdbd;
+  --color-focus: #7ccdbd;
+  --color-highlight: #f28a24;
 
-  --color-nav-hover: #0e2428;
-  --color-nav-active: #143036;
-  --color-btn-secondary: #0e2428;
-  --color-btn-secondary-hover: #1b3e45;
+  --color-action: #f28a24;
+  --color-action-hover: #f49a42;
+  --color-action-active: #e07b14;
+  --color-on-action: #1a1208;
 
-  --status-success-text: #6fd48c;   --status-success-bg: #0e2b1f;   --status-success-border: #21603d;   --status-success-indicator: #46c27a;
-  --status-warning-text: #f2bb4e;   --status-warning-bg: #2d2409;   --status-warning-border: #6e4e12;   --status-warning-indicator: #f0a92e;
-  --status-error-text: #ff9186;     --status-error-bg: #341718;     --status-error-border: #7e2d27;     --status-error-indicator: #f0675c;
-  --status-info-text: #86b9ff;      --status-info-bg: #10253f;      --status-info-border: #28528f;      --status-info-indicator: #5f9ff7;
-  --status-neutral-text: #a9bfbf;   --status-neutral-bg: #14292d;   --status-neutral-border: #2f4b50;   --status-neutral-indicator: #8aa3a3;
-  --status-running-text: #86b9ff;   --status-running-bg: #10253f;   --status-running-border: #28528f;   --status-running-indicator: #4f95f7;
+  --color-nav-hover: #101e1a;
+  --color-nav-active: #162622;
+  --color-btn-secondary: #101e1a;
+  --color-btn-secondary-hover: #1d312c;
+  --color-brand-surface: #0f2b27;
+  --color-brand-surface-2: #14403a;
+  --color-on-brand: #f1ede4;
+  --color-on-brand-muted: #a9bcb4;
+  --color-wave: #4fae9c;
+  --color-wave-faint: #1f5149;
 
-  /* depth in the dark comes from tone; a hairline of light on the card's top edge and a deep shadow for overlays */
-  --shadow-1: 0 1px 0 rgba(160, 220, 215, 0.04) inset;
-  --shadow-2: 0 16px 44px rgba(0, 6, 8, 0.65);
+  --status-success-text: #72d493;   --status-success-bg: #0f2b1e;   --status-success-border: #22603e;   --status-success-indicator: #46c27a;
+  --status-warning-text: #f2bb4e;   --status-warning-bg: #2b2208;   --status-warning-border: #6e4e12;   --status-warning-indicator: #f0a92e;
+  --status-error-text: #ff9a8f;     --status-error-bg: #341a17;     --status-error-border: #7e2f28;     --status-error-indicator: #f0675c;
+  --status-info-text: #8cbcff;      --status-info-bg: #112339;      --status-info-border: #2a5390;      --status-info-indicator: #62a2f7;
+  --status-neutral-text: #adbfb8;   --status-neutral-bg: #162622;   --status-neutral-border: #30493f;   --status-neutral-indicator: #8da59c;
+  --status-running-text: #8cbcff;   --status-running-bg: #112339;   --status-running-border: #2a5390;   --status-running-indicator: #5398f6;
+
+  --shadow-1: 0 1px 0 rgba(180, 230, 215, 0.04) inset;
+  --shadow-2: 0 18px 48px rgba(0, 6, 4, 0.7);
+  --shadow-card: 0 1px 0 rgba(180, 230, 215, 0.04) inset, 0 8px 24px rgba(0, 6, 4, 0.28);
 }
 
 /* ======================= short aliases used by the component CSS (still shared tokens) ======================= */
@@ -151,6 +177,7 @@
   --nav-active: var(--color-nav-active);
   --btn2: var(--color-btn-secondary);
   --btn2-hover: var(--color-btn-secondary-hover);
+  --action: var(--color-action);
   --done: var(--status-success-indicator);
   --wait: var(--status-warning-indicator);
   --fail: var(--status-error-indicator);

@@ -9,7 +9,7 @@ test.skip(!process.env.AETHER_SCREENSHOTS, 'set AETHER_SCREENSHOTS=1 to capture 
 test.describe.configure({ mode: 'serial' })
 
 const FAKE = `http://127.0.0.1:${process.env.AETHER_E2E_OLLAMA_PORT ?? 11555}`
-const OUT = join(import.meta.dirname, '..', '..', 'docs', 'screenshots', 'identity-redesign')
+const OUT = join(import.meta.dirname, '..', '..', 'docs', 'screenshots', 'aether-3-redesign')
 const EXPENSES = 'Build an expense tracker in Python with a core module, a command-line entry point and unit tests.'
 const CALCULATOR = 'Build a command-line calculator in Python that adds, subtracts, multiplies and divides two numbers.'
 const setMode = (page: Page, mode: string) => page.request.post(`${FAKE}/__mode`, { data: { mode } })
@@ -50,8 +50,8 @@ const PAGES = (): [string, string][] => [
 ]
 
 for (const theme of ['light', 'dark'] as const) {
-  // every page at 1440 and 390; the dashboard also at 1280 and 820; approvals and settings also at 820
-  const plan: [number, number, string[]][] = [[1440, 900, []], [390, 844, []], [1280, 800, ['dashboard']], [820, 1180, ['dashboard', 'approvals', 'settings']]]
+  // every page at 1440, 820 and 390; the dashboard also at 1280 and 1024 (and the orchestrator at 1024)
+  const plan: [number, number, string[]][] = [[1440, 900, []], [390, 844, []], [1280, 800, ['dashboard']], [1024, 900, ['dashboard', 'orchestrator']], [820, 1180, []]]
   for (const [width, height, only] of plan) {
     test(`${theme} screenshots at ${width}px`, async ({ page }) => {
       await page.addInitScript((value) => localStorage.setItem('aether-theme', value), theme)
@@ -65,4 +65,25 @@ for (const theme of ['light', 'dark'] as const) {
       }
     })
   }
+}
+
+// interactive states: the reject confirmation dialog, the file filter and the keyboard focus ring
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} interactive states`, async ({ page }) => {
+    await page.addInitScript((value) => localStorage.setItem('aether-theme', value), theme)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(`/approvals/${pendingRun}`)
+    await page.getByRole('button', { name: 'Reject plan' }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: join(OUT, `${theme}-state-reject-dialog-1280.png`) })
+    await page.getByRole('button', { name: 'Keep reviewing' }).click()
+    await page.goto(`/files/${doneRun}`)
+    await page.getByLabel('Filter files').fill('core')
+    await page.waitForTimeout(300)
+    await page.screenshot({ path: join(OUT, `${theme}-state-file-filter-1280.png`) })
+    await page.goto('/')
+    await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab')
+    await page.screenshot({ path: join(OUT, `${theme}-state-focus-1280.png`) })
+  })
 }

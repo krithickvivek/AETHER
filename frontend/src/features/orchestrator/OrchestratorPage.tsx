@@ -40,7 +40,7 @@ function Node({ icon, name, state, linkTone }: { icon: ReactNode; name: string; 
   )
 }
 
-function Flow({ run }: { run: Run }) {
+export function Flow({ run }: { run: Run }) {
   const events = run.events ?? []
   const manager = agentState(events, 'Manager')
   const planner = agentState(events, 'Planner')
@@ -62,33 +62,42 @@ function Detail({ run }: { run: Run }) {
   const jobId = run.active_job?.job_id
   return (
     <div className="stack">
-      <Panel>
-        <div className="stack" style={{ gap: 12 }}>
-          <div className="spread">
-            <div className="row" style={{ minWidth: 0 }}>
+      <div className="orch-top">
+        <Panel title="1 · Your requirement" className="orch-brief">
+          <p className="brief-text">{truncate(run.requirement, 600)}</p>
+          <dl className="kv brief-meta">
+            <dt>Run</dt><dd className="mono">{run.run_id}</dd>
+            {run.project_type ? <><dt>Project type</dt><dd>{run.project_type}</dd></> : null}
+            {run.plan ? <><dt>Plan</dt><dd>{run.plan.steps.length} steps</dd></> : null}
+          </dl>
+        </Panel>
+        <Panel title="2 · Coordination" className="orch-status">
+          <div className="stack" style={{ gap: 14 }}>
+            <div className="spread">
               <StatusChip status={run.status} variant="icon" />
-              <strong style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{truncate(run.requirement, 120)}</strong>
+              {live ? <span className="status status-icon tone-active"><Radio className="status-glyph" size={15} strokeWidth={1.9} aria-hidden="true" /><span className="status-label">Live</span></span> : null}
             </div>
-            {live ? <span className="status status-icon tone-active"><Radio className="status-glyph" size={15} strokeWidth={1.9} aria-hidden="true" /><span className="status-label">Live</span></span> : null}
+            <ProgressStrip steps={run.progress} />
           </div>
-          <ProgressStrip steps={run.progress} />
-        </div>
-      </Panel>
+        </Panel>
+      </div>
 
-      <Panel title="Workflow" flush><Flow run={run} /></Panel>
+      <Panel title="Agent workflow" flush><Flow run={run} /></Panel>
 
       {jobId ? <Panel title="Active job"><JobPanel jobId={jobId} /></Panel> : null}
 
-      <Panel title="Activity" flush actions={<span className="faint">{(run.events ?? []).length} events</span>}>
+      <Panel title="Agent activity" flush actions={<span className="faint">{(run.events ?? []).length} events</span>}>
         <EventTimeline events={run.events} />
       </Panel>
 
-      <div className="row">
-        <Link className="btn btn-sm" to={`/planning/${run.run_id}`}>Plan</Link>
-        {run.status === 'awaiting_approval' ? <Link className="btn btn-sm btn-primary" to={`/approvals/${run.run_id}`}>Decide</Link> : null}
-        <Link className="btn btn-sm" to={`/execution/${run.run_id}`}>Execution</Link>
-        {run.files.length ? <Link className="btn btn-sm" to={`/files/${run.run_id}`}>Files</Link> : null}
-      </div>
+      <Panel title="3 · Outputs and next steps">
+        <div className="row">
+          <Link className="btn btn-sm" to={`/planning/${run.run_id}`}>Plan</Link>
+          {run.status === 'awaiting_approval' ? <Link className="btn btn-sm btn-primary" to={`/approvals/${run.run_id}`}>Decide</Link> : null}
+          <Link className="btn btn-sm" to={`/execution/${run.run_id}`}>Execution</Link>
+          {run.files.length ? <Link className="btn btn-sm" to={`/files/${run.run_id}`}>Files ({run.files.length})</Link> : null}
+        </div>
+      </Panel>
     </div>
   )
 }
@@ -109,13 +118,13 @@ export function OrchestratorPage() {
     <div className="stack" style={{ gap: 28 }}>
       <PageHead
         title="Orchestrator"
-        subtitle="Manager → Planner → Approval → Developer. Each stage shows the latest status the backend recorded for it, and the activity below is the run's real event log."
+        subtitle="Follow one run from your requirement, through the Manager, Planner and your approval, to the files the Developer writes. Every status here is what the backend recorded."
         actions={withRun.length > 0 ? <RunPicker entries={withRun} value={runId ?? null} onChange={(id) => navigate(`/orchestrator/${id}`)} /> : undefined}
       />
       {query.isError ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} /> : null}
       {query.isPending ? <Panel><LoadingBlock rows={5} /></Panel>
       : !runId ? (
-        <Panel><EmptyState title="No runs to show" icon={<Bot size={26} />} action={<Link className="btn btn-primary btn-sm" to="/planning">Create a plan</Link>}>Once a plan exists, its agents and their activity are shown here.</EmptyState></Panel>
+        <Panel><EmptyState title="Your next engineering project starts here." icon={<Bot size={26} />} action={<Link className="btn btn-primary btn-sm" to="/planning">Start a New Project</Link>}>Once a plan exists, its agents and their activity are shown here.</EmptyState></Panel>
       ) : run.isPending ? <Panel><LoadingBlock rows={6} /></Panel>
       : run.isError ? <ErrorBanner error={run.error} onRetry={() => void run.refetch()} title="Could not load this run." />
       : <Detail key={runId} run={run.data} />}

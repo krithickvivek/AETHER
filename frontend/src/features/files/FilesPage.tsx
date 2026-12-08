@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, File as FileIcon, Folder } from 'lucide-react'
+import { ChevronDown, ChevronRight, File as FileIcon, Folder, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useFileContent, useFiles } from '../../api/hooks'
@@ -68,8 +68,10 @@ export function FilesPage() {
   const { query, withFiles } = useRunGroups()
   const files = useFiles(runId)
   const path = search.get('path')
+  const [filter, setFilter] = useState('')
   const list = useMemo(() => files.data?.files ?? [], [files.data])
-  const tree = useMemo(() => buildTree(list.map((file) => file.path)), [list])
+  const shown = useMemo(() => { const needle = filter.trim().toLowerCase(); return needle ? list.filter((file) => file.path.toLowerCase().includes(needle)) : list }, [list, filter])
+  const tree = useMemo(() => buildTree(shown.map((file) => file.path)), [shown])
   const sizes = useMemo(() => new Map(list.map((file) => [file.path, file.size])), [list])
 
   useEffect(() => {
@@ -99,6 +101,11 @@ export function FilesPage() {
         <div className="file-layout">
           <Panel title={plural(list.length, 'file')} flush>
             {files.data.workspace ? <div className="faint mono" style={{ padding: '10px 0 0', overflowWrap: 'anywhere', fontSize: 12 }} title={files.data.workspace.display_path}>{files.data.workspace.display_path}</div> : null}
+            <div className="tree-search">
+              <Search size={14} aria-hidden="true" />
+              <input type="search" className="input" placeholder="Filter files" aria-label="Filter files" value={filter} onChange={(event) => setFilter(event.target.value)} />
+            </div>
+            {shown.length === 0 ? <p className="faint" style={{ padding: '8px 0 14px' }}>No file matches “{filter}”.</p> : null}
             <div className="tree" role="tree" aria-label="Project files"><TreeView nodes={tree} selected={path} sizes={sizes} onSelect={(next) => setSearch({ path: next })} /></div>
           </Panel>
           {path ? <Viewer key={`${runId}:${path}`} runId={runId} path={path} info={list.find((file) => file.path === path)} /> : <Panel><EmptyState title="Select a file" /></Panel>}

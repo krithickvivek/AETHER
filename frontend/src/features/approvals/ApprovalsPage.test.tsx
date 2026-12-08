@@ -113,7 +113,7 @@ describe('Approvals page', () => {
   it('shows an empty state when nothing is waiting', async () => {
     mockApi(base({ 'GET /api/v1/history': { body: history([entry({ run_status: 'completed' })]) } }))
     renderApp('/approvals')
-    expect(await screen.findByText('Nothing is waiting')).toBeInTheDocument()
+    expect(await screen.findByText("You're all caught up.")).toBeInTheDocument()
   })
 
   it('shows an already-decided plan as read-only', async () => {

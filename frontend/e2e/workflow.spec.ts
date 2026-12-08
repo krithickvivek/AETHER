@@ -7,7 +7,7 @@ test.describe.configure({ mode: 'serial' })
 test('dashboard loads and every page is reachable from the sidebar', async ({ page }) => {
   const problems = watch(page)
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your engineering workspace' })).toBeVisible()
   for (const name of ['Orchestrator', 'Planning', 'Approvals', 'Execution', 'Files', 'History', 'Settings']) {
     await page.getByRole('complementary', { name: 'Main navigation' }).getByRole('link', { name }).click()
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
@@ -81,7 +81,7 @@ test('rejection path builds nothing and a second decision is refused', async ({ 
 test('refresh keeps state at every stage', async ({ page }) => {
   await page.goto('/')
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your engineering workspace' })).toBeVisible()
 
   const runId = await createPlan(page, 'Build a REST API for a library with books and members.')
   await page.reload() // after plan generation

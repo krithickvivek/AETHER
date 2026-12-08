@@ -27,7 +27,7 @@ describe('Navigation shell', () => {
     const nav = await screen.findByRole('complementary', { name: 'Main navigation' })
     for (const name of LINKS) {
       await userEvent.click(within(nav).getByRole('link', { name }))
-      expect(await screen.findByRole('heading', { name, level: 1 })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: name === 'Dashboard' ? 'Your engineering workspace' : name, level: 1 })).toBeInTheDocument()
     }
   })
 })

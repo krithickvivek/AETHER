@@ -1,11 +1,13 @@
 import {
-  CheckCheck, FolderTree, GitBranch, History, LayoutDashboard, PencilRuler, Play, Settings,
+  CheckCheck, FolderTree, GitBranch, History, LayoutDashboard, PencilRuler, Play, Plus, Settings,
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useHealth } from '../api/hooks'
+import { BrandLockup } from '../components/brand/BrandMark'
 import { Button } from '../components/ui/Button'
+import { ThemeToggle } from '../components/ui/ThemeToggle'
 import { shortId } from '../lib/format'
 import { useRunGroups } from './derived'
 
@@ -38,8 +40,8 @@ export function ConnectionPill() {
   if (health.isPending) return <span className="pill"><span className="spinner" /> Connecting</span>
   if (health.isError) {
     return (
-      <span className="pill tone-fail" title="The AETHER API did not answer. Start it with: python -m aether_api --dev">
-        <span className="dot" /> API offline
+      <span className="pill tone-fail" role="status" title="Unable to connect to the AETHER API. Start it with .\scripts\dev.ps1 or python -m aether_api --dev">
+        <span className="dot" /> API unreachable
       </span>
     )
   }
@@ -49,17 +51,6 @@ export function ConnectionPill() {
       <span className="dot" />
       {data.writes_enabled ? 'API connected' : 'API read-only'}
     </span>
-  )
-}
-
-/** The AETHER mark: a drawn "A" with a single point above it. Plain strokes, no fill, no effects. */
-function Mark() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M6 23 14 6l8 17" />
-      <path d="M9.6 17h8.8" />
-      <circle cx="14" cy="2.6" r="0.9" fill="currentColor" stroke="none" />
-    </svg>
   )
 }
 
@@ -82,11 +73,7 @@ export function AppShell() {
     <div className="shell">
       <aside className="sidebar" aria-label="Main navigation">
         <NavLink to="/" className="brand" aria-label="AETHER home">
-          <span className="brand-mark" aria-hidden="true"><Mark /></span>
-          <span>
-            <div className="brand-name">AETHER</div>
-            <div className="brand-sub">Engineering workspace</div>
-          </span>
+          <BrandLockup />
         </NavLink>
         <nav className="nav">
           {NAV.map((group) => (
@@ -122,7 +109,8 @@ export function AppShell() {
           <span className="topbar-title">{TITLES[section] ?? 'AETHER'}</span>
           <span className="topbar-spacer" />
           <ConnectionPill />
-          <Button variant="primary" size="sm" onClick={() => navigate('/planning')}>New plan</Button>
+          <ThemeToggle />
+          <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => navigate('/planning')}>New project</Button>
         </header>
         <main className="page" id="content" key={section}>
           <Outlet />

@@ -20,7 +20,7 @@ for (const [name, size] of [['phone', { width: 390, height: 844 }], ['tablet', {
 }
 
 const LINKS = ['Dashboard', 'Orchestrator', 'Planning', 'Approvals', 'Execution', 'Files', 'History', 'Settings']
-const WIDTHS = [1440, 1280, 820, 390]
+const WIDTHS = [1440, 1280, 1024, 820, 390]
 
 // There is no hamburger or drawer at any width: the sidebar is permanent on desktop and becomes a row of tabs on narrow
 // screens. Every link must be visible without opening anything, reach its page, and never blank or overflow the page.
@@ -34,7 +34,7 @@ for (const width of WIDTHS) {
     for (const name of LINKS) {
       await expect(nav.getByRole('link', { name })).toBeVisible()
       await nav.getByRole('link', { name }).click()
-      await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
+      await expect(page.getByRole('heading', { name: name === 'Dashboard' ? 'Your engineering workspace' : name, level: 1 })).toBeVisible()
       const sizes = await page.evaluate(() => ({
         over: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         text: document.body.innerText.trim().length,

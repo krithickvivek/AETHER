@@ -41,7 +41,7 @@ const hue = (hex: string) => hsl(hex).h
 
 const STATUSES = ['success', 'warning', 'error', 'info', 'neutral', 'running']
 const SURFACES = ['--color-background', '--color-sidebar', '--color-surface', '--color-surface-secondary', '--color-surface-elevated']
-const TOKENS = [...SURFACES, '--color-border', '--color-border-subtle', '--color-border-control', '--color-text-primary', '--color-text-secondary', '--color-text-muted', '--color-text-disabled', '--color-text-inverse', '--color-accent', '--color-accent-hover', '--color-accent-active', '--color-accent-subtle', '--color-accent-border', '--color-accent-text', '--color-focus', '--color-highlight', '--color-nav-hover', '--color-nav-active', '--color-btn-secondary', '--color-btn-secondary-hover']
+const TOKENS = [...SURFACES, '--color-border', '--color-border-subtle', '--color-border-control', '--color-text-primary', '--color-text-secondary', '--color-text-muted', '--color-text-disabled', '--color-text-inverse', '--color-accent', '--color-accent-hover', '--color-accent-active', '--color-accent-subtle', '--color-accent-border', '--color-accent-text', '--color-focus', '--color-highlight', '--color-action', '--color-action-hover', '--color-action-active', '--color-on-action', '--color-brand-surface', '--color-brand-surface-2', '--color-on-brand', '--color-on-brand-muted', '--color-wave', '--color-wave-faint', '--color-nav-hover', '--color-nav-active', '--color-btn-secondary', '--color-btn-secondary-hover']
 
 for (const [name, t] of [['light', LIGHT], ['dark', DARK]] as const) {
   describe(`${name} theme contrast`, () => {
@@ -122,36 +122,53 @@ describe('semantic identity is the same in both themes', () => {
   })
 })
 
-describe('the two palettes: Midnight Teal (dark) and Porcelain and Sage (light)', () => {
-  it('dark surfaces are blue-green midnight (hue 170-205), restrained (saturation <= 60%), and never pure black', () => {
+describe('the AETHER 3.0 brand: Warm Ivory (light) and Deep Forest (dark)', () => {
+  it('uses the official brand colours', () => {
+    expect(LIGHT('--color-accent').toLowerCase()).toBe('#0b3935')       // forest teal
+    expect(LIGHT('--color-action').toLowerCase()).toBe('#f28a24')       // warm orange
+    expect(DARK('--color-action').toLowerCase()).toBe('#f28a24')
+    expect(LIGHT('--color-background').toLowerCase()).toBe('#f5f0e8')   // warm ivory
+    expect(LIGHT('--color-text-primary').toLowerCase()).toBe('#172421') // deep ink
+  })
+  it('dark surfaces are deep forest (hue 140-185, saturation <= 45%), never pure black, stepping up in lightness', () => {
     for (const k of SURFACES) {
       const c = hsl(DARK(k))
-      expect(c.h >= 170 && c.h <= 205, `${k} hue ${c.h.toFixed(0)}`).toBe(true)
-      expect(c.s, `${k} saturation`).toBeLessThanOrEqual(60)
+      expect(c.h >= 140 && c.h <= 185, `${k} hue ${c.h.toFixed(0)}`).toBe(true)
+      expect(c.s, `${k} saturation`).toBeLessThanOrEqual(45)
       expect(c.l, `${k} lightness`).toBeGreaterThan(3)
-      expect(c.l, `${k} lightness`).toBeLessThan(28)
+      expect(c.l, `${k} lightness`).toBeLessThan(25)
     }
-  })
-  it('dark surfaces step up in lightness: sidebar < page < card < raised < overlay', () => {
     const order = ['--color-sidebar', '--color-background', '--color-surface', '--color-surface-secondary', '--color-surface-elevated']
     const values = order.map((k) => lum(DARK(k)))
     expect([...values].sort((a, b) => a - b)).toEqual(values)
   })
-  it('light surfaces are porcelain and sage (hue 120-175, channel spread <= 16 so they stay pale) and never pure white', () => {
+  it('light surfaces are warm ivory (hue 25-50, a pale warm tint); only the raised surface may be white', () => {
     for (const k of SURFACES) {
+      if (LIGHT(k).toLowerCase() === '#ffffff') { expect(k).toBe('--color-surface-elevated'); continue }
       const c = hsl(LIGHT(k))
-      expect(c.h >= 120 && c.h <= 175, `${k} hue ${c.h.toFixed(0)}`).toBe(true)
-      const ch = rgb(LIGHT(k))
-      expect(Math.max(...ch) - Math.min(...ch), `${k} channel spread`).toBeLessThanOrEqual(16)
-      expect(LIGHT(k).toLowerCase(), k).not.toBe('#ffffff')
+      expect(c.h >= 25 && c.h <= 50, `${k} hue ${c.h.toFixed(0)}`).toBe(true)
+      expect(c.l, `${k} lightness`).toBeGreaterThan(88)
     }
   })
-  it('the accent is teal in both themes, a different hue family from success green, and the highlight is a warm metal', () => {
+  it('the accent is teal in both themes, distinct from success green; orange is the action and the highlight', () => {
     for (const t of [LIGHT, DARK]) {
-      const a = hue(t('--color-accent')), s = hue(t('--status-success-indicator')), m = hue(t('--color-highlight'))
+      const a = hue(t('--color-accent')), s = hue(t('--status-success-indicator')), o = hue(t('--color-action')), m = hue(t('--color-highlight'))
       expect(a >= 160 && a <= 190, `accent hue ${a.toFixed(0)}`).toBe(true)
       expect(Math.abs(a - s), 'accent vs success').toBeGreaterThanOrEqual(15)
-      expect(m >= 30 && m <= 55, `highlight hue ${m.toFixed(0)}`).toBe(true)
+      expect(o >= 25 && o <= 40, `action hue ${o.toFixed(0)}`).toBe(true)
+      expect(m >= 25 && m <= 40, `highlight hue ${m.toFixed(0)}`).toBe(true)
+    }
+  })
+  it('the primary action (orange) keeps readable text in every state, in both themes', () => {
+    for (const t of [LIGHT, DARK]) for (const state of ['--color-action', '--color-action-hover', '--color-action-active']) {
+      expect(ratio(t('--color-on-action'), t(state)), `on-action on ${state}`).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  it('the hero (brand surface) keeps its text readable, in both themes', () => {
+    for (const t of [LIGHT, DARK]) for (const surface of ['--color-brand-surface', '--color-brand-surface-2']) {
+      expect(ratio(t('--color-on-brand'), t(surface)), `on-brand on ${surface}`).toBeGreaterThanOrEqual(7)
+      expect(ratio(t('--color-on-brand-muted'), t(surface)), `on-brand-muted on ${surface}`).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(t('--color-action'), t(surface)), `orange on ${surface}`).toBeGreaterThanOrEqual(3)
     }
   })
   it('light and dark are distinct experiences: every surface differs and light is the lighter theme', () => {

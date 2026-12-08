@@ -1,10 +1,11 @@
-import { CheckCheck, FolderTree, PencilRuler } from 'lucide-react'
+import { ArrowRight, CheckCheck, FolderTree, PencilRuler } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useConfig, useHealth, useJobs, useModels, useOllamaStatus, useRun } from '../../api/hooks'
 import { useRunGroups } from '../../app/derived'
-import { agentState, approvalState } from '../orchestrator/OrchestratorPage'
+import { agentState, approvalState, Flow } from '../orchestrator/OrchestratorPage'
+import { WaveMesh } from '../../components/brand/WaveMesh'
 import { Button } from '../../components/ui/Button'
-import { PageHead, Panel } from '../../components/ui/Page'
+import { Panel } from '../../components/ui/Page'
 import { EmptyState, ErrorBanner, LoadingBlock } from '../../components/ui/States'
 import { StatusChip, ToneStatus } from '../../components/ui/Status'
 import { formatRelative, plural, truncate } from '../../lib/format'
@@ -52,28 +53,54 @@ function SystemStatus() {
   )
 }
 
-/** What each agent did on the run that matters most right now (the one running, else one waiting, else the latest). */
+const ROLES = [
+  { name: 'Manager', does: 'Understands the requirement and sets the checkpoints' },
+  { name: 'Planner', does: 'Turns the requirement into a development plan' },
+  { name: 'Approval', does: 'Holds the work until you decide' },
+  { name: 'Developer', does: 'Writes the project files from the approved plan' },
+]
+
+/** The agent team and what each one did on the run that matters most right now (the one running, else one waiting, else the latest). */
 function Agents({ runId }: { runId: string | null }) {
   const run = useRun(runId)
-  if (!run.data) return null
-  const events = run.data.events ?? []
-  const rows = [
-    { name: 'Manager', state: agentState(events, 'Manager') },
-    { name: 'Planner', state: agentState(events, 'Planner') },
-    { name: 'Approval', state: approvalState(run.data) },
-    { name: 'Developer', state: agentState(events, 'Developer') },
-  ]
+  const events = run.data?.events ?? []
+  const state = (name: string) => {
+    if (!run.data) return { tone: 'idle' as const, status: 'No run yet', detail: '' }
+    if (name === 'Approval') return approvalState(run.data)
+    return agentState(events, name)
+  }
   return (
-    <Panel title="Agents" flush actions={<Link to={`/orchestrator/${runId}`} className="muted">Open run</Link>}>
+    <Panel title="Agent team" flush actions={runId ? <Link to={`/orchestrator/${runId}`} className="muted">Open run</Link> : undefined}>
       <div className="agents">
-        {rows.map(({ name, state }) => (
-          <div className="agent-row" key={name}>
-            <span className="agent-name">{name}</span>
-            <span className="agent-detail" title={state.detail}>{state.detail === state.status ? '' : state.detail}</span>
-            <ToneStatus tone={state.tone} label={state.status} />
-          </div>
-        ))}
+        {ROLES.map(({ name, does }) => {
+          const current = state(name)
+          return (
+            <div className="agent-row" key={name}>
+              <span className="agent-name">{name}<small>{does}</small></span>
+              <ToneStatus tone={current.tone} label={current.status} />
+            </div>
+          )
+        })}
       </div>
+    </Panel>
+  )
+}
+
+/** The real workflow of the run in focus: the same four stages the Orchestrator shows, from the same backend data. */
+function CurrentWorkflow({ runId }: { runId: string | null }) {
+  const run = useRun(runId)
+  return (
+    <Panel title="Current workflow" flush actions={runId ? <Link to={`/orchestrator/${runId}`} className="muted">Open in Orchestrator</Link> : undefined}>
+      {!runId ? (
+        <EmptyState title="Your next engineering project starts here." action={<Link className="btn btn-primary btn-sm" to="/planning">Start a New Project</Link>}>
+          Describe what you want built and the agents will plan it for your approval.
+        </EmptyState>
+      ) : run.isPending ? <LoadingBlock rows={3} label="Loading workflow" /> : run.data ? (
+        <>
+          <div className="workflow-title"><StatusChip status={run.data.status} /><strong>{truncate(run.data.requirement, 110)}</strong></div>
+          <Flow run={run.data} />
+        </>
+      ) : <EmptyState title="This run could not be loaded.">Open it from History to try again.</EmptyState>}
     </Panel>
   )
 }
@@ -91,12 +118,22 @@ export function DashboardPage() {
   const focus = running[0] ?? pending[0] ?? entries.find((entry) => entry.run_id) ?? null
   const busy = activeJobs.length > 0 || running.length > 0
 
+  const total = entries.length
+  const figure = (value: number) => (query.isPending ? '–' : value)
+
   return (
     <div className="stack" style={{ gap: 24 }}>
-      <PageHead
-        title="Dashboard"
-        subtitle="What AETHER is doing now, what needs your decision, and what it has built."
-      />
+      <section className="hero" aria-labelledby="hero-title">
+        <WaveMesh />
+        <div className="hero-copy">
+          <h1 id="hero-title">Your engineering workspace</h1>
+          <p>Track your projects, review agent decisions, and see how AETHER is building.</p>
+          <div className="hero-actions">
+            <Button variant="primary" icon={<ArrowRight size={16} />} onClick={() => navigate('/planning')}>Start a New Project</Button>
+            <Link to="/history" className="btn btn-on-brand">View Recent Runs</Link>
+          </div>
+        </div>
+      </section>
 
       {query.isError ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} title="Could not load your runs." /> : null}
 
@@ -120,20 +157,23 @@ export function DashboardPage() {
         ) : (
           <div className="now-text">
             <ToneStatus tone="idle" label="Idle" />
-            <span><strong>Nothing is running and nothing is waiting.</strong><div className="now-sub">Describe what you want built to start a new plan.</div></span>
+            <span><strong>Nothing is running and nothing is waiting.</strong><div className="now-sub">Start a new project to begin a plan.</div></span>
           </div>
         )}
       </div>
 
       <div className="strip" role="group" aria-label="Run summary">
-        <div className="strip-item"><span className="label">Plans saved</span><span className="strip-value">{query.isPending ? '–' : entries.length}</span></div>
-        <div className="strip-item"><span className="label">Awaiting approval</span><span className="strip-value" style={{ color: pending.length ? 'var(--status-warning-text)' : undefined }}>{query.isPending ? '–' : pending.length}</span></div>
-        <div className="strip-item"><span className="label">Completed</span><span className="strip-value">{query.isPending ? '–' : completed.length}</span></div>
-        <div className="strip-item"><span className="label">Failed</span><span className="strip-value" style={{ color: failed.length ? 'var(--status-error-text)' : undefined }}>{query.isPending ? '–' : failed.length}</span></div>
+        <div className="strip-item"><span className="label">Total runs</span><span className="strip-value">{figure(total)}</span></div>
+        <div className="strip-item"><span className="label">In progress</span><span className="strip-value" style={{ color: running.length ? 'var(--status-running-text)' : undefined }}>{figure(running.length)}</span></div>
+        <div className="strip-item"><span className="label">Completed</span><span className="strip-value">{figure(completed.length)}</span></div>
+        <div className="strip-item"><span className="label">Awaiting approval</span><span className="strip-value" style={{ color: pending.length ? 'var(--status-warning-text)' : undefined }}>{figure(pending.length)}</span></div>
+        <div className="strip-item"><span className="label">Needs attention</span><span className="strip-value" style={{ color: failed.length ? 'var(--status-error-text)' : undefined }}>{figure(failed.length)}</span></div>
       </div>
 
+      <CurrentWorkflow runId={focus?.run_id ?? null} />
+
       <div className="actions-row">
-        <Link to="/planning" className="action-link"><PencilRuler size={18} /><span>Plan new software<small>Describe it and let the agents plan</small></span></Link>
+        <Link to="/planning" className="action-link"><PencilRuler size={18} /><span>Start a new project<small>Describe it and let the agents plan</small></span></Link>
         <Link to="/approvals" className="action-link"><CheckCheck size={18} /><span>Review approvals<small>{pending.length ? plural(pending.length, 'plan') + ' waiting' : 'Nothing waiting'}</small></span></Link>
         <Link to={latestWithFiles?.run_id ? `/files/${latestWithFiles.run_id}` : '/files'} className="action-link"><FolderTree size={18} /><span>Browse generated files<small>{latestWithFiles ? truncate(latestWithFiles.requirement, 34) : 'No projects built yet'}</small></span></Link>
       </div>
@@ -141,8 +181,8 @@ export function DashboardPage() {
       <div className="console">
         <Panel title="Recent runs" flush actions={<Link to="/history" className="muted">All history</Link>}>
           {query.isPending ? <LoadingBlock rows={4} /> : entries.length === 0 ? (
-            <EmptyState title="No runs yet" action={<Button variant="primary" size="sm" onClick={() => navigate('/planning')}>Create the first plan</Button>}>
-              Plans you create are saved here, newest first.
+            <EmptyState title="No runs yet" action={<Button variant="primary" size="sm" onClick={() => navigate('/planning')}>Start a New Project</Button>}>
+              Every plan you create is saved here, newest first.
             </EmptyState>
           ) : (
             <div className="divided">

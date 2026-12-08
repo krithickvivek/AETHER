@@ -168,6 +168,16 @@ function Review({ run }: { run: Run }) {
         <PlanPanel run={run} />
       </details>
 
+      {!decided ? (
+        <Panel title="Why you are being asked" className="approval-brief">
+          <div className="approval-grid">
+            <div><strong>Why</strong><p>Checkpoint A: AETHER never writes project files until you have reviewed the plan.</p></div>
+            <div><strong>Produced by</strong><p>The Manager read your requirement and the Planner built this plan.</p></div>
+            <div><strong>If you approve</strong><p>The Developer writes the files shown below into the run's own workspace.</p></div>
+            <div><strong>If you reject</strong><p>The run is cancelled and nothing is built. Your decision and note stay on record.</p></div>
+          </div>
+        </Panel>
+      ) : null}
       {!decided || resume ? (
         <Panel title={resume ? 'Resume' : 'Your decision'} className={decided ? '' : 'panel-decision'}>
           <div className="stack">
@@ -233,7 +243,7 @@ function Review({ run }: { run: Run }) {
 
       <Dialog open={rejecting} title="Reject this plan?" onClose={() => setRejecting(false)}
         footer={<><Button variant="ghost" onClick={() => setRejecting(false)}>Keep reviewing</Button><Button variant="danger-solid" loading={reject.isPending} onClick={confirmReject}>Reject plan</Button></>}>
-        <p className="muted">The run will be cancelled and nothing will be generated. The decision{note ? ' and your note' : ''} stay on record.</p>
+        <p className="muted">The run will be cancelled and nothing will be generated. {note ? 'Your decision and note stay on record.' : 'Your decision stays on record.'}</p>
         {note ? <p className="mono muted">“{truncate(note, 160)}”</p> : null}
       </Dialog>
     </div>
@@ -257,7 +267,7 @@ export function ApprovalsPage() {
       <div className="grid-split">
         <Panel title={`Waiting (${pending.length})`} flush>
           {query.isPending ? <LoadingBlock rows={3} /> : query.isError ? <div style={{ padding: 16 }}><ErrorBanner error={query.error} onRetry={() => void query.refetch()} /></div> : pending.length === 0 ? (
-            <EmptyState title="Nothing is waiting" action={<Link className="btn btn-sm" to="/planning">Create a plan</Link>}>Plans stop here for your decision after they are created.</EmptyState>
+            <EmptyState title="You're all caught up." action={<Link className="btn btn-sm" to="/planning">Start a New Project</Link>}>No approvals are waiting for you. New plans stop here for your decision.</EmptyState>
           ) : (
             <div className="divided">
               {pending.map((entry) => (

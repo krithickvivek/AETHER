@@ -23,7 +23,7 @@ describe('Dashboard', () => {
     const summary = await screen.findByRole('group', { name: 'Run summary' })
     await vi.waitFor(() => expect(within(summary).getByText('4')).toBeInTheDocument())
     const items = Array.from(summary.children).map((child) => child.textContent)
-    expect(items).toEqual(['Plans saved4', 'Awaiting approval2', 'Completed1', 'Failed1'])
+    expect(items).toEqual(['Total runs4', 'In progress0', 'Completed1', 'Awaiting approval2', 'Needs attention1'])
   })
 
   it('shows recent runs, system status and quick actions', async () => {
@@ -54,7 +54,7 @@ describe('Dashboard', () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
     renderApp('/')
     expect(await screen.findByText('Could not load your runs.')).toBeInTheDocument()
-    expect((await screen.findAllByText('API offline')).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText('API unreachable')).length).toBeGreaterThan(0)
   })
 
   it('marks a read-only API', async () => {

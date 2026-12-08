@@ -62,8 +62,8 @@ describe('Orchestrator page', () => {
   it('shows an empty state with a way forward when there are no runs', async () => {
     mockApi(base({ 'GET /api/v1/history': { body: history([]) } }))
     renderApp('/orchestrator')
-    expect(await screen.findByText('No runs to show')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Create a plan' })).toHaveAttribute('href', '/planning')
+    expect(await screen.findByText('Your next engineering project starts here.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Start a New Project' })).toHaveAttribute('href', '/planning')
   })
 
   it('shows an error when a run cannot be loaded', async () => {
