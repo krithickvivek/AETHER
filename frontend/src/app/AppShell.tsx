@@ -8,6 +8,8 @@ import { useHealth } from '../api/hooks'
 import { BrandLockup } from '../components/brand/BrandMark'
 import { Button } from '../components/ui/Button'
 import { ThemeToggle } from '../components/ui/ThemeToggle'
+import { GlassLoader } from '../components/ui/GlassLoader'
+import { mountDotField } from '../lib/dotField'
 import { mountNavSpotlight } from '../lib/navSpotlight'
 import { useRunGroups } from './derived'
 
@@ -85,6 +87,16 @@ export function AppShell() {
     if (!nav || typeof window.matchMedia !== 'function') return undefined
     return mountNavSpotlight(nav, window.matchMedia('(max-width: 980px)'))
   }, [])
+  // The dotted ground behind every page reacts slightly to the pointer (lib/dotField.ts).
+  const dotsRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => (dotsRef.current ? mountDotField(dotsRef.current) : undefined), [])
+  // Each time a page opens, the AETHER loader shows for a moment, however quick the page is.
+  const [shown, setShown] = useState<string | null>(null)
+  const opening = shown !== section
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShown(section), 560)
+    return () => window.clearTimeout(timer)
+  }, [section])
   // On a narrow screen the tabs scroll sideways: keep the current page's tab in view.
   useEffect(() => {
     document.querySelector('.nav-link.active')?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
@@ -92,6 +104,7 @@ export function AppShell() {
 
   return (
     <div className="shell" data-collapsed={collapsed ? '' : undefined}>
+      <canvas className="dot-field" ref={dotsRef} aria-hidden="true" />
       <aside className="sidebar" id="sidebar" aria-label="Main navigation">
         <NavLink to="/" className="brand" aria-label="AETHER home" title="AETHER">
           <BrandLockup />
@@ -133,6 +146,9 @@ export function AppShell() {
         <main className="page" id="content" key={section}>
           <Outlet />
         </main>
+        <div className="route-loader" data-show={opening ? 'true' : 'false'} aria-hidden="true">
+          {opening ? <GlassLoader pill="Opening" label={TITLES[section] ?? 'AETHER'} card announce={false} /> : null}
+        </div>
       </div>
     </div>
   )

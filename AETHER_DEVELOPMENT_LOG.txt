@@ -1,7 +1,7 @@
 AETHER DEVELOPMENT LOG - latest task
 
-Task: restyle the logo A.
-Result: the A is now a sharp, faceted mark cut from two blades (heavy left blade, shorter right blade with a diagonal gap), with the coral four-point star at the upper right.
-Files: frontend/src/components/brand/BrandMark.tsx, frontend/public/favicon.svg.
-Checks: tsc clean, vitest 165 passed, visual check in light and dark themes.
-Not pushed.
+Task: glass dot loader on every load, and a dotted background that reacts to the pointer.
+Result: every wait now shows the AETHER loader (coral light from above, 'Loading' pill with a blinking dot, a bar of dots with a sweeping head). It is used by LoadingBlock (all panel loads), a card that shows for about half a second each time a page opens, and a three-dot spinner in buttons. A fine dotted ground sits behind every page; dots near the pointer lean away, grow slightly and warm to coral, eased and idle when the pointer is still. Reduced motion: still dots, no sweep.
+Files: frontend/src/lib/dotField.ts, lib/glassLoader.ts, components/ui/GlassLoader.tsx (+test), States.tsx, Spinner.tsx, AppShell.tsx, styles (tokens, base, components), e2e settle helper.
+Checks: tsc, eslint, vitest, build clean; Playwright isolated 60 passed first run, the one failure (a status-word test racing the loader) was fixed and theme.spec re-run 21/21.
+Screenshots in docs were not regenerated. Not pushed.

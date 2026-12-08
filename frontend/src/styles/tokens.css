@@ -88,6 +88,7 @@
   --color-spot-top: #f87854;
   --color-spot-foot: #e84622;
   --color-spot-flash: #ff7a55;
+  --color-dotfield: #cdcdd4;
   --color-spot-unlit: #c8c8ce;
   --grain-opacity: 0.06;
   --color-brand-surface: #111111;
@@ -162,6 +163,7 @@
   --color-spot-top: #f87854;
   --color-spot-foot: #ff6a3d;
   --color-spot-flash: #ff9a7e;
+  --color-dotfield: #2d2d34;
   --color-spot-unlit: #3a3a40;
   --grain-opacity: 0.05;
   --color-brand-surface: #161618;
@@ -207,6 +209,7 @@
   --nav-active: var(--color-nav-active);
   --spot-pill: var(--color-spot-pill);
   --spot-well: var(--color-spot-well);
+  --dotfield: var(--color-dotfield);
   --spot-ring: var(--color-spot-ring);
   --spot-shadow: 0 8px 16px -10px var(--color-spot-shadow);
   --spot-lit: var(--color-spot-lit);

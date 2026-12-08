@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { apiRun, createPlan, watch } from './helpers'
+import { apiRun, createPlan, settle, watch } from './helpers'
 
 test.describe.configure({ mode: 'serial' })
 
@@ -122,6 +122,7 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         await page.waitForTimeout(450) // the page-in animation settles
         expect(await themeOf(page)).toBe(theme)
+        await settle(page)
         const { checked, failures } = await textContrast(page)
         expect(checked).toBeGreaterThan(8)
         expect(failures, failures.join('\n')).toEqual([])
@@ -137,6 +138,7 @@ test('every status word on the pages is visible text in both themes (colour is n
     for (const path of ['/', '/history']) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await settle(page)
       const statuses = await page.locator('.status').evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()))
       expect(statuses.length).toBeGreaterThan(0)
       for (const text of statuses) expect(text.length, `an empty status on ${path}`).toBeGreaterThan(0)
