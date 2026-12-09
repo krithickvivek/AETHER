@@ -126,7 +126,7 @@ export const run = (over: Partial<Run> = {}): Run => ({
   approvals: [], notes: {}, files: [], workspace: null,
   actions: { can_approve: true, can_reject: true, can_override: false, disabled_reason: null },
   warnings: [], stages: null, manager_log: null, active_job: null, approval_pending_resume: false, stale: false,
-  architecture: null, generation: null, ...over,
+  architecture: null, generation: null, review: null, tests: null, messages: [], tasks: [], agent_states: [], handoffs: [], documentation: null, revisions: 0, ...over,
 })
 
 export const architecture = (over: Partial<Architecture> = {}): Architecture => ({

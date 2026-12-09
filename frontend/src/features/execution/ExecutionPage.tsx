@@ -9,6 +9,8 @@ import { Banner, EmptyState, ErrorBanner, LoadingBlock } from '../../components/
 import { ProgressStrip, StatusChip } from '../../components/ui/Status'
 import { formatBytes, formatRelative, plural, truncate } from '../../lib/format'
 import { EventTimeline } from '../shared/EventTimeline'
+import { MessageFeed } from '../shared/MessageFeed'
+import { ReviewPanel, TestPanel } from '../shared/VerificationPanel'
 import { ValidationPanel } from '../shared/ValidationPanel'
 import { JobPanel } from '../shared/JobPanel'
 
@@ -30,7 +32,7 @@ function Detail({ run, jobParam }: { run: Run; jobParam: string | null }) {
 
       {run.status === 'completed' ? (
         <Banner tone="ok" title={`The Developer generated ${plural(run.files.length, 'file')}.`}>
-          {run.generation?.strategy === 'generated' ? 'Written by the local language model and validated statically. ' : run.template_title ? `Template: ${run.template_title}. ` : ''}Generated code has not been run. Review it before you use it.
+          {run.generation?.strategy === 'generated' ? 'Written by the local language model and validated statically. ' : run.template_title ? `Template: ${run.template_title}. ` : ''}{run.tests?.executed ? 'Its own tests were run in an isolated sandbox, never on this computer. ' : 'Generated code has not been run. '}Review it before you use it.
         </Banner>
       ) : null}
       {run.status === 'failed' || run.developer_error ? (
@@ -47,6 +49,10 @@ function Detail({ run, jobParam }: { run: Run; jobParam: string | null }) {
 
       {jobId ? <Panel title="Developer job"><JobPanel jobId={jobId} slowAfterSeconds={run.generation || run.architecture ? 120 : 20} /></Panel> : null}
       {run.generation ? <Panel title="Generation and validation"><ValidationPanel generation={run.generation} /></Panel> : null}
+      {run.review ? <Panel title="Code review"><ReviewPanel review={run.review} /></Panel> : null}
+      {run.tests ? <Panel title="Tests"><TestPanel report={run.tests} /></Panel> : null}
+      {run.documentation ? <Panel title="Engineering report"><pre id="report" className="doc-text">{run.documentation}</pre></Panel> : null}
+      {(run.messages ?? []).length > 0 ? <Panel title={`Agent communication (${run.messages.length})`} flush actions={<Link className="btn btn-sm" to={`/orchestrator/${runId}`}>Open in Orchestrator</Link>}><MessageFeed messages={run.messages} /></Panel> : null}
 
       <Panel title={`Generated files (${run.files.length})`} flush actions={run.files.length ? <Link to={`/files/${runId}`} className="btn btn-sm"><FolderTree size={13} /> Browse files</Link> : undefined}>
         {run.files.length === 0 ? <EmptyState title="No files yet">Files appear here once the Developer has written them.</EmptyState> : (

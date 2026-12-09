@@ -21,6 +21,8 @@ EXPECTED_ENDPOINTS = {
     ("POST", f"{API}/runs"),   # Task 014.5: the first write endpoint (starts planning in the background)
     ("POST", f"{API}/runs/{{run_id}}/approve"),   # Task 014.6: approve (records the decision, runs the Developer on a job)
     ("POST", f"{API}/runs/{{run_id}}/reject"),    # Task 014.6: reject (records the decision and cancels, synchronously)
+    ("GET", f"{API}/agents"),   # Task 3.1: the agent directory (read only)
+    ("GET", f"{API}/runs/{{run_id}}/trace"),   # the run's communication trace (read only)
     ("GET", f"{API}/health"),
     ("GET", f"{API}/config"),
     ("GET", f"{API}/planners/ollama/status"),

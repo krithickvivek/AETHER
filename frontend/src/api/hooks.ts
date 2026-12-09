@@ -6,12 +6,14 @@ import type { ApproveBody, CreateRunBody, Job, RejectBody, Run } from './types'
 /** Server state lives in TanStack Query. Polling is on only while something is actually in progress. */
 export const keys = {
   health: ['health'] as const,
+  agents: (run: string | null) => ['agents', run] as const,
   config: ['config'] as const,
   ollama: ['ollama'] as const,
   models: ['models'] as const,
   history: ['history'] as const,
   historyEntry: (id: string) => ['history', id] as const,
   run: (id: string) => ['run', id] as const,
+  trace: (id: string) => ['trace', id] as const,
   checkpoint: (id: string, override: string | null) => ['checkpoint', id, override] as const,
   files: (id: string) => ['files', id] as const,
   file: (id: string, path: string) => ['file', id, path] as const,
@@ -27,6 +29,9 @@ export const POLL_IDLE_MS = 10_000
 
 export const useHealth = () =>
   useQuery({ queryKey: keys.health, queryFn: ({ signal }) => api.health(signal), refetchInterval: 15_000, retry: false })
+
+export const useAgents = (run: string | null = null) =>
+  useQuery({ queryKey: keys.agents(run), queryFn: ({ signal }) => api.agents(run, signal), staleTime: 10_000, refetchInterval: 30_000, retry: noRetryOn4xx })
 
 export const useConfig = () =>
   useQuery({ queryKey: keys.config, queryFn: ({ signal }) => api.config(signal), staleTime: 60_000, retry: noRetryOn4xx })
@@ -64,7 +69,8 @@ export const useRun = (runId: string | null | undefined) =>
     queryKey: keys.run(runId ?? ''),
     queryFn: ({ signal }) => api.run(runId ?? '', signal),
     enabled: Boolean(runId),
-    refetchInterval: (query) => (runIsLive(query.state.data) ? POLL_RUN_MS : false),
+    // Also check slowly while an approval is recorded but no job holds the run (the instant before the job registers, or a crashed run): stopping then would freeze the view.
+    refetchInterval: (query) => (runIsLive(query.state.data) ? POLL_RUN_MS : query.state.data?.approval_pending_resume === true ? POLL_IDLE_MS : false),
     retry: noRetryOn4xx,
   })
 
@@ -155,3 +161,13 @@ export function describeError(error: unknown): string {
   if (error instanceof Error) return error.message
   return 'Something went wrong.'
 }
+
+/** The run's communication trace (read from the run's own messages). Polled while the run is live, like the run itself. */
+export const useRunTrace = (runId: string | null | undefined, live: boolean, enabled = true) =>
+  useQuery({
+    queryKey: keys.trace(runId ?? ''),
+    queryFn: ({ signal }) => api.trace(runId ?? '', signal),
+    enabled: Boolean(runId) && enabled,
+    refetchInterval: live ? POLL_RUN_MS : false,
+    retry: noRetryOn4xx,
+  })

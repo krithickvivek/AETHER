@@ -32,7 +32,7 @@ from aether_api.jobs import (
 from aether_api.observed_store import ObservedRunStore
 from aether_api.planning import progress_of, request_hash
 from aether_api.presenters import (
-    InvalidOverride, display_path, run_view, scrub, synthesize_result,
+    InvalidOverride, agent_state_views, display_path, run_view, scrub, synthesize_result,
 )
 from aether_ui import workflow
 from aether.orchestration import agents_for_run
@@ -96,6 +96,7 @@ def with_job_state(view: schemas.RunView, context, job: Optional[JobSnapshot]) -
         job_id=job.job_id, kind=job.kind, state=job.state, status_url=f"{API_PREFIX}/jobs/{job.job_id}")
     view.approval_pending_resume = pending
     view.stale = is_stale(context, job)
+    view.agent_states = agent_state_views(context, live=job is not None)   # a delegation is "working" only while a job really is
     if job is not None:
         reason = "The Developer is generating the project files." if job.kind == "approve" \
             else "The plan is still being created."

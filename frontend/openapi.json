@@ -37,6 +37,290 @@
         "title": "Actions",
         "type": "object"
       },
+      "AgentActivity": {
+        "description": "The newest thing an agent did in any saved run.",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "time": {
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "action",
+          "status",
+          "detail",
+          "time"
+        ],
+        "title": "AgentActivity",
+        "type": "object"
+      },
+      "AgentInfo": {
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "disabled",
+              "unavailable",
+              "planned"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "availability_reason": {
+            "title": "Availability Reason",
+            "type": "string"
+          },
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Depends On",
+            "type": "array"
+          },
+          "domain": {
+            "title": "Domain",
+            "type": "string"
+          },
+          "enabled_by": {
+            "title": "Enabled By",
+            "type": "string"
+          },
+          "in_selected_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentRunState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "latest_activity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentActivity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maturity": {
+            "enum": [
+              "implemented",
+              "planned"
+            ],
+            "title": "Maturity",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outputs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "responsibilities": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Responsibilities",
+            "type": "array"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "domain",
+          "maturity",
+          "role",
+          "responsibilities",
+          "inputs",
+          "outputs",
+          "depends_on",
+          "enabled_by",
+          "availability",
+          "availability_reason"
+        ],
+        "title": "AgentInfo",
+        "type": "object"
+      },
+      "AgentRunState": {
+        "description": "What one agent is doing in this run, from its events and the Manager's task records.",
+        "properties": {
+          "depends_on": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Depends On",
+            "type": "array"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "in_run": {
+            "title": "In Run",
+            "type": "boolean"
+          },
+          "last_action": {
+            "title": "Last Action",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "idle",
+              "queued",
+              "working",
+              "waiting",
+              "completed",
+              "failed",
+              "skipped",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "task": {
+            "default": "",
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "detail",
+          "in_run",
+          "last_action"
+        ],
+        "title": "AgentRunState",
+        "type": "object"
+      },
+      "AgentsResponse": {
+        "description": "The agent directory, with where the Reviewer's and Tester's latest real results can be found.",
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentInfo"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "generation": {
+            "title": "Generation",
+            "type": "string"
+          },
+          "latest_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_review_run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Review Run"
+          },
+          "latest_tests": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TestReportView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_tests_run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Tests Run"
+          },
+          "sandbox": {
+            "$ref": "#/components/schemas/SandboxInfo"
+          },
+          "selected_run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Run"
+          },
+          "verification": {
+            "title": "Verification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agents",
+          "verification",
+          "generation",
+          "sandbox",
+          "latest_review",
+          "latest_review_run",
+          "latest_tests",
+          "latest_tests_run"
+        ],
+        "title": "AgentsResponse",
+        "type": "object"
+      },
       "ApprovalView": {
         "properties": {
           "checkpoint": {
@@ -1066,6 +1350,52 @@
         "title": "GenerationView",
         "type": "object"
       },
+      "HandoffView": {
+        "description": "One declared dependency between two agents in this run and what really happened to it.",
+        "properties": {
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "handed_off",
+              "waiting",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "target",
+          "status",
+          "task_id",
+          "message_id"
+        ],
+        "title": "HandoffView",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "api_version": {
@@ -1615,6 +1945,121 @@
         "title": "Locations",
         "type": "object"
       },
+      "MessageView": {
+        "description": "One message between agents (or between an agent and the human), as the Manager recorded it.",
+        "properties": {
+          "direct": {
+            "default": false,
+            "title": "Direct",
+            "type": "boolean"
+          },
+          "event": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "delegation",
+              "response",
+              "decision",
+              "approval_request",
+              "approval",
+              "revision_request",
+              "revision_result",
+              "notice",
+              "issue",
+              "clarification_request",
+              "escalation",
+              "info_request",
+              "info_response",
+              "review_request",
+              "correction_request",
+              "correction_result",
+              "safety_check",
+              "safety_decision",
+              "safety_finding"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object"
+          },
+          "recipient": {
+            "title": "Recipient",
+            "type": "string"
+          },
+          "refs": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "title": "Refs",
+            "type": "object"
+          },
+          "sender": {
+            "title": "Sender",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "time": {
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sender",
+          "recipient",
+          "kind",
+          "task_id",
+          "time",
+          "summary",
+          "payload",
+          "status",
+          "event"
+        ],
+        "title": "MessageView",
+        "type": "object"
+      },
       "ModelInfo": {
         "description": "A model registered for a role (aether/model_registry.py), and whether it is on this computer.",
         "properties": {
@@ -1993,6 +2438,115 @@
         "title": "RejectedAttempt",
         "type": "object"
       },
+      "ReviewFinding": {
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "recommendation": {
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "blocker",
+              "major",
+              "minor"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "line",
+          "severity",
+          "rule",
+          "message",
+          "recommendation"
+        ],
+        "title": "ReviewFinding",
+        "type": "object"
+      },
+      "ReviewView": {
+        "description": "The Reviewer's static review. It never ran the project and never changed a file.",
+        "properties": {
+          "blockers": {
+            "title": "Blockers",
+            "type": "integer"
+          },
+          "files_reviewed": {
+            "title": "Files Reviewed",
+            "type": "integer"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "majors": {
+            "title": "Majors",
+            "type": "integer"
+          },
+          "minors": {
+            "title": "Minors",
+            "type": "integer"
+          },
+          "not_checked": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Checked",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "ok",
+              "changes_requested"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "files_reviewed",
+          "blockers",
+          "majors",
+          "minors",
+          "findings",
+          "not_checked",
+          "source"
+        ],
+        "title": "ReviewView",
+        "type": "object"
+      },
       "RunAccepted": {
         "description": "202 of POST /runs. run_id (and run_url) are null only if the run was not saved yet when the answer was sent:\npoll status_url, whose run_id is filled in as soon as the first save happened.",
         "properties": {
@@ -2078,6 +2632,14 @@
               }
             ]
           },
+          "agent_states": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AgentRunState"
+            },
+            "title": "Agent States",
+            "type": "array"
+          },
           "ai_generated": {
             "title": "Ai Generated",
             "type": "boolean"
@@ -2133,6 +2695,17 @@
               }
             ],
             "title": "Developer Error"
+          },
+          "documentation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Documentation"
           },
           "duration_ms": {
             "anyOf": [
@@ -2220,6 +2793,14 @@
               }
             ]
           },
+          "handoffs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/HandoffView"
+            },
+            "title": "Handoffs",
+            "type": "array"
+          },
           "manager_log": {
             "anyOf": [
               {
@@ -2233,6 +2814,14 @@
               }
             ],
             "title": "Manager Log"
+          },
+          "messages": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MessageView"
+            },
+            "title": "Messages",
+            "type": "array"
           },
           "notes": {
             "additionalProperties": {
@@ -2276,6 +2865,21 @@
           "requirement": {
             "title": "Requirement",
             "type": "string"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revisions": {
+            "default": 0,
+            "title": "Revisions",
+            "type": "integer"
           },
           "run_id": {
             "anyOf": [
@@ -2330,6 +2934,14 @@
             ],
             "title": "Status"
           },
+          "tasks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TaskView"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
           "template_title": {
             "anyOf": [
               {
@@ -2340,6 +2952,16 @@
               }
             ],
             "title": "Template Title"
+          },
+          "tests": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TestReportView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "warnings": {
             "items": {
@@ -2392,6 +3014,41 @@
         "title": "RunView",
         "type": "object"
       },
+      "SandboxInfo": {
+        "properties": {
+          "engine": {
+            "title": "Engine",
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "usable": {
+            "title": "Usable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "engine",
+          "image",
+          "usable",
+          "reason"
+        ],
+        "title": "SandboxInfo",
+        "type": "object"
+      },
       "StageView": {
         "properties": {
           "agent": {
@@ -2420,6 +3077,44 @@
         "title": "StageView",
         "type": "object"
       },
+      "TaskView": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "owner",
+          "title",
+          "status",
+          "kind"
+        ],
+        "title": "TaskView",
+        "type": "object"
+      },
       "TemplateInfo": {
         "properties": {
           "description": {
@@ -2446,6 +3141,326 @@
           "description"
         ],
         "title": "TemplateInfo",
+        "type": "object"
+      },
+      "TestCaseView": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "passed",
+              "failed",
+              "skipped",
+              "error",
+              "unexecuted"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "message"
+        ],
+        "title": "TestCaseView",
+        "type": "object"
+      },
+      "TestReportView": {
+        "description": "What the Tester did. `executed` is true only when the tests really ran inside the isolated sandbox.",
+        "properties": {
+          "command": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Command",
+            "type": "array"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "executed": {
+            "title": "Executed",
+            "type": "boolean"
+          },
+          "exit_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Code"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "framework": {
+            "title": "Framework",
+            "type": "string"
+          },
+          "not_verified": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Verified",
+            "type": "array"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "sandbox": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sandbox"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "passed",
+              "failed",
+              "error",
+              "timeout",
+              "killed",
+              "unavailable",
+              "blocked",
+              "no_tests"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stderr_tail": {
+            "title": "Stderr Tail",
+            "type": "string"
+          },
+          "stdout_tail": {
+            "title": "Stdout Tail",
+            "type": "string"
+          },
+          "tests": {
+            "items": {
+              "$ref": "#/components/schemas/TestCaseView"
+            },
+            "title": "Tests",
+            "type": "array"
+          },
+          "unexecuted": {
+            "title": "Unexecuted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "reason",
+          "executed",
+          "framework",
+          "command",
+          "passed",
+          "failed",
+          "skipped",
+          "errors",
+          "unexecuted",
+          "exit_code",
+          "duration_s",
+          "tests",
+          "stdout_tail",
+          "stderr_tail",
+          "sandbox",
+          "not_verified"
+        ],
+        "title": "TestReportView",
+        "type": "object"
+      },
+      "TraceStepView": {
+        "description": "One task the Manager assigned and how it went.",
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "answered": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered"
+          },
+          "answered_at": {
+            "title": "Answered At",
+            "type": "string"
+          },
+          "caused_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caused By"
+          },
+          "direct": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Direct",
+            "type": "array"
+          },
+          "event": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Inputs",
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "delegation",
+              "revision_request"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "raised": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Raised",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "requested_at": {
+            "title": "Requested At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "agent",
+          "kind",
+          "title",
+          "reason",
+          "status",
+          "requested",
+          "requested_at",
+          "caused_by",
+          "inputs",
+          "answered",
+          "answered_at",
+          "event",
+          "raised"
+        ],
+        "title": "TraceStepView",
+        "type": "object"
+      },
+      "TraceView": {
+        "description": "The run's communication, ordered and linked. Everything in it is a message or event already on the run.",
+        "properties": {
+          "decisions": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Decisions",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/TraceStepView"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "status",
+          "steps",
+          "decisions"
+        ],
+        "title": "TraceView",
         "type": "object"
       },
       "ValidationView": {
@@ -2562,6 +3577,90 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/agents": {
+      "get": {
+        "description": "The agent directory: each agent's role, inputs, outputs, dependencies, maturity (implemented or planned) and whether\nit can run now. `latest_review` and `latest_tests` are the newest real results found in saved runs (null if none).\nReading this never starts an agent, a run or a sandbox container beyond the self-test a configured engine needs.",
+        "operationId": "listAgents",
+        "parameters": [
+          {
+            "description": "Optional run id: adds each agent's state in that run.",
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional run id: adds each agent's state in that run.",
+              "title": "Run"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "List Agents",
+        "tags": [
+          "agents"
+        ]
+      }
+    },
     "/api/v1/config": {
       "get": {
         "description": "Planner choices, limits, examples and where data is kept (short ~/ paths only).",
@@ -3935,6 +5034,83 @@
           }
         },
         "summary": "Reject Run Endpoint",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{run_id}/trace": {
+      "get": {
+        "description": "The run's communication trace: each task the Manager assigned (why, with what, how it ended, what was raised, what caused\nit) and the decisions that are not tied to a task. Read from the run's own messages and events; reading it changes nothing.\nA run saved before messages were recorded gives an empty trace.",
+        "operationId": "getRunTrace",
+        "parameters": [
+          {
+            "description": "The run id (letters and digits).",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "The run id (letters and digits).",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Get Run Trace",
         "tags": [
           "runs"
         ]

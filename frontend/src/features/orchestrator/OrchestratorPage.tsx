@@ -1,106 +1,143 @@
-import { Bot, CheckCheck, Code2, Compass, PencilRuler, Radio } from 'lucide-react'
-import { useEffect, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { runIsLive, useRun } from '../../api/hooks'
-import type { EventView, Run } from '../../api/types'
+import { Bot, Radio } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { runIsLive, useAgents, useRun, useRunTrace } from '../../api/hooks'
+import type { AgentMessage, Run } from '../../api/types'
 import { useRunGroups } from '../../app/derived'
 import { PageHead, Panel } from '../../components/ui/Page'
 import { EmptyState, ErrorBanner, LoadingBlock } from '../../components/ui/States'
-import { ProgressStrip, StatusChip } from '../../components/ui/Status'
-import { labelOf, toneOf, truncate, type Tone } from '../../lib/format'
+import { StatusChip } from '../../components/ui/Status'
+import { truncate } from '../../lib/format'
+import { AgentGraph } from '../shared/AgentGraph'
+import { AgentInspector } from '../shared/AgentInspector'
 import { EventTimeline } from '../shared/EventTimeline'
 import { JobPanel } from '../shared/JobPanel'
+import { DirectExchanges } from '../shared/DirectExchanges'
+import { CommunicationWorkspace } from '../shared/CommunicationWorkspace'
+import { isDirectMessage } from '../shared/conversations'
+import { MessageFeed } from '../shared/MessageFeed'
+import { TraceView } from '../shared/TraceView'
 import { RunPicker } from '../shared/RunPicker'
 
-interface NodeState { tone: Tone; status: string; detail: string }
+const PHASES: Record<string, string> = { awaiting_approval: 'Waiting for your approval', running: 'Agents are working', completed: 'Finished', failed: 'Stopped by a failure', cancelled: 'Plan rejected' }
 
-/** An agent's state is its latest recorded event. An agent with no events has simply not been reached. */
-export function agentState(events: EventView[], agent: string): NodeState {
-  const own = events.filter((event) => event.agent === agent)
-  const last = own[own.length - 1]
-  if (!last) return { tone: 'idle', status: 'Not reached', detail: 'No activity recorded' }
-  return { tone: toneOf(last.status), status: labelOf(last.status), detail: last.action }
-}
-
-/** The Approval node comes from the API's own progress strip, never from guessing. */
-export function approvalState(run: Run): NodeState {
-  const step = run.progress.find((item) => item.title === 'Approval')
-  if (!step) return { tone: 'idle', status: 'Not reached', detail: '' }
-  return { tone: toneOf(step.status), status: step.status === 'current' ? 'Waiting for you' : labelOf(step.status), detail: step.detail }
-}
-
-function Node({ icon, name, state, linkTone }: { icon: ReactNode; name: string; state: NodeState; linkTone?: Tone }) {
+/** The project as the team sees it, kept short: what was asked, where it stands, who is on it, what is open. */
+export function ProjectContextPanel({ run }: { run: Run }) {
+  const tasks = run.tasks ?? []
+  const states = run.agent_states ?? []
+  const messages = run.messages ?? []
+  const pending = tasks.filter((task) => task.status === 'pending')
+  const failed = tasks.filter((task) => task.status === 'failed')
+  const active = states.find((item) => item.state === 'working' && item.name !== 'Manager') ?? states.find((item) => item.state === 'waiting')
+  const raised = messages.filter((m) => (m.kind === 'issue' || m.kind === 'clarification_request' || m.kind === 'escalation') && m.status === 'open')
+  const issues = new Set<string>(raised.map((m) => m.summary))
+  failed.forEach((task) => issues.add(`${task.owner} failed: ${task.title}`))
+  if (raised.length === 0) {   // runs saved before agents could raise issues: derive them from the reports
+    if (run.review && (run.review.blockers > 0 || run.review.majors > 0)) issues.add(`Review: ${run.review.blockers} blocker and ${run.review.majors} major finding(s) open`)
+    if (run.tests && !run.tests.executed) issues.add(`Tests were not run: ${run.tests.reason}`)
+  }
+  const decision = run.status === 'awaiting_approval' && !run.approval_pending_resume ? 'Checkpoint A is waiting for you' : (run.approvals ?? []).map((a) => `Checkpoint ${a.checkpoint}: ${a.decision}`).join('; ')
   return (
-    <div className={`flow-node tone-${state.tone}${linkTone === 'done' ? ' link-done' : linkTone === 'active' ? ' link-active' : ''}`}>
-      <span className="flow-icon" aria-hidden="true">{icon}</span>
-      <span className="flow-name">{name}</span>
-      <span className="flow-status">{state.status}</span>
-      {state.detail !== state.status ? <span className="flow-detail">{state.detail}</span> : null}
-    </div>
+    <dl className="kv" aria-label="Project context details">
+      <dt>Request</dt><dd>{truncate(run.requirement, 300)}</dd>
+      <dt>Now</dt><dd>{PHASES[run.status ?? ''] ?? 'Unknown'}{active ? ` · ${active.name}${active.task ? ` (${truncate(active.task, 60)})` : ''}` : ''}</dd>
+      <dt>Tasks</dt><dd>{tasks.length - pending.length - failed.length} done · {pending.length} open{failed.length ? ` · ${failed.length} failed` : ''}{run.revisions > 0 ? ` · ${run.revisions} revision cycle` : ''}</dd>
+      <dt>Approval</dt><dd>{decision || 'Not reached yet'}</dd>
+      <dt>Open issues</dt><dd>{issues.size ? <ul className="agent-points">{[...issues].map((issue) => <li key={issue}>{truncate(issue, 200)}</li>)}</ul> : 'None recorded'}</dd>
+    </dl>
   )
 }
 
-export function Flow({ run }: { run: Run }) {
-  const events = run.events ?? []
-  const manager = agentState(events, 'Manager')
-  const planner = agentState(events, 'Planner')
-  const approval = approvalState(run)
-  const developer = agentState(events, 'Developer')
-  const link = (from: NodeState): Tone | undefined => (from.tone === 'done' ? 'done' : from.tone === 'active' ? 'active' : undefined)
+type Tab = 'messages' | 'direct' | 'trace' | 'events'
+
+/** The supporting records behind the conversation. The counts here use the same definition of "direct" as the conversation workspace and the agent details. */
+function Activity({ run, agent, onClear, tab, onTab, traceTask, onShowMessage }: { run: Run; agent: string | null; onClear: () => void; tab: Tab; onTab: (tab: Tab) => void; traceTask: string | null; onShowMessage: (id: number) => void }) {
+  const trace = useRunTrace(run.run_id, runIsLive(run), tab === 'trace')
+  const messages: AgentMessage[] = useMemo(() => (run.messages ?? []).filter((m) => !agent || m.sender === agent || m.recipient === agent), [run.messages, agent])
+  const directCount = useMemo(() => messages.filter(isDirectMessage).length, [messages])
+  const events = useMemo(() => (run.events ?? []).filter((e) => !agent || e.agent === agent), [run.events, agent])
   return (
-    <div className="flow" role="group" aria-label="Agent workflow: Manager, Planner, Approval, Developer">
-      <Node icon={<Compass size={18} />} name="Manager" state={manager} linkTone={link(manager)} />
-      <Node icon={<PencilRuler size={18} />} name="Planner" state={planner} linkTone={link(planner)} />
-      <Node icon={<CheckCheck size={18} />} name="Approval" state={approval} linkTone={link(approval)} />
-      <Node icon={<Code2 size={18} />} name="Developer" state={developer} />
-    </div>
+    <Panel title="Execution details" flush className="activity-panel">
+      <div className="activity-tabs" role="tablist" aria-label="Activity views">
+        <button type="button" role="tab" id="tab-messages" aria-selected={tab === 'messages'} aria-controls="panel-activity" className="activity-tab" onClick={() => onTab('messages')}>Messages ({messages.length})</button>
+        <button type="button" role="tab" id="tab-direct" aria-selected={tab === 'direct'} aria-controls="panel-activity" className="activity-tab" onClick={() => onTab('direct')}>Direct ({directCount})</button>
+        <button type="button" role="tab" id="tab-trace" aria-selected={tab === 'trace'} aria-controls="panel-activity" className="activity-tab" onClick={() => onTab('trace')}>Trace</button>
+        <button type="button" role="tab" id="tab-events" aria-selected={tab === 'events'} aria-controls="panel-activity" className="activity-tab" onClick={() => onTab('events')}>Events ({events.length})</button>
+        {agent ? <button type="button" className="btn btn-sm" onClick={onClear}>Showing {agent} only · show all</button> : null}
+      </div>
+      <div id="panel-activity" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {tab === 'messages' ? <MessageFeed messages={messages} />
+          : tab === 'direct' ? <DirectExchanges messages={run.messages ?? []} agent={agent} />
+          : tab === 'trace' ? (trace.isPending ? <LoadingBlock rows={3} /> : trace.isError ? <ErrorBanner error={trace.error} onRetry={() => void trace.refetch()} title="Could not load the trace." /> : <TraceView trace={trace.data} messages={run.messages ?? []} agent={agent} focusTask={traceTask} onShowMessage={onShowMessage} />)
+          : <EventTimeline events={events} />}
+      </div>
+    </Panel>
   )
 }
 
 function Detail({ run }: { run: Run }) {
   const live = runIsLive(run)
   const jobId = run.active_job?.job_id
+  const directory = useAgents()
+  const infos = directory.data?.agents ?? []
+  const availability = Object.fromEntries(infos.map((a) => [a.name, a.availability]))
+  const states = run.agent_states ?? []
+  const [params, setParams] = useSearchParams()
+  // The chosen agent is kept in the address so a refresh or a shared link shows the same view.
+  const [picked, setPickedState] = useState<string | null | undefined>(params.get('agent') ?? undefined)
+  const setPicked = useCallback((name: string | null | undefined) => {
+    setPickedState(name)
+    setParams((current) => { const next = new URLSearchParams(current); if (name) next.set('agent', name); else next.delete('agent'); return next }, { replace: true })
+  }, [setParams])
+  const [tab, setTab] = useState<Tab>('messages')
+  const [traceTask, setTraceTask] = useState<string | null>(null)
+  const [focus, setFocus] = useState<{ id: number; nonce: number } | null>(null)
+  const nonce = useRef(0)
+  // Until someone chooses, the inspector follows the agent that needs attention: the one working, waiting or failed.
+  const attention = states.find((s) => s.name !== 'Manager' && ['working', 'waiting', 'failed'].includes(s.state))?.name ?? null
+  const selected = picked === undefined ? attention : picked
+  const runId = run.run_id ?? ''
+  const showMessage = useCallback((id: number) => {
+    nonce.current += 1
+    setFocus({ id, nonce: nonce.current })
+    document.getElementById('communication')?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [])
+  const openTrace = useCallback((taskId: string) => {
+    setTab('trace'); setTraceTask(taskId)
+    window.setTimeout(() => document.querySelector('.activity-panel')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60)
+  }, [])
   return (
     <div className="stack">
-      <div className="orch-top">
-        <Panel title="1 · Your requirement" className="orch-brief">
-          <p className="brief-text">{truncate(run.requirement, 600)}</p>
-          <dl className="kv brief-meta">
-            <dt>Run</dt><dd className="mono">{run.run_id}</dd>
-            {run.project_type ? <><dt>Project type</dt><dd>{run.project_type}</dd></> : null}
-            {run.plan ? <><dt>Plan</dt><dd>{run.plan.steps.length} steps</dd></> : null}
-          </dl>
-        </Panel>
-        <Panel title="2 · Coordination" className="orch-status">
-          <div className="stack" style={{ gap: 14 }}>
-            <div className="spread">
-              <StatusChip status={run.status} variant="icon" />
-              {live ? <span className="status status-icon tone-active"><Radio className="status-glyph" size={15} strokeWidth={1.9} aria-hidden="true" /><span className="status-label">Live</span></span> : null}
-            </div>
-            <ProgressStrip steps={run.progress} />
-          </div>
-        </Panel>
-      </div>
-
-      <Panel title="Agent workflow" flush><Flow run={run} /></Panel>
-
-      {jobId ? <Panel title="Active job"><JobPanel jobId={jobId} /></Panel> : null}
-
-      <Panel title="Agent activity" flush actions={<span className="faint">{(run.events ?? []).length} events</span>}>
-        <EventTimeline events={run.events} />
+      <Panel title="Run overview" actions={<span className="row" style={{ gap: 10 }}><StatusChip status={run.status} variant="icon" label={run.status === 'running' && !live ? 'Running (no job)' : undefined} />{live ? <span className="status status-icon tone-active"><Radio className="status-glyph" size={15} strokeWidth={1.9} aria-hidden="true" /><span className="status-label">Live</span></span> : null}</span>}>
+        <ProjectContextPanel run={run} />
+        {jobId ? <div className="overview-job"><div className="label">Active job</div><JobPanel jobId={jobId} /></div> : null}
       </Panel>
 
-      <Panel title="3 · Outputs and next steps">
-        <div className="row">
-          <Link className="btn btn-sm" to={`/planning/${run.run_id}`}>Plan</Link>
-          {run.status === 'awaiting_approval' ? <Link className="btn btn-sm btn-primary" to={`/approvals/${run.run_id}`}>Decide</Link> : null}
-          <Link className="btn btn-sm" to={`/execution/${run.run_id}`}>Execution</Link>
-          {run.files.length ? <Link className="btn btn-sm" to={`/files/${run.run_id}`}>Files ({run.files.length})</Link> : null}
+      <Panel title="Agent team" flush actions={<span className="faint">Select an agent to inspect it and filter the conversation</span>}>
+        {states.length === 0
+          ? <EmptyState title="No agent states recorded for this run">Saved runs from before the agent record was kept do not have them.</EmptyState>
+          : <AgentGraph states={states} handoffs={run.handoffs ?? []} messages={run.messages ?? []} availability={availability} selected={selected} onSelect={(name) => setPicked(picked === name ? null : name)} />}
+      </Panel>
+
+      {selected ? <Panel title="Agent details"><AgentInspector name={selected} run={run} info={infos.find((a) => a.name === selected)} onShowMessage={showMessage} /></Panel> : null}
+
+      <CommunicationWorkspace run={run} live={live} agent={picked ?? null} onAgent={(name) => setPicked(name)} onOpenTrace={openTrace} focus={focus} onJump={showMessage} />
+
+      <Activity run={run} agent={picked ?? null} onClear={() => setPicked(null)} tab={tab} onTab={setTab} traceTask={traceTask} onShowMessage={showMessage} />
+
+      <Panel title="Outputs">
+        <div className="outputs-row">
+          <Link className="btn btn-sm" to={`/planning/${runId}`}>Plan</Link>
+          {run.status === 'awaiting_approval' ? <Link className="btn btn-sm btn-primary" to={`/approvals/${runId}`}>Decide</Link> : null}
+          <Link className="btn btn-sm" to={`/execution/${runId}`}>Execution</Link>
+          {run.files.length ? <Link className="btn btn-sm" to={`/files/${runId}`}>Files ({run.files.length})</Link> : null}
+          {run.documentation ? <Link className="btn btn-sm" to={`/execution/${runId}#report`}>Documentation</Link> : null}
         </div>
       </Panel>
     </div>
   )
 }
+
 
 export function OrchestratorPage() {
   const { runId } = useParams()
@@ -118,7 +155,7 @@ export function OrchestratorPage() {
     <div className="stack" style={{ gap: 28 }}>
       <PageHead
         title="Orchestrator"
-        subtitle="Follow one run from your requirement, through the Manager, Planner and your approval, to the files the Developer writes. Every status here is what the backend recorded."
+        subtitle="Watch the agents collaborate on one project: who is working, who is asking whom for what, and how it changes the task. Every status, line and message here is a record the backend kept, live and after the run."
         actions={withRun.length > 0 ? <RunPicker entries={withRun} value={runId ?? null} onChange={(id) => navigate(`/orchestrator/${id}`)} /> : undefined}
       />
       {query.isError ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} /> : null}

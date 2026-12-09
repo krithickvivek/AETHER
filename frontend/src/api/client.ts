@@ -1,5 +1,5 @@
 import type {
-  ApproveAccepted, ApproveBody, Checkpoint, Config, CreateRunBody, FileContent, FileList, Health, HistoryList, Job,
+  AgentsDirectory, RunTrace, ApproveAccepted, ApproveBody, Checkpoint, Config, CreateRunBody, FileContent, FileList, Health, HistoryList, Job,
   Models, OllamaStatus, RejectBody, Run, RunAccepted,
 } from './types'
 
@@ -81,6 +81,7 @@ const enc = encodeURIComponent
 
 export const api = {
   health: (signal?: AbortSignal) => request<Health>('/health', { signal }),
+  agents: (run?: string | null, signal?: AbortSignal) => request<AgentsDirectory>(run ? `/agents?run=${enc(run)}` : '/agents', { signal, timeoutMs: 45_000 }),
   config: (signal?: AbortSignal) => request<Config>('/config', { signal }),
   models: (signal?: AbortSignal) => request<Models>('/models', { signal, timeoutMs: 15_000 }),
   ollamaStatus: (signal?: AbortSignal) => request<OllamaStatus>('/planners/ollama/status', { signal, timeoutMs: 15_000 }),
@@ -88,6 +89,7 @@ export const api = {
   historyEntry: (entryId: string, signal?: AbortSignal) => request<Run>(`/history/${enc(entryId)}`, { signal }),
   clearHistory: () => request<void>('/history', { method: 'DELETE' }),
   run: (runId: string, signal?: AbortSignal) => request<Run>(`/runs/${enc(runId)}`, { signal }),
+  trace: (runId: string, signal?: AbortSignal) => request<RunTrace>(`/runs/${enc(runId)}/trace`, { signal }),
   checkpoint: (runId: string, override?: string | null, signal?: AbortSignal) =>
     request<Checkpoint>(`/runs/${enc(runId)}/checkpoint${override ? `?override=${enc(override)}` : ''}`, { signal }),
   files: (runId: string, signal?: AbortSignal) => request<FileList>(`/runs/${enc(runId)}/files`, { signal }),

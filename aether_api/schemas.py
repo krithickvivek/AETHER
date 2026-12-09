@@ -6,7 +6,7 @@ TypeScript generation from /api/v1/openapi.json. Timestamps are the core's naive
 (for example "2026-11-25T14:03:09"), passed through unchanged.
 """
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -248,6 +248,56 @@ class GenerationView(BaseModel):
     validation: ValidationView | None
 
 
+class ReviewFinding(BaseModel):
+    path: str                        # "" for a finding about the whole project
+    line: int | None
+    severity: Literal["blocker", "major", "minor"]
+    rule: str
+    message: str
+    recommendation: str
+
+
+class ReviewView(BaseModel):
+    """The Reviewer's static review. It never ran the project and never changed a file."""
+
+    verdict: Literal["ok", "changes_requested"]
+    files_reviewed: int
+    blockers: int
+    majors: int
+    minors: int
+    findings: list[ReviewFinding]
+    not_checked: list[str]
+    source: str
+
+
+class TestCaseView(BaseModel):
+    id: str
+    outcome: Literal["passed", "failed", "skipped", "error", "unexecuted"]
+    message: str
+
+
+class TestReportView(BaseModel):
+    """What the Tester did. `executed` is true only when the tests really ran inside the isolated sandbox."""
+
+    status: Literal["passed", "failed", "error", "timeout", "killed", "unavailable", "blocked", "no_tests"]
+    reason: str
+    executed: bool
+    framework: str
+    command: list[str]
+    passed: int
+    failed: int
+    skipped: int
+    errors: int
+    unexecuted: int
+    exit_code: int | None
+    duration_s: float | None
+    tests: list[TestCaseView]
+    stdout_tail: str
+    stderr_tail: str
+    sandbox: str | None              # engine and image, when anything ran
+    not_verified: list[str]
+
+
 class Actions(BaseModel):
     """What the user could do at Checkpoint A. Eligibility only: the decision endpoint arrives in Phase 3."""
 
@@ -255,6 +305,102 @@ class Actions(BaseModel):
     can_reject: bool
     can_override: bool
     disabled_reason: str | None      # why approval is unavailable, whenever can_approve is false
+
+
+class MessageView(BaseModel):
+    """One message between agents (or between an agent and the human), as the Manager recorded it."""
+
+    id: int
+    sender: str
+    recipient: str
+    kind: Literal["delegation", "response", "decision", "approval_request", "approval", "revision_request", "revision_result", "notice", "issue", "clarification_request", "escalation",
+                  "info_request", "info_response", "review_request", "correction_request", "correction_result", "safety_check", "safety_decision", "safety_finding"]
+    task_id: str
+    time: str
+    summary: str
+    payload: dict[str, Any]          # the input for a request, the result for a response
+    status: str                      # sent, waiting, done, failed, declined, approved, rejected, skipped, open
+    event: int | None                # index into the run's events this message corresponds to
+    parent: int | None = None        # id of the message this one answers or follows from
+    refs: dict[str, list[int]] = {}  # message ids and event indexes the recipient may read (references, never content)
+    direct: bool = False             # sent from one agent to another, not through the Manager (derived from sender and recipient)
+
+
+class TaskView(BaseModel):
+    task_id: str
+    owner: str
+    title: str
+    status: Literal["pending", "done", "failed"]
+    kind: str
+
+
+class AgentRunState(BaseModel):
+    """What one agent is doing in this run, from its events and the Manager's task records."""
+
+    name: str
+    state: Literal["idle", "queued", "working", "waiting", "completed", "failed", "skipped", "unavailable"]
+    detail: str
+    in_run: bool                     # part of this run (planned by the Manager, or it has events)
+    last_action: str
+    depends_on: list[str] = []       # agents this one waited for in this run
+    task: str = ""                   # the delegated task it is working on now, if any
+
+
+class HandoffView(BaseModel):
+    """One declared dependency between two agents in this run and what really happened to it."""
+
+    source: str
+    target: str
+    status: Literal["handed_off", "waiting", "blocked"]
+    task_id: str
+    message_id: int | None
+
+
+class AgentActivity(BaseModel):
+    """The newest thing an agent did in any saved run."""
+
+    run_id: str
+    action: str
+    status: str
+    detail: str
+    time: str
+
+
+class AgentInfo(BaseModel):
+    name: str
+    domain: str
+    maturity: Literal["implemented", "planned"]
+    role: str
+    responsibilities: list[str]
+    inputs: list[str]
+    outputs: list[str]
+    depends_on: list[str]
+    enabled_by: str
+    availability: Literal["available", "disabled", "unavailable", "planned"]
+    availability_reason: str
+    latest_activity: AgentActivity | None = None     # from the newest saved run in which this agent acted
+    in_selected_run: AgentRunState | None = None     # its state in the run chosen with ?run= (null without one)
+
+
+class SandboxInfo(BaseModel):
+    engine: str
+    image: str | None
+    usable: bool
+    reason: str
+
+
+class AgentsResponse(BaseModel):
+    """The agent directory, with where the Reviewer's and Tester's latest real results can be found."""
+
+    agents: list[AgentInfo]
+    selected_run: str | None = None
+    verification: str
+    generation: str
+    sandbox: SandboxInfo
+    latest_review: ReviewView | None
+    latest_review_run: str | None
+    latest_tests: TestReportView | None
+    latest_tests_run: str | None
 
 
 # ------------------------------------------------------------------ run view
@@ -309,6 +455,14 @@ class RunView(BaseModel):
     stale: bool = False                       # still "running" with no job and no activity for 15 minutes
     architecture: ArchitectureView | None = None   # the Architect's design, when the run was created with generation
     generation: GenerationView | None = None       # how the files were produced and what was validated
+    review: ReviewView | None = None               # the Reviewer's findings, when the run was reviewed
+    tests: TestReportView | None = None            # the Tester's report, when tests were planned or run
+    messages: list[MessageView] = []               # the agents' recorded communication, in order
+    tasks: list[TaskView] = []                     # delegations and whether each was answered
+    agent_states: list[AgentRunState] = []         # per-agent state in this run (empty when no stored run)
+    handoffs: list[HandoffView] = []               # dependencies between the run's agents and whether each hand-off happened
+    documentation: str | None = None               # the Documentation agent's engineering report (Markdown)
+    revisions: int = 0                             # review-driven revision cycles used
 
 
 # ------------------------------------------------------------------ history
@@ -557,3 +711,32 @@ class FileContentResponse(BaseModel):
     changed: bool                    # the file differs from what the Developer wrote
     missing: bool                    # the file is no longer on disk
     content: str | None
+
+
+class TraceStepView(BaseModel):
+    """One task the Manager assigned and how it went."""
+
+    task_id: str
+    agent: str
+    kind: Literal["delegation", "revision_request"]
+    title: str
+    reason: str                      # why this agent was started now (empty on runs saved before reasons were recorded)
+    status: str                      # pending, done, failed, declined, ...
+    requested: int                   # message id of the request
+    requested_at: str
+    caused_by: int | None            # the message that led to this task (a review finding for a correction)
+    inputs: dict[str, list[int]]     # references to what the agent could build on
+    answered: int | None             # message id of its answer, if any
+    answered_at: str
+    event: int | None                # index of the run event for its answer
+    raised: list[int]                # ids of issues or questions it raised under this task
+    direct: list[int] = []           # ids of the messages the agent exchanged directly with other agents during this task
+
+
+class TraceView(BaseModel):
+    """The run's communication, ordered and linked. Everything in it is a message or event already on the run."""
+
+    run_id: str
+    status: str
+    steps: list[TraceStepView]
+    decisions: list[int]             # message ids not tied to a task: approvals, escalations, notices

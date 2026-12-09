@@ -1,7 +1,8 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { config, entry, health, history, job, mockApi, renderApp, run, type Routes_ } from '../../test/utils'
-import { agentState, approvalState } from './OrchestratorPage'
+import { agentState, approvalState } from '../shared/Flow'
 
 const base = (over: Routes_ = {}): Routes_ => ({
   'GET /api/v1/health': { body: health() },
@@ -33,16 +34,18 @@ describe('agent state from real events', () => {
 })
 
 describe('Orchestrator page', () => {
-  it('shows the four-stage workflow and the real activity log', async () => {
+  it('has one project panel, the agent team, the activity area and compact outputs, and no separate coordination or workflow strip', async () => {
     mockApi(base())
     renderApp('/orchestrator/r1')
-    const flow = await screen.findByRole('group', { name: /Agent workflow/ })
-    expect(within(flow).getByText('Manager')).toBeInTheDocument()
-    expect(within(flow).getByText('Planner')).toBeInTheDocument()
-    expect(within(flow).getByText('Approval')).toBeInTheDocument()
-    expect(within(flow).getByText('Developer')).toBeInTheDocument()
-    expect(within(flow).getByText('Waiting for you')).toBeInTheDocument()
-    expect(within(flow).getByText('Not reached')).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: 'Run overview' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Agent team' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Execution details' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Outputs' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Coordination/ })).toBeNull()
+    expect(screen.queryByRole('group', { name: /Agent workflow/ })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Agent communication' })).toBeNull()
+    // the activity area holds the run's real events under its Events view
+    await userEvent.click(screen.getByRole('tab', { name: /Events/ }))
     const log = screen.getByRole('list', { name: 'Agent activity' })
     expect(within(log).getByText('Understand requirement')).toBeInTheDocument()
     expect(within(log).getByText('Build development plan')).toBeInTheDocument()

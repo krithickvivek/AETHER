@@ -15,6 +15,11 @@ from aether.context import AWAITING_APPROVAL, FAILED, SOURCE_ROOT, ProjectContex
 from aether.developer import STRATEGY_REQUESTED_KEY, VALIDATION_KEY, DevelopmentPreview, approved_override, preview
 from aether.ollama_planner import DEFAULT_MODEL
 from aether.planner import RuleBasedPlanner
+from aether.directory import run_states
+from aether.documentation import NOTES_KEY as DOC_KEY
+from aether.messages import NOTES_KEY as MESSAGES_KEY, PLAN_KEY, is_direct, handoffs as message_handoffs, load_messages, tasks as message_tasks, trace as message_trace
+from aether.reviewer import NOTES_KEY as REVIEW_KEY, report_from_json as load_review_report
+from aether.tester import NOTES_KEY as TEST_KEY, load_test_report
 from aether.templates import AMBIGUOUS, POOR_FIT, ProjectTemplate
 from aether_api import schemas
 from aether_ui.workflow import (
@@ -157,6 +162,71 @@ def validation_view(context: ProjectContext) -> schemas.ValidationView | None:
         return None
 
 
+def review_view(context: ProjectContext | None) -> schemas.ReviewView | None:
+    report = None if context is None else load_review_report(context.notes.get(REVIEW_KEY))
+    if report is None:
+        return None
+    counts = report.counts()
+    return schemas.ReviewView(
+        verdict=report.verdict, files_reviewed=report.files_reviewed, blockers=counts["blocker"], majors=counts["major"],
+        minors=counts["minor"], source=report.source, not_checked=[scrub(x) or "" for x in report.not_checked],
+        findings=[schemas.ReviewFinding(path=f.path, line=f.line, severity=f.severity, rule=f.rule, message=scrub(f.message) or "",
+                                        recommendation=scrub(f.recommendation) or "") for f in report.findings])
+
+
+def _scrub_json(value):
+    if isinstance(value, str):
+        return scrub(value) or ""
+    if isinstance(value, list):
+        return [_scrub_json(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _scrub_json(v) for k, v in value.items()}
+    return value
+
+
+def message_views(context: ProjectContext | None) -> list[schemas.MessageView]:
+    if context is None:
+        return []
+    return [schemas.MessageView(id=m.id, sender=m.sender, recipient=m.recipient, kind=m.kind, task_id=m.task_id, time=m.time,
+                                summary=scrub(m.summary) or "", payload=_scrub_json(m.payload), status=m.status, event=m.event,
+                                parent=m.parent, refs=m.refs, direct=is_direct(m)) for m in load_messages(context)]
+
+
+def trace_view(context: ProjectContext, status: str) -> schemas.TraceView:
+    data = message_trace(context)
+    steps = [schemas.TraceStepView(**{**s, "title": scrub(s["title"]) or "", "reason": scrub(s["reason"]) or ""}) for s in data["steps"]]
+    return schemas.TraceView(run_id=context.run_id, status=status, steps=steps, decisions=data["decisions"])
+
+
+def task_views(context: ProjectContext | None) -> list[schemas.TaskView]:
+    return [] if context is None else [schemas.TaskView(**{**t, "title": scrub(t["title"]) or ""}) for t in message_tasks(context)]
+
+
+def handoff_views(context: ProjectContext | None) -> list[schemas.HandoffView]:
+    return [] if context is None else [schemas.HandoffView(**h) for h in message_handoffs(context)]
+
+
+def agent_state_views(context: ProjectContext | None, live: bool | None = None) -> list[schemas.AgentRunState]:
+    if context is None:
+        return []
+    return [schemas.AgentRunState(**{**s, "detail": scrub(s["detail"]) or ""}) for s in run_states(context, live)]
+
+
+def test_report_view(context: ProjectContext | None) -> schemas.TestReportView | None:
+    report = None if context is None else load_test_report(context.notes.get(TEST_KEY))
+    if report is None:
+        return None
+    counts = report.counts()
+    sandbox = None if report.sandbox is None else f"{report.sandbox.get('engine', '')}: {report.sandbox.get('image', '')}"
+    return schemas.TestReportView(
+        status=report.status, reason=scrub(report.reason) or "", executed=report.executed, framework=report.framework,
+        command=list(report.command), passed=counts["passed"], failed=counts["failed"], skipped=counts["skipped"],
+        errors=counts["error"], unexecuted=counts["unexecuted"], exit_code=report.exit_code, duration_s=report.duration_s,
+        tests=[schemas.TestCaseView(id=t.id, outcome=t.outcome, message=scrub(t.message) or "") for t in report.tests],
+        stdout_tail=scrub(report.stdout_tail) or "", stderr_tail=scrub(report.stderr_tail) or "", sandbox=sandbox,
+        not_verified=[scrub(x) or "" for x in report.not_verified])
+
+
 def generation_view(context: ProjectContext | None) -> schemas.GenerationView | None:
     if context is None:
         return None
@@ -230,7 +300,8 @@ def run_view(*, source: str, result: RunResult, context: ProjectContext | None, 
     else:
         error, error_details = scrub(result.error), scrub(result.error_details)
 
-    notes = {key: scrub(value) for key, value in (context.notes if context else {}).items()}
+    # The review and test reports are shown through their own typed, scrubbed views (review, tests), not as raw JSON text.
+    notes = {key: scrub(value) for key, value in (context.notes if context else {}).items() if key not in (REVIEW_KEY, TEST_KEY, MESSAGES_KEY, PLAN_KEY, DOC_KEY, "documentation_sections")}
     fallback = notes.get("planner_fallback") or scrub(snapshot.fallback_reason if snapshot else None)
     workspace = None
     if context is not None and folder_valid and workspace_display is not None:
@@ -260,6 +331,9 @@ def run_view(*, source: str, result: RunResult, context: ProjectContext | None, 
         actions=compute_actions(context, plan_preview, folder_valid, has_run_id=bool(result.run_id)),
         warnings=[] if context is None else [scrub(w) or "" for w in context.load_warnings],
         architecture=architecture_view(context), generation=generation_view(context),
+        review=review_view(context), tests=test_report_view(context),
+        messages=message_views(context), tasks=task_views(context), agent_states=agent_state_views(context), handoffs=handoff_views(context),
+        documentation=scrub(context.notes.get(DOC_KEY)) if context else None, revisions=int((context.notes.get("revision_count") or 0) if context else 0),
         stages=None if context is not None or source == "run" else
         [schemas.StageView(agent=s.agent, title=s.title, status=s.status, detail=scrub(s.detail) or "")
          for s in result.stages],

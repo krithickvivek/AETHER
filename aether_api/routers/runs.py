@@ -6,7 +6,7 @@ from aether_api.decisions import approve_run, load_run_view, reject_run
 from aether_api.deps import get_jobs, get_repository
 from aether_api.jobs import JobRegistry
 from aether_api.planning import start_planning
-from aether_api.presenters import checkpoint_preview
+from aether_api.presenters import checkpoint_preview, trace_view
 from aether_api.repository import RunRepository, RunsFolderInvalid
 from aether_api.routers import ERRORS, WRITE_ERRORS
 
@@ -50,6 +50,15 @@ def get_run(run_id: str = RunId, repository: RunRepository = Depends(get_reposit
     """A stored run: status, plan, progress, activity, approvals, files and what Checkpoint A would allow.
     A failed or cancelled run is returned as run state (status), not as an error."""
     return load_run_view(repository, jobs, run_id)  # 404/422/503 happen first; adds active_job, stale, approval_pending_resume
+
+
+@router.get("/runs/{run_id}/trace", response_model=schemas.TraceView, responses=ERRORS, operation_id="getRunTrace")
+def get_run_trace(run_id: str = RunId, repository: RunRepository = Depends(get_repository)) -> schemas.TraceView:
+    """The run's communication trace: each task the Manager assigned (why, with what, how it ended, what was raised, what caused
+    it) and the decisions that are not tied to a task. Read from the run's own messages and events; reading it changes nothing.
+    A run saved before messages were recorded gives an empty trace."""
+    context = repository.load_run(run_id)  # 404 / 422 / 503 as for GET /runs/{id}
+    return trace_view(context, context.status)
 
 
 @router.post("/runs/{run_id}/approve", status_code=202, response_model=schemas.ApproveAccepted, responses=WRITE_ERRORS,

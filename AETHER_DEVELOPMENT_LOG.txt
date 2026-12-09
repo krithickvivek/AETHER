@@ -1,6 +1,193 @@
-AETHER DEVELOPMENT LOG - latest task
+AETHER DEVELOPMENT LOG - latest result
 
-Task: limit the loader to agent work; no light effects; dots inside the sidebar hover box.
-Result: removed the page-opening loader and the per-panel loaders (panels show their plain placeholders again). The dot-matrix loader (rolling dot percentage, 46-dot bar, pill with a blinking dot, step or file count) now shows only inside JobPanel while an agent job runs (Planning, Approvals, Execution, Orchestrator). Its percentage comes from the job's own steps or generated-file count. No light cone or rays anywhere. Sidebar and tab-row hover: the dot beam outside the item is gone; dots are drawn inside the hovered box (and inside the active pill for a moment after arriving), lighting up near the pointer, under the label so it stays readable. The pointer-reactive dotted page background is kept.
-Files: lib/dotMatrix.ts, components/ui/AgentLoader.tsx, features/shared/JobPanel.tsx, lib/navSpotlight.ts, AppShell.tsx, styles, tests.
-Checks: tsc, eslint, build clean; vitest 165; Playwright isolated 61 passed, 14 skipped. Not pushed.
+Task: Multi-agent collaboration and Orchestrator engineering (uncommitted, branch feature/aether-ui-redesign, HEAD 80dd38f)
+
+Backend: dependency-aware Manager scheduler (Agent.depends_on), message status/event links, raised issues and clarification requests, agent_plan + handoffs, queued state, GET /agents?run= with latest_activity. Frontend: Orchestrator rebuilt (Project, interactive AgentGraph, AgentInspector, Messages/Events Activity, Outputs); Coordination card and Agent Workflow strip removed from the Orchestrator (Dashboard keeps its four-stage Flow); Agents page shows run participation and latest activity.
+
+Results: backend 1221 tests (full run under load had 1 timing flake that passes alone 3x), vitest 192, tsc and eslint clean, Playwright isolated 61 passed / 14 skipped.
+Real runs: rule-planned REST API run completed with 13 messages, hand-offs and a truthful Tester "unavailable"; an AI-generation run failed honestly (small model timeout) with dependents skipped and hand-offs blocked.
+Not verified: real sandbox execution (no Docker/Podman). Nothing committed or pushed.
+
+
+==========================================================================================
+MILESTONE: Master verification mission (Tester sandbox, real workflow, reliability, UI)
+Date: 2026-12-09. Branch feature/aether-ui-redesign, HEAD 80dd38f, working tree uncommitted (nothing committed or pushed).
+==========================================================================================
+
+Docker environment (checked, NOT available)
+- Docker Desktop is NOT installed on this computer: no docker.exe on PATH or in Program Files, no Docker service or process,
+  no uninstall-registry entry, WSL has no distribution, Podman absent. Nothing was installed (not authorised).
+- Therefore NO real container execution happened. Scenarios A (pass), B (failing tests), D (timeout) and F (cleanup of real
+  containers) are UNVERIFIED against a real engine. The ContainerRunner logic is covered only by the unit tests with a fake
+  engine (mocked). Scenario C (runtime unavailable) was verified in REAL runs: the Tester reported "unavailable", raised an open
+  issue, and nothing was executed. Scenario E (invalid command/path) is covered by unit tests (allow-list, unsafe tar paths).
+- Static security review of aether/sandbox.py (no changes needed): project copied as tar on stdin (no bind mounts, no socket,
+  no host env), --network none, --read-only root, --cap-drop ALL, no-new-privileges, non-root user, memory/swap/cpu/pids/tmpfs
+  limits, wall time enforced inside and outside the container with `rm -f` cleanup in a finally, output capped, fixed command
+  allow-list, image never pulled, self-test must pass first, no host fallback. Notes for the first real run: tar extraction uses
+  filter="data" (needs Python >= 3.11.4/3.12 in the image); the self-test has never passed on real hardware.
+  To verify: install Docker Desktop (or Podman), `docker pull python:3.12-slim`, set AETHER_SANDBOX=docker and
+  AETHER_SANDBOX_IMAGE=python:3.12-slim, then run the Tester scenarios.
+
+Real workflow verification (real code, real files, separate OS processes, temp data folder; no mocks)
+- Revision cycle: a faulty edit between Developer and Reviewer produced a genuine Reviewer finding (major file-modified,
+  README.md). The Manager sent a revision_request, the Developer restored the file from the template, the Reviewer re-reviewed
+  and reported ok. revision_count=1 (bounded by MAX_REVISIONS=1). Disk hashes matched the record.
+- Resume: the process was killed with os._exit(77) after the revision. Run rested as awaiting_approval (approval on record).
+  A second process resumed it: Planner, Developer, Reviewer and the revision were NOT repeated; the interrupted task t7 was shown
+  failed (superseded) and re-delegated as t8; Tester (unavailable), Documentation then ran; final status completed.
+- API view of that run: tasks, hand-offs, states and message/event references all consistent (no bad event index, response
+  sender matches its event's agent). A copy with agent_plan removed loads fine with empty hand-offs (backward compatible).
+  Invalid run ids give 404.
+- Earlier this session: a rule-planned run completed (13 messages); an AI-generation run failed honestly (small local model time
+  budget): Developer failed, Reviewer/Tester/Documentation skipped, downstream hand-offs blocked.
+- History: runs created through the API appear in history. Runs written outside the API (my script) are not indexed in
+  history, so /agents latest_activity (which follows history) does not list them. By design.
+
+Defects found and fixed
+1. A Reviewer issue stayed "open" after the revision fixed it (Project panel would list it as open). Fix: messages.settle_issues
+   + Manager marks the Reviewer's issues "resolved" when the re-review no longer reports that (rule, path). Test added.
+   Frontend styles status "resolved".
+2. Orchestrator: clicking the auto-followed agent (e.g. the failed Developer) deselected it, so no inspector opened. Fixed in
+   OrchestratorPage/AgentGraph; test added.
+3. Backend flake (run_busy != not_waiting_for_approval): ROOT CAUSE = test synchronisation, not locking. The run is saved as
+   COMPLETED slightly BEFORE the job releases its lock; a decision in that gap is correctly refused as run_busy (409, nothing
+   recorded). The test waited on the disk status only. Reproduced deterministically by delaying RunLease.release by 0.4 s (unmodified
+   test failed with the identical message; CPU stress alone did not reproduce it). Fix: the test now waits for the job to finish
+   (assertions unchanged). No product change needed.
+
+Files modified in this milestone
+- aether/messages.py (settle_issues, status doc), aether/manager.py (settle after re-review)
+- tests/test_collaboration.py (issue-settling test), tests/test_api_decisions.py (wait for job)
+- frontend: src/features/shared/AgentGraph.tsx, src/features/orchestrator/OrchestratorPage.tsx,
+  src/features/orchestrator/Collaboration.test.tsx (click test), src/styles/pages.css (resolved status)
+- docs/AETHER_3_AGENTS.md, AETHER_DEVELOPMENT_LOG.txt
+(Earlier uncommitted milestone files are listed in the previous section.)
+
+Test results (each run alone, sequentially)
+- Backend full: 1222 tests, OK (456 s). Automated; the Tester/sandbox tests inside it use a fake engine (mocked).
+- Vitest: 193 passed (jsdom, mocked API). tsc -b clean. ESLint clean.
+- Playwright isolated: 61 passed, 14 skipped (browser, isolated ports, fake Ollama). One earlier full run had a single 10 s
+  heading timeout in responsive.spec (820px) that passed alone (7/7) and on a full rerun: load-sensitive, not reproduced.
+- UI inspection (manual, screenshots): Orchestrator and Agents page at 1440 px and 390 px on a real completed run and a real
+  failed run: blocked edges red/dashed, skipped agents "Not run", inspector truthful, no horizontal overflow.
+- Browser/API contract: openapi.json unchanged by this milestone (no schema change), so types were not regenerated.
+
+Remaining limitations
+- Real container execution unverified (no Docker/Podman). Self-test never run on real hardware.
+- Revision auto-fix covers only template files (file-missing, file-modified); model-written code findings stay open for a person.
+- "Switched off" in the graph reflects current configuration for agents not in a run.
+- Occasional load-sensitive e2e timeout (see above).
+
+Recommended next priorities
+1. Install Docker Desktop (owner decision), pull a local Python image, run scenarios A, B, D, F for real.
+2. Re-run full suites after that and record the self-test output.
+3. Decide whether runs created outside the API should be indexed in history.
+
+
+==========================================================================================
+MILESTONE: Multi-agent communication and traceable orchestration
+Date: 2026-12-09. Branch feature/aether-ui-redesign, HEAD 80dd38f, 54+ uncommitted entries (nothing committed or pushed).
+==========================================================================================
+
+Audit (actual state)
+- The repo has seven real agents (Manager, Planner, Architect, Developer, Reviewer, Tester, Documentation). It has NO Memory Agent,
+  Context Agent or Safety Layer: those names come from the reference image. No placeholder agents were added. Real equivalents:
+  shared context = ProjectContext (+ notes); human review = Checkpoint A (approval_request/approval messages); safety = Reviewer,
+  Tester + sandbox, generation validation, and now the Manager's escalation to a person.
+- Already present: Manager hub routing, structured messages persisted in context.json (one store, written with the events),
+  dependency-aware scheduling, issues/clarifications, a bounded revision loop (MAX_REVISIONS=1), crash/resume, /agents, Orchestrator.
+- Missing against this mission: correlation between messages, context references, a processing status on requests, duplicate
+  protection, activation reasons, an escalation path, a trace view/API.
+
+Built (backend)
+- aether/messages.py: Message gains parent (correlation id) and refs ({messages, events} id lists, never content); new kind
+  "escalation"; send() is idempotent for outcome kinds (response, approval, issue, escalation, clarification_request,
+  revision_result); upstream_refs(), settle_task() (request status moves sent -> done/failed/declined), settle_interrupted()
+  (an unanswered request left by a crash is closed as failed when its agent is asked again), settle_issues(), trace().
+- aether/manager.py: every delegation carries a "reason" and refs to only the results of the agents it waits for; every answer
+  points at its request (parent); raised issues point at the response; the revision chain is linked end to end
+  (issue -> revision_request -> revision_result -> re-review delegation -> response); _escalate() records an open escalation to
+  the User when blocker/major review findings remain or the project's own tests FAILED (idempotent). Unavailable tests stay an
+  issue, not a failure escalation.
+- API: GET /api/v1/runs/{id}/trace (TraceView: steps with reason, inputs, caused_by, answered, event, raised; decisions);
+  MessageView gains parent, refs, kind escalation. OpenAPI and TS types regenerated; EXPECTED_ENDPOINTS updated.
+- Mapping of the requested message types to what exists: task assignment=delegation, completion=response, correction request=
+  revision_request, review request=delegation to the Reviewer, review feedback=issue, information request=clarification_request,
+  escalation=escalation, failure notification=failed response/notice.
+
+Built (frontend, existing design system only)
+- Orchestrator Activity area gains a Trace tab (TraceView.tsx): per task why it started, what it built on, what caused a correction,
+  how it ended (message and event numbers), what it raised; plus decisions and escalations. Messages show #id and the message they
+  follow, and the Escalation kind. Escalations count as open issues in the Project panel. Narrow screens stack labels above values.
+
+Tests (each suite run alone)
+- Backend full: 1245 tests, OK (254 s). New: tests/test_communication.py (20), trace endpoint tests (3) in test_api_verification.
+  Two existing expectations changed on purpose: a delegation now ends in its outcome status instead of staying "sent", and
+  identical raised items are recorded once (the ten-item cap is still tested with distinct items).
+- Vitest 197 passed (4 new trace/feed tests); tsc and ESLint clean. Playwright isolated: 61 passed, 14 skipped.
+- REAL execution (real Manager/agents/files, separate OS processes, temp data folder, then served by an isolated API and viewed in a
+  browser): run A = faulty edit -> Reviewer finding -> Developer restore -> re-review ok -> hard crash (os._exit) -> resume.
+  Finished work was not repeated; the orphaned request was found still "sent" (defect, fixed: settle_interrupted); chain and
+  references verified over HTTP, no dangling parents. Run B = defect no template restore can fix -> correction declined ->
+  escalation to the User (open), Tester issue open, run completed but not presented as clean.
+- MOCKED: the Tester's container engine (fake runner) in unit tests. NOT RUN: real container execution (Docker not installed).
+- UI inspected manually at 1440 px and 390 px on the real runs; no horizontal overflow.
+
+Not implemented / limits (stated honestly)
+- Agents do not message each other directly: all routing is through the Manager (hub), which records Reviewer->Developer feedback as
+  issue -> revision_request. The pipeline has no independent agents that could genuinely run in parallel, so no concurrency was added.
+- No per-agent wall-clock timeout for pure-Python agents (LLM calls and the sandbox have their own limits). Retry exists only via
+  RetryingAgent. Revision limit is 1 cycle and only template files can be auto-corrected.
+- No Memory/Context/Safety agents (see audit). Cross-run memory does not exist.
+- Real sandbox execution still unverified.
+
+=====================================================================================================================
+MISSION 2: AUTONOMOUS AGENT-TO-AGENT COLLABORATION  (2026-12-09, branch feature/aether-ui-redesign, start commit 80dd38f, nothing committed)
+=====================================================================================================================
+Reused: aether/messages.py store (same ids, parent, refs, statuses, idempotent send), Manager scheduler and Checkpoint A, ProjectContext
+notes, Reviewer rules (review_files), workspace path rules, sandbox ALLOWED_COMMANDS, directory/run_states, trace, API presenters, UI.
+Built:
+- aether/bus.py: AgentBus (request/notify/inbox/acknowledge). POLICY (who may send what to whom), task-scoped (bus closes with the task),
+  cycle + depth limit, 24 messages per task, timeouts (late handler's bus closed, answer discarded), duplicate question -> first answer,
+  handlers return Reply and the bus applies updates only to fields agents may set. Refusals are recorded (Manager notice + event).
+- messages.py: 8 new kinds, is_direct (derived from sender/recipient), settle_message, settle_orphans (crash recovery), trace "direct".
+- Manager: gives each agent a bus per task, supervises afterwards (event, escalations put to the person as a decision), offers a finished
+  run to Memory. direct_communication=False restores the Manager-mediated flow (also the fallback if the Developer declines).
+- Memory (aether/memory.py): memory.json beside the runs, approved outcomes only, provenance, no execution history, de-duplicated.
+- Context (aether/context_agent.py): task packages, asks Memory directly, reports missing information, references what it relied on.
+- Safety (aether/safety.py): reuses Reviewer rules + sandbox allow-list + workspace paths, adds per-role permissions; allow/escalate/block,
+  structured findings, escalation to the person; callers fail closed.
+- Workflows: A Developer<->Reviewer direct feedback loop; B Context->Memory; C Safety blocks the Tester; D four agents in one task.
+- API: MessageView.direct, TraceStep.direct, 8 kinds; contract regenerated. UI: graph shows Context/Memory/Safety only when they acted
+  with a thin line per direct pair, Direct tab, Direct badge in the feed, trace line per task. Existing design kept.
+Tests: backend 1289 OK (43 new in tests/test_agent_collaboration.py; 4 old agent-list assertions and the Manager-mediated tests were
+adapted on purpose); vitest 202; tsc/eslint clean; Playwright 61 passed / 14 skipped (run before a cosmetic graph CSS tweak).
+REAL: two-process run (hard kill, resume), second run retrieved the first run's persisted memory, API + browser inspected at 1440/390 px.
+SIMULATED: container sandbox (fake runner). NOT RUN: real container execution (Docker/Podman not installed).
+Limits: calls are sequential (no genuine independent work to parallelise, no concurrency added); only template files are auto-corrected;
+memory retrieval is keyword based and does not change template output; Safety is deterministic rules, not a model.
+
+==========================================================================================
+MILESTONE: Mission 2.5 - Orchestrator communication experience (2026-12-09)
+==========================================================================================
+Goal: turn the Orchestrator into a multi-agent collaboration workspace; the conversation must be watchable live and readable after the run.
+No backend change, no new endpoint, no second message system: everything reads the stored messages (GET /runs/{id}) and /runs/{id}/trace.
+Direct-count discrepancy (root cause): three different definitions. Direct tab counted only request-type direct messages (5 on run cdf09a3e49ec),
+Trace/Agent details counted every direct message of a task (7), the feed badged all of them (9). Nothing was missing. One definition now
+(isDirectMessage = backend `direct` flag) used by the tab, the workspace filter, Agent details and the Trace (which now lists the ids).
+Frontend added: shared/conversations.ts (conversation model), shared/CommunicationWorkspace.tsx (chat workspace), conversations.test.ts.
+Frontend changed: OrchestratorPage (Run overview, Agent team, Agent details, Agent communication, Execution details, Outputs; URL-kept state),
+AgentGraph (partner highlight, dims others), AgentInspector (direct vs Manager counts, partners), TraceView (focus a task, show its conversation),
+hooks.useRun (also slow-polls while an approval is recorded but no job holds the run: found live, the view froze at that instant), pages.css.
+Workspace: conversations from stored parent links (a message with no parent is never merged), filters All/Direct/Manager/Escalations & blocked,
+agent and task selectors, expandable details, jump to parent/replies, Task -> Trace and Trace -> conversation, "waiting for an answer" only while live
+(interrupted once the run is no longer live), follow-newest unless scrolled up, live indicator only when the run is live.
+Tests: vitest 215 (was 202; 13 new, 3 old assertions updated on purpose: panel names Project->Run overview, Activity->Execution details,
+Direct count 4->7 which was the bug); tsc, eslint clean. Playwright full isolated run: 60 passed, 14 skipped, 1 failed (theme.spec.ts:134: the History page
+was empty in that run; generation+theme specs together pass 28/28; cause of the empty history in the full run NOT identified - the test
+depends on data left by earlier specs). Backend 1289 OK (unchanged code, regression run).
+REAL: live generated run (local llama3.2:1b) watched in the browser: messages arrived without reload, no duplicates, ordered; completed run
+reloaded with the same conversation; 1440/1024/768/390 px: no horizontal overflow.
+NOT VERIFIED: Reviewer->Developer correction loop in the UI (only reproducible through the test harness); real container execution; push/stream.
+Limits: polling (1.5 s) not push; template runs finish in ~1 s so live view is best seen on a slower build.

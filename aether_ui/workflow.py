@@ -13,6 +13,7 @@ from aether.context import APPROVED, AWAITING_APPROVAL, CANCELLED
 from aether.context import FAILED as EVENT_FAILED
 from aether.context import ProjectContext, RunStore
 from aether.developer import DeveloperAgent
+from aether.orchestration import verification_agents
 from aether.manager import ManagerAgent
 from aether.models import Plan, PlanStep, TaskBrief
 from aether.runlock import RunLockBusy, acquire_run_lock  # noqa: F401 (RunLockBusy is re-exported for app.py)
@@ -132,7 +133,7 @@ def start_project(requirement: str, planner: Planner | None = None,
 
 def project_agents(store: RunStore) -> list:
     """The agents of a full run, in order. The Planner has already run by the time a run is resumed."""
-    return [PlannerAgent(RuleBasedPlanner()), DeveloperAgent(store)]
+    return [PlannerAgent(RuleBasedPlanner()), DeveloperAgent(store), *verification_agents(store)]   # none unless AETHER_VERIFICATION is on
 
 
 class RunStateChanged(ValueError):

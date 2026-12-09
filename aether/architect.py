@@ -316,6 +316,7 @@ class ArchitectAgent(Agent):
 
     name = "Architect"
     action = "Design architecture"
+    depends_on = ("Planner",)
 
     def __init__(self, architect: Architect):
         self.architect = architect

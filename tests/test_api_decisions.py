@@ -402,11 +402,14 @@ class DuplicateAndStaleTests(DecisionTestCase):
     def test_a_stale_window_cannot_reject_what_another_window_approved(self):
         run_id = self.new_run()
         self.hold_developer()
-        self.accept_approval(run_id)
+        job_id = self.accept_approval(run_id)["job"]["job_id"]
         self.developer_entered()
         self.assert_error(self.reject(run_id, {"note": "too late"}), 409, "run_busy")
         self.release_all()
         self.assertTrue(wait_until(lambda: self.run_on_disk(run_id).status == COMPLETED))
+        # The run is saved as completed a moment BEFORE the job lets go of its lock; a decision in that gap is correctly
+        # refused as run_busy. The refusal asserted below is for a finished job, so wait for the job, not just the file.
+        self.finish(job_id)
         error = self.assert_error(self.reject(run_id), 409, "not_waiting_for_approval")
         self.assertEqual(error["details"]["decision"], "approved")
         self.assertEqual(self.run_on_disk(run_id).status, COMPLETED)

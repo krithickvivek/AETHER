@@ -194,3 +194,33 @@ describe('Models by role (Settings)', () => {
     expect(screen.getByText('Code model ready')).toBeInTheDocument()
   })
 })
+
+describe('Review and test results on the Execution page', () => {
+  const finished = (over: Record<string, unknown> = {}) => run({
+    status: 'completed', approval_pending_resume: false, files: [{ path: 'app.py', size: 10, covers: [], sha256: 'x', author: 'Developer' } as never], ...over,
+  })
+
+  it('shows the review and the test plan the run really has', async () => {
+    mockApi(base({
+      'GET /api/v1/runs/r1': { body: finished({
+        review: { verdict: 'ok', files_reviewed: 1, blockers: 0, majors: 0, minors: 0, findings: [], not_checked: [], source: 'deterministic static analysis' },
+        tests: { status: 'unavailable', reason: 'The tests were found but not run: No sandbox is configured (AETHER_SANDBOX is off).', executed: false, framework: 'unittest', command: [],
+          passed: 0, failed: 0, skipped: 0, errors: 0, unexecuted: 1, exit_code: null, duration_s: null, tests: [{ id: 'test_a.A.test_x', outcome: 'unexecuted', message: '' }],
+          stdout_tail: '', stderr_tail: '', sandbox: null, not_verified: [] },
+      }) },
+    }))
+    renderApp('/execution/r1')
+    expect(await screen.findByText('Code review')).toBeInTheDocument()
+    expect(screen.getByText('No blocking problems')).toBeInTheDocument()
+    expect(screen.getByText('The tests were not run.')).toBeInTheDocument()
+    expect(screen.getByText(/Generated code has not been run/)).toBeInTheDocument()
+  })
+
+  it('shows no review or test panels for a run that was not verified', async () => {
+    mockApi(base({ 'GET /api/v1/runs/r1': { body: finished() } }))
+    renderApp('/execution/r1')
+    await screen.findByText(/The Developer generated/)
+    expect(screen.queryByText('Code review')).toBeNull()
+    expect(screen.queryByText('Tests')).toBeNull()
+  })
+})

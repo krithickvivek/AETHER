@@ -4,6 +4,28 @@
  */
 
 export interface paths {
+    "/api/v1/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Agents
+         * @description The agent directory: each agent's role, inputs, outputs, dependencies, maturity (implemented or planned) and whether
+         *     it can run now. `latest_review` and `latest_tests` are the newest real results found in saved runs (null if none).
+         *     Reading this never starts an agent, a run or a sandbox container beyond the self-test a configured engine needs.
+         */
+        get: operations["listAgents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config": {
         parameters: {
             query?: never;
@@ -323,6 +345,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run Trace
+         * @description The run's communication trace: each task the Manager assigned (why, with what, how it ended, what was raised, what caused
+         *     it) and the decisions that are not tied to a task. Read from the run's own messages and events; reading it changes nothing.
+         *     A run saved before messages were recorded gives an empty trace.
+         */
+        get: operations["getRunTrace"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -340,6 +384,105 @@ export interface components {
             can_reject: boolean;
             /** Disabled Reason */
             disabled_reason: string | null;
+        };
+        /**
+         * AgentActivity
+         * @description The newest thing an agent did in any saved run.
+         */
+        AgentActivity: {
+            /** Action */
+            action: string;
+            /** Detail */
+            detail: string;
+            /** Run Id */
+            run_id: string;
+            /** Status */
+            status: string;
+            /** Time */
+            time: string;
+        };
+        /** AgentInfo */
+        AgentInfo: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "available" | "disabled" | "unavailable" | "planned";
+            /** Availability Reason */
+            availability_reason: string;
+            /** Depends On */
+            depends_on: string[];
+            /** Domain */
+            domain: string;
+            /** Enabled By */
+            enabled_by: string;
+            in_selected_run?: components["schemas"]["AgentRunState"] | null;
+            /** Inputs */
+            inputs: string[];
+            latest_activity?: components["schemas"]["AgentActivity"] | null;
+            /**
+             * Maturity
+             * @enum {string}
+             */
+            maturity: "implemented" | "planned";
+            /** Name */
+            name: string;
+            /** Outputs */
+            outputs: string[];
+            /** Responsibilities */
+            responsibilities: string[];
+            /** Role */
+            role: string;
+        };
+        /**
+         * AgentRunState
+         * @description What one agent is doing in this run, from its events and the Manager's task records.
+         */
+        AgentRunState: {
+            /**
+             * Depends On
+             * @default []
+             */
+            depends_on: string[];
+            /** Detail */
+            detail: string;
+            /** In Run */
+            in_run: boolean;
+            /** Last Action */
+            last_action: string;
+            /** Name */
+            name: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "idle" | "queued" | "working" | "waiting" | "completed" | "failed" | "skipped" | "unavailable";
+            /**
+             * Task
+             * @default
+             */
+            task: string;
+        };
+        /**
+         * AgentsResponse
+         * @description The agent directory, with where the Reviewer's and Tester's latest real results can be found.
+         */
+        AgentsResponse: {
+            /** Agents */
+            agents: components["schemas"]["AgentInfo"][];
+            /** Generation */
+            generation: string;
+            latest_review: components["schemas"]["ReviewView"] | null;
+            /** Latest Review Run */
+            latest_review_run: string | null;
+            latest_tests: components["schemas"]["TestReportView"] | null;
+            /** Latest Tests Run */
+            latest_tests_run: string | null;
+            sandbox: components["schemas"]["SandboxInfo"];
+            /** Selected Run */
+            selected_run?: string | null;
+            /** Verification */
+            verification: string;
         };
         /** ApprovalView */
         ApprovalView: {
@@ -682,6 +825,25 @@ export interface components {
             strategy: string | null;
             validation: components["schemas"]["ValidationView"] | null;
         };
+        /**
+         * HandoffView
+         * @description One declared dependency between two agents in this run and what really happened to it.
+         */
+        HandoffView: {
+            /** Message Id */
+            message_id: number | null;
+            /** Source */
+            source: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "handed_off" | "waiting" | "blocked";
+            /** Target */
+            target: string;
+            /** Task Id */
+            task_id: string;
+        };
         /** HealthResponse */
         HealthResponse: {
             /** Api Version */
@@ -866,6 +1028,51 @@ export interface components {
             runs_folder_valid: boolean;
         };
         /**
+         * MessageView
+         * @description One message between agents (or between an agent and the human), as the Manager recorded it.
+         */
+        MessageView: {
+            /**
+             * Direct
+             * @default false
+             */
+            direct: boolean;
+            /** Event */
+            event: number | null;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "delegation" | "response" | "decision" | "approval_request" | "approval" | "revision_request" | "revision_result" | "notice" | "issue" | "clarification_request" | "escalation" | "info_request" | "info_response" | "review_request" | "correction_request" | "correction_result" | "safety_check" | "safety_decision" | "safety_finding";
+            /** Parent */
+            parent?: number | null;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /** Recipient */
+            recipient: string;
+            /**
+             * Refs
+             * @default {}
+             */
+            refs: {
+                [key: string]: number[];
+            };
+            /** Sender */
+            sender: string;
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Task Id */
+            task_id: string;
+            /** Time */
+            time: string;
+        };
+        /**
          * ModelInfo
          * @description A model registered for a role (aether/model_registry.py), and whether it is on this computer.
          */
@@ -1007,6 +1214,49 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** ReviewFinding */
+        ReviewFinding: {
+            /** Line */
+            line: number | null;
+            /** Message */
+            message: string;
+            /** Path */
+            path: string;
+            /** Recommendation */
+            recommendation: string;
+            /** Rule */
+            rule: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "blocker" | "major" | "minor";
+        };
+        /**
+         * ReviewView
+         * @description The Reviewer's static review. It never ran the project and never changed a file.
+         */
+        ReviewView: {
+            /** Blockers */
+            blockers: number;
+            /** Files Reviewed */
+            files_reviewed: number;
+            /** Findings */
+            findings: components["schemas"]["ReviewFinding"][];
+            /** Majors */
+            majors: number;
+            /** Minors */
+            minors: number;
+            /** Not Checked */
+            not_checked: string[];
+            /** Source */
+            source: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "ok" | "changes_requested";
+        };
         /**
          * RunAccepted
          * @description 202 of POST /runs. run_id (and run_url) are null only if the run was not saved yet when the answer was sent:
@@ -1041,6 +1291,11 @@ export interface components {
         RunView: {
             actions: components["schemas"]["Actions"];
             active_job?: components["schemas"]["JobSummary"] | null;
+            /**
+             * Agent States
+             * @default []
+             */
+            agent_states: components["schemas"]["AgentRunState"][];
             /** Ai Generated */
             ai_generated: boolean;
             /**
@@ -1059,6 +1314,8 @@ export interface components {
             context_state: "ok" | "missing" | "unreadable";
             /** Developer Error */
             developer_error: string | null;
+            /** Documentation */
+            documentation?: string | null;
             /** Duration Ms */
             duration_ms: number | null;
             /** Entry Id */
@@ -1074,8 +1331,18 @@ export interface components {
             /** Files */
             files: components["schemas"]["FileInfo"][];
             generation?: components["schemas"]["GenerationView"] | null;
+            /**
+             * Handoffs
+             * @default []
+             */
+            handoffs: components["schemas"]["HandoffView"][];
             /** Manager Log */
             manager_log: string[] | null;
+            /**
+             * Messages
+             * @default []
+             */
+            messages: components["schemas"]["MessageView"][];
             /** Notes */
             notes: {
                 [key: string]: string;
@@ -1089,6 +1356,12 @@ export interface components {
             project_type: string | null;
             /** Requirement */
             requirement: string;
+            review?: components["schemas"]["ReviewView"] | null;
+            /**
+             * Revisions
+             * @default 0
+             */
+            revisions: number;
             /** Run Id */
             run_id: string | null;
             /**
@@ -1107,11 +1380,28 @@ export interface components {
             started_at: string;
             /** Status */
             status: string | null;
+            /**
+             * Tasks
+             * @default []
+             */
+            tasks: components["schemas"]["TaskView"][];
             /** Template Title */
             template_title: string | null;
+            tests?: components["schemas"]["TestReportView"] | null;
             /** Warnings */
             warnings: string[];
             workspace: components["schemas"]["WorkspaceInfo"] | null;
+        };
+        /** SandboxInfo */
+        SandboxInfo: {
+            /** Engine */
+            engine: string;
+            /** Image */
+            image: string | null;
+            /** Reason */
+            reason: string;
+            /** Usable */
+            usable: boolean;
         };
         /** StageView */
         StageView: {
@@ -1121,6 +1411,22 @@ export interface components {
             detail: string;
             /** Status */
             status: string;
+            /** Title */
+            title: string;
+        };
+        /** TaskView */
+        TaskView: {
+            /** Kind */
+            kind: string;
+            /** Owner */
+            owner: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "done" | "failed";
+            /** Task Id */
+            task_id: string;
             /** Title */
             title: string;
         };
@@ -1134,6 +1440,119 @@ export interface components {
             kind: string;
             /** Title */
             title: string;
+        };
+        /** TestCaseView */
+        TestCaseView: {
+            /** Id */
+            id: string;
+            /** Message */
+            message: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "passed" | "failed" | "skipped" | "error" | "unexecuted";
+        };
+        /**
+         * TestReportView
+         * @description What the Tester did. `executed` is true only when the tests really ran inside the isolated sandbox.
+         */
+        TestReportView: {
+            /** Command */
+            command: string[];
+            /** Duration S */
+            duration_s: number | null;
+            /** Errors */
+            errors: number;
+            /** Executed */
+            executed: boolean;
+            /** Exit Code */
+            exit_code: number | null;
+            /** Failed */
+            failed: number;
+            /** Framework */
+            framework: string;
+            /** Not Verified */
+            not_verified: string[];
+            /** Passed */
+            passed: number;
+            /** Reason */
+            reason: string;
+            /** Sandbox */
+            sandbox: string | null;
+            /** Skipped */
+            skipped: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "passed" | "failed" | "error" | "timeout" | "killed" | "unavailable" | "blocked" | "no_tests";
+            /** Stderr Tail */
+            stderr_tail: string;
+            /** Stdout Tail */
+            stdout_tail: string;
+            /** Tests */
+            tests: components["schemas"]["TestCaseView"][];
+            /** Unexecuted */
+            unexecuted: number;
+        };
+        /**
+         * TraceStepView
+         * @description One task the Manager assigned and how it went.
+         */
+        TraceStepView: {
+            /** Agent */
+            agent: string;
+            /** Answered */
+            answered: number | null;
+            /** Answered At */
+            answered_at: string;
+            /** Caused By */
+            caused_by: number | null;
+            /**
+             * Direct
+             * @default []
+             */
+            direct: number[];
+            /** Event */
+            event: number | null;
+            /** Inputs */
+            inputs: {
+                [key: string]: number[];
+            };
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "delegation" | "revision_request";
+            /** Raised */
+            raised: number[];
+            /** Reason */
+            reason: string;
+            /** Requested */
+            requested: number;
+            /** Requested At */
+            requested_at: string;
+            /** Status */
+            status: string;
+            /** Task Id */
+            task_id: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * TraceView
+         * @description The run's communication, ordered and linked. Everything in it is a message or event already on the run.
+         */
+        TraceView: {
+            /** Decisions */
+            decisions: number[];
+            /** Run Id */
+            run_id: string;
+            /** Status */
+            status: string;
+            /** Steps */
+            steps: components["schemas"]["TraceStepView"][];
         };
         /**
          * ValidationView
@@ -1177,6 +1596,65 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listAgents: {
+        parameters: {
+            query?: {
+                /** @description Optional run id: adds each agent's state in that run. */
+                run?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentsResponse"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getConfig: {
         parameters: {
             query?: never;
@@ -2247,6 +2725,65 @@ export interface operations {
             };
             /** @description Too many operations are running (too_many_jobs, planner_busy). */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getRunTrace: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The run id (letters and digits). */
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceView"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

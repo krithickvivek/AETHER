@@ -8,6 +8,7 @@ import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { ExecutionPage } from '../features/execution/ExecutionPage'
 import { FilesPage } from '../features/files/FilesPage'
 import { HistoryPage } from '../features/history/HistoryPage'
+import { AgentsPage } from '../features/agents/AgentsPage'
 import { OrchestratorPage } from '../features/orchestrator/OrchestratorPage'
 import { PlanningPage } from '../features/planning/PlanningPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
@@ -21,6 +22,7 @@ export function AppRoutes() {
     <Routes>
       <Route element={<AppShell />}>
         <Route index element={<DashboardPage />} />
+        <Route path="agents/:name?" element={<AgentsPage />} />
         <Route path="orchestrator/:runId?" element={<OrchestratorPage />} />
         <Route path="planning/:runId?" element={<PlanningPage />} />
         <Route path="approvals/:runId?" element={<ApprovalsPage />} />

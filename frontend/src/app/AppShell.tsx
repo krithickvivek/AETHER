@@ -1,5 +1,5 @@
 import {
-  CheckCheck, FolderTree, GitBranch, History, LayoutDashboard, PanelLeftClose, PanelLeftOpen, PencilRuler, Play, Plus, Settings,
+  CheckCheck, FolderTree, GitBranch, History, LayoutDashboard, PanelLeftClose, PanelLeftOpen, PencilRuler, Play, Plus, Settings, Users,
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -17,6 +17,7 @@ interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean; 
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'Overview', items: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/agents', label: 'Agents', icon: Users },
     { to: '/orchestrator', label: 'Orchestrator', icon: GitBranch },
   ] },
   { group: 'Workflow', items: [
@@ -32,7 +33,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
 ]
 
 const TITLES: Record<string, string> = {
-  '': 'Dashboard', orchestrator: 'Orchestrator', planning: 'Planning', approvals: 'Approvals', execution: 'Execution',
+  '': 'Dashboard', agents: 'Agents', orchestrator: 'Orchestrator', planning: 'Planning', approvals: 'Approvals', execution: 'Execution',
   files: 'Files', history: 'History', settings: 'Settings',
 }
 
