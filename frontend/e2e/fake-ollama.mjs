@@ -1,5 +1,7 @@
 // A scripted stand-in for Ollama, for browser tests only. It never loads a model and sends nothing anywhere.
-// Usage: node fake-ollama.mjs <port>      Control: POST /__mode {"mode": "ok|broken_syntax|slow|down"}, GET /__stats
+// Usage: node fake-ollama.mjs <port>      Control: POST /__mode {"mode": "ok|broken_syntax|slow|down|hold|edit"}, GET /__stats
+// hold: a long generation that never finishes on its own. It sends a first fragment and then waits until the CLIENT closes the connection;
+//       stats.started / inflight / aborted show whether (and when) AETHER really hung up. edit: answers with one valid SEARCH/REPLACE edit block.
 import { createServer } from 'node:http'
 
 const port = Number(process.argv[2])
@@ -24,7 +26,8 @@ const ARCHITECTURE = {
 }
 
 let mode = 'ok'
-const stats = { chat: 0, architecture: 0, files: 0, tags: 0 }
+const stats = { chat: 0, architecture: 0, files: 0, tags: 0, started: 0, inflight: 0, aborted: 0 }
+const EDIT_ANSWER = 'FILE: shop/pricing.py\n<<<<<<< SEARCH\n    return total - total * percent / 100\n=======\n    return round(total - total * percent / 100, 2)\n>>>>>>> REPLACE\n'
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const json = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)) }
 const readBody = (req) => new Promise((resolve) => { let data = ''; req.on('data', (c) => (data += c)); req.on('end', () => resolve(data)) })
@@ -48,6 +51,16 @@ createServer(async (req, res) => {
     stats.chat += 1
     if (mode === 'down') return json(res, 503, { error: 'fake ollama is down' })
     const payload = JSON.parse((await readBody(req)) || '{}')
+    if (mode === 'hold') {
+      stats.started += 1
+      stats.inflight += 1
+      res.writeHead(200, { 'Content-Type': 'application/x-ndjson' })
+      res.write(JSON.stringify({ message: { role: 'assistant', content: 'FILE: ' }, done: false }) + '\n')
+      await new Promise((resolve) => res.on('close', resolve)) // only the client hanging up ends this generation
+      stats.inflight -= 1
+      stats.aborted += 1
+      return
+    }
     const prompt = (payload.messages ?? []).map((m) => m.content).join('\n')
     let answer
     if (payload.format === 'json') {
@@ -57,7 +70,8 @@ createServer(async (req, res) => {
       stats.files += 1
       const path = /Write the file '([^']+)'/.exec(prompt)?.[1]
       const content = path && path in FILES ? FILES[path] : ''
-      answer = '```python\n' + (mode === 'broken_syntax' ? 'def main(:\n    pass\n' : content) + '```'
+      if (mode === 'edit') answer = EDIT_ANSWER
+      else answer = '```python\n' + (mode === 'broken_syntax' ? 'def main(:\n    pass\n' : content) + '```'
       if (mode === 'slow') await sleep(8000)
     }
     res.writeHead(200, { 'Content-Type': 'application/x-ndjson' })

@@ -10,6 +10,8 @@ import { StatusChip } from '../../components/ui/Status'
 import { truncate } from '../../lib/format'
 import { useJobTracker } from '../../lib/jobTracker'
 import { ArchitecturePanel } from '../shared/ArchitecturePanel'
+import { SnapshotContextPanel } from '../shared/SnapshotContextPanel'
+import { UnderstandingPanel } from '../shared/UnderstandingPanel'
 import { Features, PlanPanel } from '../shared/PlanPanel'
 import { JobPanel } from '../shared/JobPanel'
 
@@ -33,6 +35,11 @@ export function submitErrorText(error: unknown): { title: string; message: strin
       case 'shutting_down': return { title: 'The API is stopping.', message: 'Start it again, then retry.' }
       case 'writes_disabled': return { title: 'The API is read-only.', message: 'It was started with --read-only, so it cannot start new plans.' }
       case 'runs_folder_invalid': return { title: 'Projects cannot be saved.', message: 'The runs folder is not usable. Check AETHER_RUNS_DIR.' }
+      case 'out_of_scope': return { title: 'That is not a software request.', message: 'AETHER only does software engineering (build, change, fix, review or explain code). Nothing was started.' }
+      case 'clarification_needed': {
+        const questions = (error.details as { questions?: string[] } | null)?.questions ?? []
+        return { title: 'AETHER could not tell what you want done.', message: `Nothing was started. ${questions.join(' ')} Say what to build, fix, review or explain, and what it should do.`.trim() }
+      }
       case 'invalid_request': return { title: 'That requirement was not accepted.', message: 'It may be empty or too long.' }
       case 'origin_not_allowed':
       case 'origin_required': return { title: 'The API refused this page.', message: 'Start the API with: python -m aether_api --dev' }
@@ -40,6 +47,15 @@ export function submitErrorText(error: unknown): { title: string; message: strin
     }
   }
   return { title: 'The plan could not be started.', message: error instanceof Error ? error.message : 'Unknown error.' }
+}
+
+export interface ProjectCandidate { project_id: string; name: string; score: number }
+
+/** The candidates when the API asks which project a request belongs to (409 project_choice_required), else null. */
+export function projectChoice(error: unknown): ProjectCandidate[] | null {
+  if (!(error instanceof ApiError) || error.code !== 'project_choice_required') return null
+  const details = error.details as { candidates?: ProjectCandidate[] } | null
+  return Array.isArray(details?.candidates) ? details.candidates : []
 }
 
 function Composer() {
@@ -66,10 +82,15 @@ function Composer() {
 
   function submit(event: FormEvent) {
     event.preventDefault()
+    start({})
+  }
+
+  /** Start the plan. `target` answers the project question: a project to continue, or a new project. */
+  function start(target: { project_id?: string; new_project?: boolean }) {
     if (invalid || writesOff || submitting.current) return
     submitting.current = true
     create.mutate(
-      { requirement: requirement.trim(), planner: chosen as 'rule' | 'ollama', ...(method === 'generated' ? { build_method: 'generated' as const } : {}) },
+      { requirement: requirement.trim(), planner: chosen as 'rule' | 'ollama', ...(method === 'generated' ? { build_method: 'generated' as const } : {}), ...target },
       {
         onSettled: () => { submitting.current = false },
         onSuccess: (accepted) => {
@@ -80,7 +101,8 @@ function Composer() {
     )
   }
 
-  const failure = create.isError ? submitErrorText(create.error) : null
+  const choice = create.isError ? projectChoice(create.error) : null
+  const failure = create.isError && !choice ? submitErrorText(create.error) : null
 
   return (
     <form className="stack" onSubmit={submit} aria-label="New plan">
@@ -142,6 +164,17 @@ function Composer() {
 
       {writesOff ? <Banner tone="warn" title="The API is read-only.">It was started with --read-only, so new plans cannot be created.</Banner> : null}
       {failure ? <Banner tone="error" title={failure.title}>{failure.message}</Banner> : null}
+      {choice ? (
+        <Banner tone="warn" title="Which project is this about?">
+          This refers to existing work, and more than one project could be meant. Nothing has been started.
+          <div className="row" style={{ flexWrap: 'wrap', marginTop: 8 }}>
+            {choice.map((candidate) => (
+              <Button key={candidate.project_id} size="sm" onClick={() => start({ project_id: candidate.project_id })}>Continue “{candidate.name}”</Button>
+            ))}
+            <Button size="sm" variant="primary" onClick={() => start({ new_project: true })}>Start a new project</Button>
+          </div>
+        </Banner>
+      ) : null}
 
       <div className="row">
         <Button type="submit" variant="primary" loading={create.isPending} disabled={invalid || writesOff} icon={<Sparkles size={15} />}>
@@ -192,6 +225,18 @@ function Result({ runId, jobId }: { runId: string | undefined; jobId: string | n
               <Features run={run.data} />
               {run.data.plan ? <span className="faint">{run.data.plan.steps.length} steps · {run.data.plan.planner_name}</span> : null}
             </div>
+            {run.data.analysis ? (
+              <div className="stack" style={{ padding: '18px 20px', margin: '0 -20px', borderBottom: '1px solid var(--line-strong)' }}>
+                <h3>How AETHER understood this</h3>
+                <UnderstandingPanel analysis={run.data.analysis} />
+              </div>
+            ) : null}
+            {run.data.analysis?.snapshot ? (
+              <div className="stack" style={{ padding: '18px 20px', margin: '0 -20px', borderBottom: '1px solid var(--line-strong)' }}>
+                <h3>From the project's snapshot</h3>
+                <SnapshotContextPanel runId={runId} />
+              </div>
+            ) : null}
             {run.data.status === 'running' && !run.data.plan ? <LoadingBlock rows={4} label="Planning in progress" /> : <PlanPanel run={run.data} />}
             {run.data.architecture ? (
               <div className="stack" style={{ padding: '18px 20px', margin: '0 -20px', borderTop: '1px solid var(--line-strong)' }}>

@@ -108,12 +108,12 @@ test.describe('theme selection', () => {
 
 const PAGES = (): [string, string][] => [
   ['dashboard', '/'], ['orchestrator', `/orchestrator/${waitingRun}`], ['planning', `/planning/${waitingRun}`], ['approvals', `/approvals/${waitingRun}`],
-  ['execution', '/execution'], ['files', '/files'], ['history', '/history'], ['settings', '/settings'],
+  ['execution', '/execution'], ['projects', '/projects'], ['files', '/files'], ['history', '/history'], ['settings', '/settings'],
 ]
 
 for (const theme of ['light', 'dark'] as const) {
   test.describe(`rendered contrast, ${theme} theme`, () => {
-    for (const name of ['dashboard', 'orchestrator', 'planning', 'approvals', 'execution', 'files', 'history', 'settings']) {
+    for (const name of ['dashboard', 'orchestrator', 'planning', 'approvals', 'execution', 'projects', 'files', 'history', 'settings']) {
       test(`${name}: every visible text is readable against its real background`, async ({ page }) => {
         const problems = watch(page)
         await page.addInitScript((value) => localStorage.setItem('aether-theme', value), theme)
@@ -137,6 +137,7 @@ test('every status word on the pages is visible text in both themes (colour is n
     for (const path of ['/', '/history']) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(page.locator('.status').first()).toBeVisible()   // the lists load after the heading appears: wait for them, then read all (the check below is unchanged)
       const statuses = await page.locator('.status').evaluateAll((els) => els.map((e) => (e.textContent ?? '').trim()))
       expect(statuses.length).toBeGreaterThan(0)
       for (const text of statuses) expect(text.length, `an empty status on ${path}`).toBeGreaterThan(0)

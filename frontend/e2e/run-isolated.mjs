@@ -4,7 +4,7 @@
 import { spawn } from 'node:child_process'
 import { createConnection } from 'node:net'
 
-const TEST_PORTS = { API: 18765, UI: 15173, 'fake Ollama': 11555 }
+const TEST_PORTS = { API: 18765, UI: 15173, 'fake Ollama': 11555, 'generation API': 18766, 'generation UI': 15174 }
 const OWN_PORTS = [8765, 5173, 11434]
 
 const listening = (port) => new Promise((resolve) => {

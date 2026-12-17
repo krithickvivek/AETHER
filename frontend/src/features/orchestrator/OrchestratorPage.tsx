@@ -5,7 +5,7 @@ import { runIsLive, useAgents, useRun, useRunTrace } from '../../api/hooks'
 import type { AgentMessage, Run } from '../../api/types'
 import { useRunGroups } from '../../app/derived'
 import { PageHead, Panel } from '../../components/ui/Page'
-import { EmptyState, ErrorBanner, LoadingBlock } from '../../components/ui/States'
+import { Banner, EmptyState, ErrorBanner, LoadingBlock } from '../../components/ui/States'
 import { StatusChip } from '../../components/ui/Status'
 import { truncate } from '../../lib/format'
 import { AgentGraph } from '../shared/AgentGraph'
@@ -18,6 +18,7 @@ import { isDirectMessage } from '../shared/conversations'
 import { MessageFeed } from '../shared/MessageFeed'
 import { TraceView } from '../shared/TraceView'
 import { RunPicker } from '../shared/RunPicker'
+import { EngineeringPanel } from '../shared/EngineeringPanel'
 
 const PHASES: Record<string, string> = { awaiting_approval: 'Waiting for your approval', running: 'Agents are working', completed: 'Finished', failed: 'Stopped by a failure', cancelled: 'Plan rejected' }
 
@@ -109,9 +110,17 @@ function Detail({ run }: { run: Run }) {
   return (
     <div className="stack">
       <Panel title="Run overview" actions={<span className="row" style={{ gap: 10 }}><StatusChip status={run.status} variant="icon" label={run.status === 'running' && !live ? 'Running (no job)' : undefined} />{live ? <span className="status status-icon tone-active"><Radio className="status-glyph" size={15} strokeWidth={1.9} aria-hidden="true" /><span className="status-label">Live</span></span> : null}</span>}>
+        {run.notes?.demonstration === 'correction_loop' ? (
+          <Banner tone="info" title="Demonstration run.">
+            One fault was introduced on purpose (a line appended to README.md by the “Demonstration” step) so the Reviewer → Developer correction loop can be seen.
+            Every message below is a real message from the real agents; only that one file edit was staged.
+          </Banner>
+        ) : null}
         <ProjectContextPanel run={run} />
         {jobId ? <div className="overview-job"><div className="label">Active job</div><JobPanel jobId={jobId} /></div> : null}
       </Panel>
+
+      <EngineeringPanel run={run} />
 
       <Panel title="Agent team" flush actions={<span className="faint">Select an agent to inspect it and filter the conversation</span>}>
         {states.length === 0
@@ -156,7 +165,7 @@ export function OrchestratorPage() {
       <PageHead
         title="Orchestrator"
         subtitle="Watch the agents collaborate on one project: who is working, who is asking whom for what, and how it changes the task. Every status, line and message here is a record the backend kept, live and after the run."
-        actions={withRun.length > 0 ? <RunPicker entries={withRun} value={runId ?? null} onChange={(id) => navigate(`/orchestrator/${id}`)} /> : undefined}
+        actions={withRun.length > 0 ? <span className="row" style={{ gap: 8 }}><RunPicker entries={withRun} value={runId ?? null} onChange={(id) => navigate(`/orchestrator/${id}`)} />{runId ? <Link className="btn btn-sm" to={`/studio/${runId}`}>Open in Studio</Link> : null}</span> : undefined}
       />
       {query.isError ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} /> : null}
       {query.isPending ? <Panel><LoadingBlock rows={5} /></Panel>

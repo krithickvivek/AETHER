@@ -88,6 +88,20 @@ describe('Agent collaboration graph', () => {
     expect(node('Developer')).toHaveAttribute('data-state', 'failed')
   })
 
+  it('labels a demonstration run so it cannot be mistaken for an organic one', async () => {
+    mockApi(base({ 'GET /api/v1/runs/r1': { body: midRun({ notes: { demonstration: 'correction_loop' } }) } }))
+    renderApp('/orchestrator/r1')
+    expect(await screen.findByText('Demonstration run.')).toBeInTheDocument()
+    expect(screen.getByText(/only that one file edit was staged/)).toBeInTheDocument()
+  })
+
+  it('shows no demonstration label on an ordinary run', async () => {
+    mockApi(base())
+    renderApp('/orchestrator/r1')
+    await screen.findByRole('group', { name: 'Agent collaboration graph' })
+    expect(screen.queryByText('Demonstration run.')).not.toBeInTheDocument()
+  })
+
   it('shows the Tester as unavailable, not as a result', async () => {
     mockApi(base({ 'GET /api/v1/runs/r1': { body: midRun({ agent_states: [state('Manager', 'completed'), state('Tester', 'unavailable', { detail: 'No sandbox is configured (AETHER_SANDBOX is off).', in_run: true })] }) } }))
     renderApp('/orchestrator/r1')

@@ -10,7 +10,7 @@ const base = (over: Routes_ = {}): Routes_ => ({
   ...over,
 })
 
-const LINKS = ['Dashboard', 'Orchestrator', 'Planning', 'Approvals', 'Execution', 'Files', 'History', 'Settings']
+const LINKS = ['Dashboard', 'Orchestrator', 'Planning', 'Approvals', 'Execution', 'Projects', 'Files', 'History', 'Settings']
 
 describe('Navigation shell', () => {
   it('has no sidebar footer: no API numbers, write mode or classic-interface link', async () => {

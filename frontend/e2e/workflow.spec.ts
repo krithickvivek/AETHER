@@ -8,7 +8,7 @@ test('dashboard loads and every page is reachable from the sidebar', async ({ pa
   const problems = watch(page)
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Your engineering workspace' })).toBeVisible()
-  for (const name of ['Orchestrator', 'Planning', 'Approvals', 'Execution', 'Files', 'History', 'Settings']) {
+  for (const name of ['Orchestrator', 'Planning', 'Approvals', 'Execution', 'Projects', 'Files', 'History', 'Settings']) {
     await page.getByRole('complementary', { name: 'Main navigation' }).getByRole('link', { name }).click()
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
   }

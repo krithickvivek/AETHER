@@ -1,11 +1,61 @@
 import { RefreshCw } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
-import { keys, useConfig, useHealth, useModels, useOllamaStatus } from '../../api/hooks'
+import { ApiError } from '../../api/client'
+import { keys, useConfig, useHealth, useModels, useOllamaStatus, useSetVerification, useVerification } from '../../api/hooks'
 import { Button } from '../../components/ui/Button'
 import { PageHead, Panel } from '../../components/ui/Page'
 import { Banner, ErrorBanner, LoadingBlock } from '../../components/ui/States'
 import { StatusChip } from '../../components/ui/Status'
 import { THEME_OPTIONS, useTheme } from '../../lib/theme'
+
+const SOURCE_TEXT = {
+  environment: 'Set by the AETHER_VERIFICATION environment variable.',
+  saved: 'Saved from this page.',
+  default: 'Not set: the default (off) applies.',
+} as const
+
+function VerificationSetting() {
+  const setting = useVerification()
+  const save = useSetVerification()
+  if (setting.isPending) return <LoadingBlock rows={3} />
+  if (setting.isError) return <ErrorBanner error={setting.error} onRetry={() => void setting.refetch()} />
+  const data = setting.data
+  const choose = (value: typeof data.value) => { if (data.writable && value !== data.value) save.mutate(value) }
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      <div role="radiogroup" aria-label="Verification" className="segmented">
+        {data.choices.map((choice) => (
+          <button key={choice.key} type="button" role="radio" aria-checked={data.value === choice.key} aria-pressed={data.value === choice.key}
+            disabled={!data.writable || save.isPending} onClick={() => choose(choice.key)}>{choice.label}</button>
+        ))}
+      </div>
+      <ul className="stack" style={{ gap: 6, listStyle: 'none', padding: 0, margin: 0 }}>
+        {data.choices.map((choice) => (
+          <li key={choice.key} className={data.value === choice.key ? '' : 'muted'}>
+            <strong>{choice.label}.</strong> {choice.description}
+            {choice.caveat && data.value === choice.key ? <span className="faint"> {choice.caveat}</span> : null}
+          </li>
+        ))}
+      </ul>
+      <p className="muted">
+        Now: <strong>{data.choices.find((c) => c.key === data.value)?.label}</strong>. {SOURCE_TEXT[data.source]}{' '}
+        A change applies to builds that start after it; a build already running keeps the mode it started with.
+      </p>
+      {data.pinned ? (
+        <Banner tone="warn" title="Pinned by the environment.">
+          AETHER_VERIFICATION is set to <span className="mono">{data.environment_value}</span>, so it decides and this control is locked.
+          {data.saved_value ? ` A saved value (${data.saved_value}) is kept and applies if you unset the variable and restart the API.` : ' Unset it and restart the API to use this setting.'}
+        </Banner>
+      ) : !data.writable ? <Banner tone="warn" title="Read-only.">The API was started read-only, so this cannot be changed here.</Banner> : null}
+      {data.problem ? <Banner tone="warn" title="A stored value was ignored.">{data.problem}</Banner> : null}
+      <div className="row">
+        <StatusChip status={data.sandbox.usable ? 'done' : 'waiting'} label={data.sandbox.usable ? `Sandbox ready (${data.sandbox.engine})` : 'No sandbox'} />
+        <span className="faint">{data.sandbox.usable ? 'Tests run in a container.' : data.sandbox.reason}</span>
+      </div>
+      {save.isError ? <ErrorBanner error={save.error instanceof ApiError ? save.error : new ApiError(0, 'unknown', 'The setting could not be saved.')} /> : null}
+    </div>
+  )
+}
 
 export function SettingsPage() {
   const health = useHealth()
@@ -17,7 +67,7 @@ export function SettingsPage() {
 
   return (
     <div className="stack" style={{ gap: 28 }}>
-      <PageHead title="Settings" subtitle="What the API reports about itself and its configuration. These values are read-only here: they are set by environment variables and startup options." />
+      <PageHead title="Settings" subtitle="What the API reports about itself and its configuration. Most values are read-only here and come from environment variables and startup options; verification can be changed below." />
 
       <Panel title="Appearance">
         <div className="stack" style={{ gap: 12 }}>
@@ -32,6 +82,10 @@ export function SettingsPage() {
             The choice is saved in this browser and applied immediately.
           </p>
         </div>
+      </Panel>
+
+      <Panel title="Verification">
+        <VerificationSetting />
       </Panel>
 
       <div className="grid-2">

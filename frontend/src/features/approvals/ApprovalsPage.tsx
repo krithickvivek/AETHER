@@ -2,7 +2,7 @@ import { Check, ShieldAlert, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
-import { useApprove, useCheckpoint, useModels, useReject, useRun } from '../../api/hooks'
+import { useApprove, useCheckpoint, useModels, useReject, useRun, useVerification } from '../../api/hooks'
 import type { Checkpoint, Run, Strategy } from '../../api/types'
 import { useRunGroups } from '../../app/derived'
 import { Button } from '../../components/ui/Button'
@@ -14,8 +14,10 @@ import { formatRelative, labelOf, truncate } from '../../lib/format'
 import { useJobTracker } from '../../lib/jobTracker'
 import { useNotice } from '../../lib/notices'
 import { ArchitecturePanel } from '../shared/ArchitecturePanel'
+import { UnderstandingPanel } from '../shared/UnderstandingPanel'
 import { Features, PlanPanel } from '../shared/PlanPanel'
 import { JobPanel } from '../shared/JobPanel'
+import { EngineeringPanel, isEngineeringRun } from '../shared/EngineeringPanel'
 
 /** What a refused decision means, in words. The API's own message is kept as the detail. */
 export function decisionErrorText(error: unknown): { title: string; message: string } {
@@ -27,6 +29,7 @@ export function decisionErrorText(error: unknown): { title: string; message: str
       override_not_acknowledged: 'Please acknowledge the override first.',
       invalid_override: 'That template cannot be chosen.',
       invalid_strategy: 'This run cannot be generated.',
+      demonstration_unavailable: 'The demonstration is not available here.',
       planner_busy: 'The local AI is busy.',
       too_many_jobs: 'AETHER is busy.',
       shutting_down: 'The API is stopping.',
@@ -97,6 +100,8 @@ function Review({ run }: { run: Run }) {
   const [acknowledged, setAcknowledged] = useState(false)
   const [rejecting, setRejecting] = useState(false)
   const [choice, setChoice] = useState<Strategy | null>(null)
+  const [demonstrate, setDemonstrate] = useState(false)
+  const verification = useVerification()
   const checkpoint = useCheckpoint(runId, overrideKey || null)
   const approve = useApprove(runId)
   const models = useModels(Boolean(run.architecture))
@@ -107,10 +112,13 @@ function Review({ run }: { run: Run }) {
 
   const offer = checkpoint.data?.generation ?? null
   const strategy: Strategy | null = offer ? (choice ?? offer.recommended) : null
+  const demoPossible = !resume && !overrideKey && strategy !== 'generated' && !run.architecture
+  const verificationOn = verification.data !== undefined && verification.data.value !== 'off'
+  const demoOn = demonstrate && demoPossible && verificationOn
 
   function startApproval(withOverride: boolean) {
     approve.mutate(
-      resume ? {} : { note, ...(withOverride ? { override: overrideKey, acknowledged: true } : strategy ? { strategy } : {}) },
+      resume ? {} : { note, ...(withOverride ? { override: overrideKey, acknowledged: true } : strategy ? { strategy } : {}), ...(demoOn && !withOverride ? { demonstration: 'correction_loop' as const } : {}) },
       {
         onSuccess: (accepted) => {
           tracker.track({ jobId: accepted.job.job_id, kind: 'approve', runId, label: truncate(run.requirement, 48) })
@@ -150,15 +158,18 @@ function Review({ run }: { run: Run }) {
 
       {busy && run.active_job ? <Panel title="Job running"><JobPanel jobId={run.active_job.job_id} /></Panel> : null}
 
+      {run.analysis ? <Panel title="How AETHER understood this"><UnderstandingPanel analysis={run.analysis} /></Panel> : null}
       {run.architecture ? (
         <Panel title="Architecture">
           <ArchitecturePanel architecture={run.architecture} />
         </Panel>
       ) : null}
-      <Panel title="Template and fit">
-        {checkpoint.isPending ? <LoadingBlock rows={4} /> : checkpoint.isError ? <ErrorBanner error={checkpoint.error} onRetry={() => void checkpoint.refetch()} /> : <Fit checkpoint={checkpoint.data} />}
-      </Panel>
-      {!run.architecture || checkpoint.data?.template ? (
+      {isEngineeringRun(run) ? <EngineeringPanel run={run} /> : (
+        <Panel title="Template and fit">
+          {checkpoint.isPending ? <LoadingBlock rows={4} /> : checkpoint.isError ? <ErrorBanner error={checkpoint.error} onRetry={() => void checkpoint.refetch()} /> : <Fit checkpoint={checkpoint.data} />}
+        </Panel>
+      )}
+      {!isEngineeringRun(run) && (!run.architecture || checkpoint.data?.template) ? (
         <Panel title="Files the Developer would write" flush>
           {checkpoint.data ? <PlannedFiles checkpoint={checkpoint.data} /> : <LoadingBlock rows={3} />}
         </Panel>
@@ -206,12 +217,26 @@ function Review({ run }: { run: Run }) {
               </div>
             ) : null}
 
+            {demoPossible ? (
+              <div className="field">
+                <label className="row" htmlFor="demonstrate" style={{ gap: 8 }}>
+                  <input id="demonstrate" type="checkbox" checked={demonstrate && verificationOn} disabled={!verificationOn} onChange={(event) => setDemonstrate(event.target.checked)} />
+                  <span>Demonstrate the correction loop <span className="faint">(optional)</span></span>
+                </label>
+                <span className="field-hint">
+                  {verificationOn
+                    ? 'A real run with one fault introduced on purpose: the Reviewer finds it, asks the Developer directly to correct it, and re-reviews. The run is marked as a demonstration.'
+                    : 'Needs verification. Turn it on in Settings to use this.'}
+                </span>
+              </div>
+            ) : null}
+
             {actions.disabled_reason && !actions.can_approve ? <Banner tone="warn" title="Approval is unavailable.">{actions.disabled_reason}</Banner> : null}
             {failure ? <Banner tone="error" title={failure.title}>{failure.message}</Banner> : null}
 
             <div className="row">
               <Button variant="primary" icon={<Check size={15} />} disabled={!actions.can_approve || busy} loading={approve.isPending && !overrideKey} onClick={() => startApproval(false)}>
-                {resume ? 'Resume generation' : strategy === 'generated' ? 'Approve and generate with AI' : 'Approve and generate files'}
+                {resume ? 'Resume generation' : isEngineeringRun(run) ? 'Approve and change a copy' : strategy === 'generated' ? 'Approve and generate with AI' : 'Approve and generate files'}
               </Button>
               {!resume ? (
                 <Button variant="danger" icon={<X size={15} />} disabled={!actions.can_reject || busy} onClick={() => setRejecting(true)}>Reject plan</Button>

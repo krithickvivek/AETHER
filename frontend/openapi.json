@@ -321,6 +321,132 @@
         "title": "AgentsResponse",
         "type": "object"
       },
+      "AnalysisView": {
+        "description": "The task understanding stored with a run (null for a run made before Mission 2.6).",
+        "properties": {
+          "artifacts": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Artifacts",
+            "type": "array"
+          },
+          "assumptions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "capability": {
+            "$ref": "#/components/schemas/CapabilityView"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "evidence": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "features": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Features",
+            "type": "array"
+          },
+          "follow_up": {
+            "$ref": "#/components/schemas/FollowUpView"
+          },
+          "intent": {
+            "title": "Intent",
+            "type": "string"
+          },
+          "languages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "model_opinion": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Opinion"
+          },
+          "open_questions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/OpenQuestionView"
+            },
+            "title": "Open Questions",
+            "type": "array"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal"
+          },
+          "requirements": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Requirements",
+            "type": "array"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunSnapshotRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "default": "rules",
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "default": "unspecified",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intent",
+          "confidence",
+          "follow_up",
+          "capability"
+        ],
+        "title": "AnalysisView",
+        "type": "object"
+      },
       "ApprovalView": {
         "properties": {
           "checkpoint": {
@@ -390,6 +516,18 @@
             "default": "A",
             "title": "Checkpoint",
             "type": "string"
+          },
+          "demonstration": {
+            "anyOf": [
+              {
+                "const": "correction_loop",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demonstration"
           },
           "note": {
             "default": "",
@@ -656,6 +794,103 @@
         "title": "Brief",
         "type": "object"
       },
+      "CancelAccepted": {
+        "description": "202 of POST /runs/{run_id}/cancel: the stop was requested. It takes effect at the next safe point; the run's status shows `cancelled` when it has.",
+        "properties": {
+          "effect": {
+            "title": "Effect",
+            "type": "string"
+          },
+          "requested": {
+            "default": true,
+            "title": "Requested",
+            "type": "boolean"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "effect"
+        ],
+        "title": "CancelAccepted",
+        "type": "object"
+      },
+      "CapabilityView": {
+        "properties": {
+          "analysis_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "explain",
+                  "review"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Kind"
+          },
+          "answerable": {
+            "default": false,
+            "title": "Answerable",
+            "type": "boolean"
+          },
+          "caveats": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Caveats",
+            "type": "array"
+          },
+          "executable": {
+            "title": "Executable",
+            "type": "boolean"
+          },
+          "limitation": {
+            "default": "",
+            "title": "Limitation",
+            "type": "string"
+          },
+          "next_steps": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Next Steps",
+            "type": "array"
+          },
+          "route": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route"
+          },
+          "routes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RouteView"
+            },
+            "title": "Routes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "executable"
+        ],
+        "title": "CapabilityView",
+        "type": "object"
+      },
       "CheckpointPreview": {
         "description": "A preview only: reading it never approves, rejects, resumes or changes a run.",
         "properties": {
@@ -768,6 +1003,752 @@
         "title": "CheckpointPreview",
         "type": "object"
       },
+      "CodeAnalysisView": {
+        "description": "What the contents of the snapshot's source and configuration files show (static reading only: nothing was run, installed or imported).",
+        "properties": {
+          "bounded": {
+            "title": "Bounded",
+            "type": "boolean"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/CodeComponent"
+            },
+            "title": "Components",
+            "type": "array"
+          },
+          "config_files": {
+            "items": {
+              "$ref": "#/components/schemas/CodeConfigItem"
+            },
+            "title": "Config Files",
+            "type": "array"
+          },
+          "entry_points": {
+            "items": {
+              "$ref": "#/components/schemas/CodeEntryPoint"
+            },
+            "title": "Entry Points",
+            "type": "array"
+          },
+          "env_vars": {
+            "items": {
+              "$ref": "#/components/schemas/CodeEnvVar"
+            },
+            "title": "Env Vars",
+            "type": "array"
+          },
+          "files_inspected": {
+            "title": "Files Inspected",
+            "type": "integer"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/CodeFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "frameworks": {
+            "items": {
+              "$ref": "#/components/schemas/CodeFramework"
+            },
+            "title": "Frameworks",
+            "type": "array"
+          },
+          "functionality": {
+            "items": {
+              "$ref": "#/components/schemas/CodeFunctionality"
+            },
+            "title": "Functionality",
+            "type": "array"
+          },
+          "languages_inspected": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Languages Inspected",
+            "type": "object"
+          },
+          "modules": {
+            "items": {
+              "$ref": "#/components/schemas/CodeModule"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "not_inspected": {
+            "items": {
+              "$ref": "#/components/schemas/CodeNotInspected"
+            },
+            "title": "Not Inspected",
+            "type": "array"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/CodePattern"
+            },
+            "title": "Patterns",
+            "type": "array"
+          },
+          "relationships": {
+            "items": {
+              "$ref": "#/components/schemas/CodeRelationship"
+            },
+            "title": "Relationships",
+            "type": "array"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/CodeRoute"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "skipped_by_time_budget": {
+            "title": "Skipped By Time Budget",
+            "type": "integer"
+          },
+          "source_files": {
+            "title": "Source Files",
+            "type": "integer"
+          },
+          "uncertainty": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Uncertainty",
+            "type": "array"
+          },
+          "unreadable": {
+            "items": {
+              "$ref": "#/components/schemas/CodeUnreadable"
+            },
+            "title": "Unreadable",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "files_inspected",
+          "source_files",
+          "languages_inspected",
+          "not_inspected",
+          "unreadable",
+          "bounded",
+          "skipped_by_time_budget",
+          "findings",
+          "functionality",
+          "frameworks",
+          "entry_points",
+          "modules",
+          "components",
+          "relationships",
+          "routes",
+          "env_vars",
+          "config_files",
+          "patterns",
+          "uncertainty"
+        ],
+        "title": "CodeAnalysisView",
+        "type": "object"
+      },
+      "CodeComponent": {
+        "properties": {
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Depends On",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "responsibility": {
+            "default": "",
+            "title": "Responsibility",
+            "type": "string"
+          },
+          "responsibility_basis": {
+            "default": "",
+            "title": "Responsibility Basis",
+            "type": "string"
+          },
+          "used_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Used By",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "files",
+          "lines",
+          "depends_on",
+          "used_by",
+          "evidence"
+        ],
+        "title": "CodeComponent",
+        "type": "object"
+      },
+      "CodeConfigItem": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "name",
+          "line"
+        ],
+        "title": "CodeConfigItem",
+        "type": "object"
+      },
+      "CodeEntryPoint": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "observed",
+              "inferred"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "basis",
+          "evidence"
+        ],
+        "title": "CodeEntryPoint",
+        "type": "object"
+      },
+      "CodeEnvVar": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "observed",
+              "inferred"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "has_default": {
+            "title": "Has Default",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "has_default",
+          "basis",
+          "evidence"
+        ],
+        "title": "CodeEnvVar",
+        "type": "object"
+      },
+      "CodeFinding": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "observed",
+              "inferred"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement",
+          "basis",
+          "category",
+          "evidence"
+        ],
+        "title": "CodeFinding",
+        "type": "object"
+      },
+      "CodeFramework": {
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "basis",
+          "files",
+          "evidence"
+        ],
+        "title": "CodeFramework",
+        "type": "object"
+      },
+      "CodeFunctionality": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "observed",
+              "inferred"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "statement": {
+            "title": "Statement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement",
+          "basis",
+          "evidence"
+        ],
+        "title": "CodeFunctionality",
+        "type": "object"
+      },
+      "CodeModule": {
+        "properties": {
+          "classes": {
+            "items": {
+              "$ref": "#/components/schemas/CodeSymbol"
+            },
+            "title": "Classes",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "functions": {
+            "items": {
+              "$ref": "#/components/schemas/CodeSymbol"
+            },
+            "title": "Functions",
+            "type": "array"
+          },
+          "imported_by": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Imported By",
+            "type": "array"
+          },
+          "imports": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Imports",
+            "type": "array"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "role_basis": {
+            "enum": [
+              "observed",
+              "inferred"
+            ],
+            "title": "Role Basis",
+            "type": "string"
+          },
+          "summary": {
+            "default": "",
+            "title": "Summary",
+            "type": "string"
+          },
+          "summary_basis": {
+            "default": "",
+            "title": "Summary Basis",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "language",
+          "lines",
+          "role",
+          "role_basis",
+          "classes",
+          "functions",
+          "imports",
+          "imported_by",
+          "evidence"
+        ],
+        "title": "CodeModule",
+        "type": "object"
+      },
+      "CodeNotInspected": {
+        "properties": {
+          "examples": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Examples",
+            "type": "array"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "files",
+          "examples"
+        ],
+        "title": "CodeNotInspected",
+        "type": "object"
+      },
+      "CodePattern": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "observed",
+              "inferred"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reasoning": {
+            "title": "Reasoning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "basis",
+          "reasoning",
+          "evidence"
+        ],
+        "title": "CodePattern",
+        "type": "object"
+      },
+      "CodeRelationship": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "observed",
+              "inferred"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "example_target": {
+            "title": "Example Target",
+            "type": "string"
+          },
+          "from": {
+            "title": "From",
+            "type": "string"
+          },
+          "imports": {
+            "title": "Imports",
+            "type": "integer"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "imports",
+          "basis",
+          "evidence",
+          "example_target"
+        ],
+        "title": "CodeRelationship",
+        "type": "object"
+      },
+      "CodeRoute": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "observed",
+              "inferred"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "framework": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Framework"
+          },
+          "handler": {
+            "default": "",
+            "title": "Handler",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "path",
+          "basis",
+          "evidence"
+        ],
+        "title": "CodeRoute",
+        "type": "object"
+      },
+      "CodeSymbol": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "line"
+        ],
+        "title": "CodeSymbol",
+        "type": "object"
+      },
+      "CodeUnreadable": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "reason"
+        ],
+        "title": "CodeUnreadable",
+        "type": "object"
+      },
+      "ConfigFileFinding": {
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "kind"
+        ],
+        "title": "ConfigFileFinding",
+        "type": "object"
+      },
       "ConfigResponse": {
         "properties": {
           "default_planner": {
@@ -841,6 +1822,318 @@
         "title": "ConfigWarning",
         "type": "object"
       },
+      "ContextAnswer": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "project",
+              "component",
+              "review"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ContextSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "sections"
+        ],
+        "title": "ContextAnswer",
+        "type": "object"
+      },
+      "ContextItem": {
+        "properties": {
+          "basis": {
+            "enum": [
+              "observed",
+              "inferred"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "enum": [
+                  "confirmed observation",
+                  "potential issue",
+                  "not analysed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "basis",
+          "evidence"
+        ],
+        "title": "ContextItem",
+        "type": "object"
+      },
+      "ContextSection": {
+        "properties": {
+          "heading": {
+            "title": "Heading",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ContextItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "heading",
+          "items"
+        ],
+        "title": "ContextSection",
+        "type": "object"
+      },
+      "ConversationItem": {
+        "description": "One entry of a project's conversation: a stored agent message, a stored orchestration event, or what the person or the Manager said to the project.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "direct": {
+            "title": "Direct",
+            "type": "boolean"
+          },
+          "event_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Index"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "recipient": {
+            "title": "Recipient",
+            "type": "string"
+          },
+          "room": {
+            "enum": [
+              "general",
+              "planning",
+              "development",
+              "review",
+              "testing",
+              "system"
+            ],
+            "title": "Room",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "sender": {
+            "title": "Sender",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "agent",
+              "event",
+              "project"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "task_sequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Sequence"
+          },
+          "time": {
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "time",
+          "source",
+          "project_id",
+          "run_id",
+          "task_sequence",
+          "room",
+          "sender",
+          "recipient",
+          "kind",
+          "summary",
+          "status",
+          "message_id",
+          "parent",
+          "task_id",
+          "direct",
+          "event_index",
+          "detail"
+        ],
+        "title": "ConversationItem",
+        "type": "object"
+      },
+      "ConversationResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next After"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "room": {
+            "enum": [
+              "general",
+              "planning",
+              "development",
+              "review",
+              "testing",
+              "system"
+            ],
+            "title": "Room",
+            "type": "string"
+          },
+          "rooms": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Rooms",
+            "type": "object"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "unreadable_tasks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unreadable Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "room",
+          "items",
+          "next_after",
+          "total",
+          "rooms"
+        ],
+        "title": "ConversationResponse",
+        "type": "object"
+      },
       "CreateRunRequest": {
         "additionalProperties": false,
         "description": "Start planning a requirement. Unknown fields are refused. The requirement is trimmed before it is checked.",
@@ -853,6 +2146,11 @@
             ],
             "title": "Build Method",
             "type": "string"
+          },
+          "new_project": {
+            "default": false,
+            "title": "New Project",
+            "type": "boolean"
           },
           "planner": {
             "anyOf": [
@@ -869,6 +2167,20 @@
             ],
             "title": "Planner"
           },
+          "project_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
           "requirement": {
             "title": "Requirement",
             "type": "string"
@@ -878,6 +2190,621 @@
           "requirement"
         ],
         "title": "CreateRunRequest",
+        "type": "object"
+      },
+      "EngineeringAttempt": {
+        "properties": {
+          "excerpt": {
+            "default": "",
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "accepted",
+              "rejected",
+              "malformed",
+              "truncated",
+              "model_error",
+              "deadline",
+              "cancelled"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
+          "round": {
+            "title": "Round",
+            "type": "integer"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "round",
+          "outcome",
+          "problems"
+        ],
+        "title": "EngineeringAttempt",
+        "type": "object"
+      },
+      "EngineeringChange": {
+        "properties": {
+          "after_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Sha256"
+          },
+          "before_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Sha256"
+          },
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/EngineeringEdit"
+            },
+            "title": "Edits",
+            "type": "array"
+          },
+          "kind": {
+            "default": "modify",
+            "enum": [
+              "modify",
+              "created"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reverted": {
+            "default": false,
+            "title": "Reverted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "edits"
+        ],
+        "title": "EngineeringChange",
+        "type": "object"
+      },
+      "EngineeringContextFile": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "role",
+          "reasons"
+        ],
+        "title": "EngineeringContextFile",
+        "type": "object"
+      },
+      "EngineeringEdit": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "line",
+          "before",
+          "after"
+        ],
+        "title": "EngineeringEdit",
+        "type": "object"
+      },
+      "EngineeringFinding": {
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "recommendation": {
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "line",
+          "severity",
+          "rule",
+          "message",
+          "recommendation"
+        ],
+        "title": "EngineeringFinding",
+        "type": "object"
+      },
+      "EngineeringPromotion": {
+        "properties": {
+          "acknowledged_unverified": {
+            "default": false,
+            "title": "Acknowledged Unverified",
+            "type": "boolean"
+          },
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "files": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "needs_acknowledgement": {
+            "title": "Needs Acknowledgement",
+            "type": "boolean"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "recoverable": {
+            "default": false,
+            "title": "Recoverable",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "not_requested",
+              "approved",
+              "rejected",
+              "rolled_back"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "allowed",
+          "needs_acknowledgement",
+          "blocked_reason"
+        ],
+        "title": "EngineeringPromotion",
+        "type": "object"
+      },
+      "EngineeringReviewState": {
+        "properties": {
+          "blocking": {
+            "title": "Blocking",
+            "type": "integer"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/EngineeringFinding"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "not_run",
+              "passed",
+              "changes_requested"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "findings",
+          "blocking"
+        ],
+        "title": "EngineeringReviewState",
+        "type": "object"
+      },
+      "EngineeringSkipped": {
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "rule",
+          "line",
+          "reason"
+        ],
+        "title": "EngineeringSkipped",
+        "type": "object"
+      },
+      "EngineeringTestState": {
+        "properties": {
+          "executed": {
+            "title": "Executed",
+            "type": "boolean"
+          },
+          "fixed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fixed",
+            "type": "array"
+          },
+          "isolation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isolation"
+          },
+          "output_tail": {
+            "title": "Output Tail",
+            "type": "string"
+          },
+          "preexisting": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Preexisting",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "regressions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Regressions",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "not_run",
+              "passed",
+              "failed",
+              "inconclusive"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "status",
+          "reason",
+          "executed",
+          "isolation",
+          "regressions",
+          "fixed",
+          "preexisting",
+          "output_tail"
+        ],
+        "title": "EngineeringTestState",
+        "type": "object"
+      },
+      "EngineeringView": {
+        "description": "What an engineering run did, from its record: the plan before approval, then the diff, tests, review and promotion. Nothing is estimated.",
+        "properties": {
+          "attempts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EngineeringAttempt"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/EngineeringChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "context_files": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EngineeringContextFile"
+            },
+            "title": "Context Files",
+            "type": "array"
+          },
+          "corrections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Corrections",
+            "type": "array"
+          },
+          "diff": {
+            "title": "Diff",
+            "type": "string"
+          },
+          "implementation": {
+            "enum": [
+              "not_started",
+              "complete",
+              "no_changes",
+              "reverted",
+              "refused",
+              "cancelled"
+            ],
+            "title": "Implementation",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "model_note": {
+            "default": "",
+            "title": "Model Note",
+            "type": "string"
+          },
+          "phase": {
+            "enum": [
+              "planned",
+              "changed",
+              "reviewed",
+              "tested",
+              "promoted",
+              "rejected",
+              "rolled_back",
+              "no_changes",
+              "refused",
+              "cancelled",
+              "failed"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
+          "plan_only": {
+            "title": "Plan Only",
+            "type": "boolean"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "promotion": {
+            "$ref": "#/components/schemas/EngineeringPromotion"
+          },
+          "recipes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recipes",
+            "type": "array"
+          },
+          "requirement": {
+            "title": "Requirement",
+            "type": "string"
+          },
+          "review": {
+            "$ref": "#/components/schemas/EngineeringReviewState"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/EngineeringSkipped"
+            },
+            "title": "Skipped",
+            "type": "array"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "source": {
+            "default": "recipes",
+            "enum": [
+              "recipes",
+              "model"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "statements": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Statements",
+            "type": "array"
+          },
+          "tests": {
+            "$ref": "#/components/schemas/EngineeringTestState"
+          },
+          "unresolved": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unresolved",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "project_id",
+          "snapshot_id",
+          "requirement",
+          "phase",
+          "plan_only",
+          "recipes",
+          "changes",
+          "skipped",
+          "diff",
+          "implementation",
+          "review",
+          "tests",
+          "promotion",
+          "unresolved",
+          "statements",
+          "corrections"
+        ],
+        "title": "EngineeringView",
+        "type": "object"
+      },
+      "EntryPointFinding": {
+        "properties": {
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "evidence"
+        ],
+        "title": "EntryPointFinding",
         "type": "object"
       },
       "ErrorBody": {
@@ -971,6 +2898,31 @@
         "title": "EventView",
         "type": "object"
       },
+      "EvidenceRef": {
+        "description": "A file in the accepted snapshot (and, where known, the line) that supports a statement.",
+        "properties": {
+          "line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "EvidenceRef",
+        "type": "object"
+      },
       "ExampleRequirement": {
         "properties": {
           "label": {
@@ -987,6 +2939,45 @@
           "text"
         ],
         "title": "ExampleRequirement",
+        "type": "object"
+      },
+      "ExcludedItem": {
+        "properties": {
+          "is_dir": {
+            "default": false,
+            "title": "Is Dir",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size"
+          }
+        },
+        "required": [
+          "path",
+          "reason",
+          "label"
+        ],
+        "title": "ExcludedItem",
         "type": "object"
       },
       "FeatureRef": {
@@ -1208,6 +3199,76 @@
           "unsupported"
         ],
         "title": "FitInfo",
+        "type": "object"
+      },
+      "FollowUpView": {
+        "properties": {
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "evidence": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "score": {
+            "default": 0.0,
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "FollowUpView",
+        "type": "object"
+      },
+      "FrameworkFinding": {
+        "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "declared",
+                  "observed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "evidence"
+        ],
+        "title": "FrameworkFinding",
         "type": "object"
       },
       "GenerationChoice": {
@@ -1579,6 +3640,399 @@
         "title": "HistoryResponse",
         "type": "object"
       },
+      "ImportCounts": {
+        "properties": {
+          "by_reason": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonCount"
+            },
+            "title": "By Reason",
+            "type": "array"
+          },
+          "excluded_directories": {
+            "title": "Excluded Directories",
+            "type": "integer"
+          },
+          "excluded_files": {
+            "title": "Excluded Files",
+            "type": "integer"
+          },
+          "included_bytes": {
+            "title": "Included Bytes",
+            "type": "integer"
+          },
+          "included_files": {
+            "title": "Included Files",
+            "type": "integer"
+          },
+          "skipped_directories": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Skipped Directories",
+            "type": "object"
+          }
+        },
+        "required": [
+          "included_files",
+          "included_bytes",
+          "excluded_files",
+          "excluded_directories",
+          "by_reason",
+          "skipped_directories"
+        ],
+        "title": "ImportCounts",
+        "type": "object"
+      },
+      "ImportLimits": {
+        "additionalProperties": false,
+        "description": "Optional per-request limits, inside the hard ceilings (10,000 files, 2,048 KB per file, 200 MB in total). Null: the configured default.",
+        "properties": {
+          "max_file_kb": {
+            "anyOf": [
+              {
+                "maximum": 2048.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max File Kb"
+          },
+          "max_files": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Files"
+          },
+          "max_total_mb": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Total Mb"
+          }
+        },
+        "title": "ImportLimits",
+        "type": "object"
+      },
+      "ImportPreview": {
+        "properties": {
+          "can_accept": {
+            "title": "Can Accept",
+            "type": "boolean"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ImportCounts"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/ExcludedItem"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "excluded_truncated": {
+            "title": "Excluded Truncated",
+            "type": "boolean"
+          },
+          "existing_project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Existing Project Id"
+          },
+          "folder_label": {
+            "title": "Folder Label",
+            "type": "string"
+          },
+          "git_repository": {
+            "title": "Git Repository",
+            "type": "boolean"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsView"
+          },
+          "markers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Markers",
+            "type": "array"
+          },
+          "preview_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Token"
+          },
+          "project_root_ok": {
+            "title": "Project Root Ok",
+            "type": "boolean"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SnapshotSummaryView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "violations": {
+            "items": {
+              "$ref": "#/components/schemas/ImportViolation"
+            },
+            "title": "Violations",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "folder_label",
+          "git_repository",
+          "project_root_ok",
+          "markers",
+          "can_accept",
+          "counts",
+          "excluded",
+          "excluded_truncated",
+          "violations",
+          "warnings",
+          "limits"
+        ],
+        "title": "ImportPreview",
+        "type": "object"
+      },
+      "ImportPreviewRequest": {
+        "additionalProperties": false,
+        "description": "Read a folder (read only, nothing is written) and describe what a snapshot of it would hold.",
+        "properties": {
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "description": "The full path of a folder on this computer, typed or chosen by the user.",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "ImportPreviewRequest",
+        "type": "object"
+      },
+      "ImportRequest": {
+        "additionalProperties": false,
+        "description": "Accept the previewed folder: make the snapshot. `preview_token` proves the user saw this exact content in a preview.",
+        "properties": {
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project's name; null names it after the folder.",
+            "title": "Name"
+          },
+          "path": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "preview_token": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Preview Token",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Add the snapshot to this existing project instead of creating one.",
+            "title": "Project Id"
+          }
+        },
+        "required": [
+          "path",
+          "preview_token"
+        ],
+        "title": "ImportRequest",
+        "type": "object"
+      },
+      "ImportResult": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ImportCounts"
+          },
+          "created": {
+            "title": "Created",
+            "type": "boolean"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotBrief"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SnapshotSummaryView"
+          }
+        },
+        "required": [
+          "project_id",
+          "project_name",
+          "created",
+          "snapshot",
+          "counts",
+          "summary"
+        ],
+        "title": "ImportResult",
+        "type": "object"
+      },
+      "ImportViolation": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "found": {
+            "title": "Found",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "found",
+          "limit"
+        ],
+        "title": "ImportViolation",
+        "type": "object"
+      },
+      "IntegrityProblem": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "problem": {
+            "title": "Problem",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "problem"
+        ],
+        "title": "IntegrityProblem",
+        "type": "object"
+      },
+      "IntegrityView": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/IntegrityProblem"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checked",
+          "ok",
+          "problems"
+        ],
+        "title": "IntegrityView",
+        "type": "object"
+      },
       "JobError": {
         "description": "Why a job FAILED or was INTERRUPTED: a code and a fixed message, never an exception text, path or traceback.",
         "properties": {
@@ -1874,6 +4328,34 @@
         "title": "JobView",
         "type": "object"
       },
+      "LanguageShare": {
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "share": {
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "files",
+          "lines",
+          "share"
+        ],
+        "title": "LanguageShare",
+        "type": "object"
+      },
       "LastEvent": {
         "properties": {
           "action": {
@@ -1915,6 +4397,37 @@
         "title": "Limits",
         "type": "object"
       },
+      "LimitsView": {
+        "properties": {
+          "extra_excluded_dirs": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Extra Excluded Dirs",
+            "type": "array"
+          },
+          "max_file_bytes": {
+            "title": "Max File Bytes",
+            "type": "integer"
+          },
+          "max_files": {
+            "title": "Max Files",
+            "type": "integer"
+          },
+          "max_total_bytes": {
+            "title": "Max Total Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "max_files",
+          "max_file_bytes",
+          "max_total_bytes"
+        ],
+        "title": "LimitsView",
+        "type": "object"
+      },
       "Locations": {
         "properties": {
           "history": {
@@ -1943,6 +4456,87 @@
           "runs_folder_valid"
         ],
         "title": "Locations",
+        "type": "object"
+      },
+      "ManifestFileView": {
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "size",
+          "sha256",
+          "lines"
+        ],
+        "title": "ManifestFileView",
+        "type": "object"
+      },
+      "ManifestFinding": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "ecosystem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ecosystem"
+          },
+          "names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Names",
+            "type": "array"
+          },
+          "parsed": {
+            "default": true,
+            "title": "Parsed",
+            "type": "boolean"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "count",
+          "names"
+        ],
+        "title": "ManifestFinding",
         "type": "object"
       },
       "MessageView": {
@@ -2223,6 +4817,29 @@
         "title": "OllamaStatusResponse",
         "type": "object"
       },
+      "OpenQuestionView": {
+        "properties": {
+          "default": {
+            "default": "",
+            "title": "Default",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "why"
+        ],
+        "title": "OpenQuestionView",
+        "type": "object"
+      },
       "OverridePreview": {
         "properties": {
           "consequences": {
@@ -2378,6 +4995,63 @@
         "title": "PlannerOption",
         "type": "object"
       },
+      "PostMessageRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "room": {
+            "default": "general",
+            "enum": [
+              "general",
+              "planning",
+              "development",
+              "review",
+              "testing",
+              "system"
+            ],
+            "title": "Room",
+            "type": "string"
+          },
+          "text": {
+            "description": "What to say to the project. It goes to the Manager.",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "PostMessageRequest",
+        "type": "object"
+      },
+      "PostMessageResponse": {
+        "properties": {
+          "message": {
+            "$ref": "#/components/schemas/ConversationItem"
+          },
+          "reply": {
+            "$ref": "#/components/schemas/ConversationItem"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          }
+        },
+        "required": [
+          "message",
+          "reply"
+        ],
+        "title": "PostMessageResponse",
+        "type": "object"
+      },
       "ProgressStepView": {
         "properties": {
           "detail": {
@@ -2399,6 +5073,377 @@
           "detail"
         ],
         "title": "ProgressStepView",
+        "type": "object"
+      },
+      "ProjectSummary": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Snapshot Id"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "latest_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Run Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_source": {
+            "enum": [
+              "user",
+              "inferred",
+              "generic"
+            ],
+            "title": "Name Source",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "snapshot_count": {
+            "default": 0,
+            "title": "Snapshot Count",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_count": {
+            "title": "Task Count",
+            "type": "integer"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "name",
+          "name_source",
+          "status",
+          "origin",
+          "description",
+          "created_at",
+          "updated_at",
+          "task_count",
+          "latest_run_id"
+        ],
+        "title": "ProjectSummary",
+        "type": "object"
+      },
+      "ProjectTaskView": {
+        "description": "One task (execution) of a project. `run_id` is the execution id.",
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sequence"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "sequence",
+          "title",
+          "status",
+          "created_at"
+        ],
+        "title": "ProjectTaskView",
+        "type": "object"
+      },
+      "ProjectView": {
+        "properties": {
+          "active_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Run Id"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Snapshot Id"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "latest_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Run Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "name_source": {
+            "enum": [
+              "user",
+              "inferred",
+              "generic"
+            ],
+            "title": "Name Source",
+            "type": "string"
+          },
+          "origin": {
+            "title": "Origin",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "snapshot_count": {
+            "default": 0,
+            "title": "Snapshot Count",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_count": {
+            "title": "Task Count",
+            "type": "integer"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectTaskView"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "unreadable_tasks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Unreadable Tasks",
+            "type": "array"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "name",
+          "name_source",
+          "status",
+          "origin",
+          "description",
+          "created_at",
+          "updated_at",
+          "task_count",
+          "latest_run_id",
+          "tasks"
+        ],
+        "title": "ProjectView",
+        "type": "object"
+      },
+      "ProjectsResponse": {
+        "properties": {
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectSummary"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "ungrouped_runs": {
+            "title": "Ungrouped Runs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "projects",
+          "ungrouped_runs"
+        ],
+        "title": "ProjectsResponse",
+        "type": "object"
+      },
+      "PromotionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledge_unverified": {
+            "default": false,
+            "title": "Acknowledge Unverified",
+            "type": "boolean"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "PromotionRequest",
+        "type": "object"
+      },
+      "Purpose": {
+        "properties": {
+          "basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "observed",
+                  "inferred"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis"
+          },
+          "confidence": {
+            "default": "none",
+            "enum": [
+              "none",
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Purpose",
+        "type": "object"
+      },
+      "ReasonCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "label",
+          "count"
+        ],
+        "title": "ReasonCount",
         "type": "object"
       },
       "RejectRequest": {
@@ -2436,6 +5481,37 @@
           "reason"
         ],
         "title": "RejectedAttempt",
+        "type": "object"
+      },
+      "RelevantFile": {
+        "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceRef"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "why",
+          "score",
+          "evidence"
+        ],
+        "title": "RelevantFile",
         "type": "object"
       },
       "ReviewFinding": {
@@ -2547,6 +5623,47 @@
         "title": "ReviewView",
         "type": "object"
       },
+      "RollbackRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "RollbackRequest",
+        "type": "object"
+      },
+      "RouteView": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "available",
+          "reason"
+        ],
+        "title": "RouteView",
+        "type": "object"
+      },
       "RunAccepted": {
         "description": "202 of POST /runs. run_id (and run_url) are null only if the run was not saved yet when the answer was sent:\npoll status_url, whose run_id is filled in as soon as the first save happened.",
         "properties": {
@@ -2565,6 +5682,39 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "project_created": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Created"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Name"
           },
           "run_id": {
             "anyOf": [
@@ -2602,6 +5752,17 @@
           "status_url": {
             "title": "Status Url",
             "type": "string"
+          },
+          "task_sequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Sequence"
           }
         },
         "required": [
@@ -2614,6 +5775,29 @@
           "instance_id"
         ],
         "title": "RunAccepted",
+        "type": "object"
+      },
+      "RunSnapshotRef": {
+        "properties": {
+          "manifest_hash": {
+            "title": "Manifest Hash",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "snapshot_id",
+          "manifest_hash"
+        ],
+        "title": "RunSnapshotRef",
         "type": "object"
       },
       "RunView": {
@@ -2643,6 +5827,16 @@
           "ai_generated": {
             "title": "Ai Generated",
             "type": "boolean"
+          },
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisView"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "approval_pending_resume": {
             "default": false,
@@ -2851,6 +6045,17 @@
             "title": "Progress",
             "type": "array"
           },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
           "project_type": {
             "anyOf": [
               {
@@ -2933,6 +6138,28 @@
               }
             ],
             "title": "Status"
+          },
+          "task_sequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Sequence"
+          },
+          "task_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Title"
           },
           "tasks": {
             "default": [],
@@ -3049,6 +6276,450 @@
         "title": "SandboxInfo",
         "type": "object"
       },
+      "SnapshotArchitecture": {
+        "properties": {
+          "basis": {
+            "title": "Basis",
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotArchitectureLayer"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "summary": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Summary",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary",
+          "layers",
+          "confidence",
+          "basis"
+        ],
+        "title": "SnapshotArchitecture",
+        "type": "object"
+      },
+      "SnapshotArchitectureLayer": {
+        "properties": {
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "paths",
+          "evidence"
+        ],
+        "title": "SnapshotArchitectureLayer",
+        "type": "object"
+      },
+      "SnapshotBrief": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "current": {
+            "default": false,
+            "title": "Current",
+            "type": "boolean"
+          },
+          "excluded_files": {
+            "title": "Excluded Files",
+            "type": "integer"
+          },
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "manifest_hash": {
+            "title": "Manifest Hash",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "source_label": {
+            "title": "Source Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "snapshot_id",
+          "created_at",
+          "source_label",
+          "file_count",
+          "bytes",
+          "excluded_files",
+          "manifest_hash"
+        ],
+        "title": "SnapshotBrief",
+        "type": "object"
+      },
+      "SnapshotContext": {
+        "description": "What AETHER used to answer an existing-project request: the run's snapshot, and nothing else. The ids tie the run, the project and the snapshot together.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContextAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answerable": {
+            "title": "Answerable",
+            "type": "boolean"
+          },
+          "integrity": {
+            "$ref": "#/components/schemas/SnapshotIntegrity"
+          },
+          "intent": {
+            "title": "Intent",
+            "type": "string"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "manifest_hash": {
+            "title": "Manifest Hash",
+            "type": "string"
+          },
+          "matched_terms": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Terms",
+            "type": "array"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "explain",
+                  "review"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "relevant_files": {
+            "items": {
+              "$ref": "#/components/schemas/RelevantFile"
+            },
+            "title": "Relevant Files",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "source": {
+            "default": "accepted snapshot; assembled by static inspection; no AI model was used and nothing was run; the original folder was not read",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "project_id",
+          "snapshot_id",
+          "manifest_hash",
+          "intent",
+          "answerable",
+          "relevant_files",
+          "limitations",
+          "matched_terms",
+          "integrity"
+        ],
+        "title": "SnapshotContext",
+        "type": "object"
+      },
+      "SnapshotDetail": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ImportCounts"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/ExcludedItem"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/ManifestFileView"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "git_repository": {
+            "title": "Git Repository",
+            "type": "boolean"
+          },
+          "integrity": {
+            "$ref": "#/components/schemas/IntegrityView"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsView"
+          },
+          "markers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Markers",
+            "type": "array"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "snapshot": {
+            "$ref": "#/components/schemas/SnapshotBrief"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SnapshotSummaryView"
+          }
+        },
+        "required": [
+          "project_id",
+          "snapshot",
+          "counts",
+          "excluded",
+          "limits",
+          "summary",
+          "files",
+          "integrity",
+          "markers",
+          "git_repository"
+        ],
+        "title": "SnapshotDetail",
+        "type": "object"
+      },
+      "SnapshotIntegrity": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "problems": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checked",
+          "ok",
+          "problems"
+        ],
+        "title": "SnapshotIntegrity",
+        "type": "object"
+      },
+      "SnapshotSummaryView": {
+        "description": "What the project appears to be, from the files actually read. Every finding names its evidence; `uncertainty` lists what is not known.",
+        "properties": {
+          "architecture": {
+            "$ref": "#/components/schemas/SnapshotArchitecture"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CodeAnalysisView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "config_files": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigFileFinding"
+            },
+            "title": "Config Files",
+            "type": "array"
+          },
+          "dependency_manifests": {
+            "items": {
+              "$ref": "#/components/schemas/ManifestFinding"
+            },
+            "title": "Dependency Manifests",
+            "type": "array"
+          },
+          "dependency_total": {
+            "title": "Dependency Total",
+            "type": "integer"
+          },
+          "entry_points": {
+            "items": {
+              "$ref": "#/components/schemas/EntryPointFinding"
+            },
+            "title": "Entry Points",
+            "type": "array"
+          },
+          "frameworks": {
+            "items": {
+              "$ref": "#/components/schemas/FrameworkFinding"
+            },
+            "title": "Frameworks",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageShare"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "project_types": {
+            "items": {
+              "$ref": "#/components/schemas/TypeFinding"
+            },
+            "title": "Project Types",
+            "type": "array"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/Purpose"
+          },
+          "structure": {
+            "items": {
+              "$ref": "#/components/schemas/StructureRow"
+            },
+            "title": "Structure",
+            "type": "array"
+          },
+          "tests": {
+            "$ref": "#/components/schemas/TestsFinding"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SummaryTotals"
+          },
+          "uncertainty": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Uncertainty",
+            "type": "array"
+          },
+          "unsupported": {
+            "$ref": "#/components/schemas/UnsupportedView"
+          }
+        },
+        "required": [
+          "purpose",
+          "project_types",
+          "languages",
+          "frameworks",
+          "entry_points",
+          "config_files",
+          "dependency_manifests",
+          "dependency_total",
+          "structure",
+          "tests",
+          "architecture",
+          "uncertainty",
+          "unsupported",
+          "complete",
+          "totals"
+        ],
+        "title": "SnapshotSummaryView",
+        "type": "object"
+      },
+      "SnapshotsResponse": {
+        "properties": {
+          "current_snapshot_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Snapshot Id"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "string"
+          },
+          "snapshots": {
+            "items": {
+              "$ref": "#/components/schemas/SnapshotBrief"
+            },
+            "title": "Snapshots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_id",
+          "snapshots"
+        ],
+        "title": "SnapshotsResponse",
+        "type": "object"
+      },
       "StageView": {
         "properties": {
           "agent": {
@@ -3075,6 +6746,63 @@
           "detail"
         ],
         "title": "StageView",
+        "type": "object"
+      },
+      "StructureRow": {
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "is_package": {
+            "default": false,
+            "title": "Is Package",
+            "type": "boolean"
+          },
+          "main_language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Main Language"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "files"
+        ],
+        "title": "StructureRow",
+        "type": "object"
+      },
+      "SummaryTotals": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "lines": {
+            "title": "Lines",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "lines",
+          "bytes"
+        ],
+        "title": "SummaryTotals",
         "type": "object"
       },
       "TaskView": {
@@ -3307,6 +7035,38 @@
         "title": "TestReportView",
         "type": "object"
       },
+      "TestsFinding": {
+        "properties": {
+          "files": {
+            "title": "Files",
+            "type": "integer"
+          },
+          "framework": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Framework"
+          },
+          "locations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Locations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files",
+          "locations"
+        ],
+        "title": "TestsFinding",
+        "type": "object"
+      },
       "TraceStepView": {
         "description": "One task the Manager assigned and how it went.",
         "properties": {
@@ -3463,6 +7223,58 @@
         "title": "TraceView",
         "type": "object"
       },
+      "TypeFinding": {
+        "properties": {
+          "confidence": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "confidence",
+          "evidence"
+        ],
+        "title": "TypeFinding",
+        "type": "object"
+      },
+      "UnsupportedView": {
+        "properties": {
+          "by_extension": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Extension",
+            "type": "object"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "by_extension"
+        ],
+        "title": "UnsupportedView",
+        "type": "object"
+      },
       "ValidationView": {
         "description": "What was checked when files were generated. 'passed' means every file passed static checks (syntax, forbidden\ncalls, imports that resolve across files); generated code is NOT executed.",
         "properties": {
@@ -3548,6 +7360,152 @@
           "tokens_per_second"
         ],
         "title": "ValidationView",
+        "type": "object"
+      },
+      "VerificationChoice": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "caveat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caveat"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "off",
+              "review",
+              "review+test"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "description",
+          "available"
+        ],
+        "title": "VerificationChoice",
+        "type": "object"
+      },
+      "VerificationSettings": {
+        "description": "How much verification a build gets, where that value comes from, and whether the interface may change it.",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationChoice"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "environment_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Environment Value"
+          },
+          "pinned": {
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "sandbox": {
+            "$ref": "#/components/schemas/SandboxInfo"
+          },
+          "saved_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Value"
+          },
+          "source": {
+            "enum": [
+              "environment",
+              "saved",
+              "default"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "enum": [
+              "off",
+              "review",
+              "review+test"
+            ],
+            "title": "Value",
+            "type": "string"
+          },
+          "writable": {
+            "title": "Writable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "value",
+          "source",
+          "pinned",
+          "writable",
+          "choices",
+          "sandbox"
+        ],
+        "title": "VerificationSettings",
+        "type": "object"
+      },
+      "VerificationUpdate": {
+        "properties": {
+          "value": {
+            "enum": [
+              "off",
+              "review",
+              "review+test"
+            ],
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "VerificationUpdate",
         "type": "object"
       },
       "WorkspaceInfo": {
@@ -4216,6 +8174,823 @@
         ]
       }
     },
+    "/api/v1/projects": {
+      "get": {
+        "description": "Projects, most recently used first, and how many saved runs belong to none (runs made before projects existed).",
+        "operationId": "listProjects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "List Projects",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/import": {
+      "post": {
+        "description": "Accept a previewed folder: copy its included files (byte for byte, read only, hashed) into a snapshot, summarise the snapshot, and\nrecord it on a new project (or the named imported project). Refused if the folder changed since the preview, violates a limit, or is not\na project. The original folder is never modified.",
+        "operationId": "importProject",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server was started read-only (writes_disabled)."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is larger than 16 KiB."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is not application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too many operations are running (too_many_jobs, planner_busy)."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Import Project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/import/preview": {
+      "post": {
+        "description": "Read a local folder (read only: nothing in it is changed, executed, imported or installed, and nothing is written anywhere) and\ndescribe what a snapshot of it would hold: counts, what was excluded and why, limit violations and a summary of the project.\nReturns a single-use token; accepting needs it.",
+        "operationId": "previewImport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server was started read-only (writes_disabled)."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is larger than 16 KiB."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is not application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too many operations are running (too_many_jobs, planner_busy)."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Preview Import",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}": {
+      "get": {
+        "description": "One project and its tasks (executions), oldest first, each read from its own run.",
+        "operationId": "getProject",
+        "parameters": [
+          {
+            "description": "The project id (letters and digits).",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project id (letters and digits).",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Get Project",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversation": {
+      "get": {
+        "description": "The project's conversation, read from what was really recorded: each of its tasks' agent messages and orchestration events, and what the person and the\nManager said to the project. Rooms are filters, not stores. Only this project's own tasks are read. Nothing is generated.",
+        "operationId": "getProjectConversation",
+        "parameters": [
+          {
+            "description": "The project id (letters and digits).",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project id (letters and digits).",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The room to read; #general holds everything.",
+            "in": "query",
+            "name": "room",
+            "required": false,
+            "schema": {
+              "default": "general",
+              "description": "The room to read; #general holds everything.",
+              "enum": [
+                "general",
+                "planning",
+                "development",
+                "review",
+                "testing",
+                "system"
+              ],
+              "title": "Room",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The `key` of the last item seen; only newer items are returned.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `key` of the last item seen; only newer items are returned.",
+              "title": "After"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 300,
+              "maximum": 1500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Include the runs' orchestration events.",
+            "in": "query",
+            "name": "events",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "Include the runs' orchestration events.",
+              "title": "Events",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only this task's (execution's) entries.",
+            "in": "query",
+            "name": "run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this task's (execution's) entries.",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Get Conversation",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/messages": {
+      "post": {
+        "description": "Say something to the project. It is recorded, then handed to the Manager: a status question is answered from the project's stored tasks; anything else is\nplanned as a new task of this project through the same flow as POST /runs (stopping at Checkpoint A). The Manager's reply, started or refused, is recorded\nwith it. No agent reply is ever written here: agents speak only when their task runs.",
+        "operationId": "postProjectMessage",
+        "parameters": [
+          {
+            "description": "The project id (letters and digits).",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project id (letters and digits).",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostMessageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostMessageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server was started read-only (writes_disabled)."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is larger than 16 KiB."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is not application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too many operations are running (too_many_jobs, planner_busy)."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Post Project Message",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/snapshots": {
+      "get": {
+        "description": "The project's accepted snapshots, newest first. A snapshot whose manifest is damaged is skipped here and reports 422 on its own page.",
+        "operationId": "listSnapshots",
+        "parameters": [
+          {
+            "description": "The project id (letters and digits).",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project id (letters and digits).",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "List Snapshots",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/snapshots/{snapshot_id}": {
+      "get": {
+        "description": "One accepted snapshot: its summary, counts, exclusions, included-file manifest (path, size, SHA-256) and an integrity check that\nre-hashes every stored file against the manifest.",
+        "operationId": "getSnapshot",
+        "parameters": [
+          {
+            "description": "The project id (letters and digits).",
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "description": "The project id (letters and digits).",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Project Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "snapshot_id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9]+$",
+              "title": "Snapshot Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Get Snapshot",
+        "tags": [
+          "projects"
+        ]
+      }
+    },
     "/api/v1/runs": {
       "post": {
         "description": "Start planning a requirement in the background and return at once (202) with the job to poll. The run id is\nincluded as soon as the Manager has saved the run (before the planner finishes); if that takes longer than a couple of\nseconds it is null here and appears on `GET /jobs/{job_id}`. Nothing is approved or written to a project: the run\nstops at Checkpoint A.",
@@ -4576,6 +9351,123 @@
         ]
       }
     },
+    "/api/v1/runs/{run_id}/cancel": {
+      "post": {
+        "description": "Stop the operation that is running on this run (planning, or the agents after approval). A model call in flight is cut off at the connection, no retry or correction\nstarts after it, and no edit is applied, tested or promoted. 409 `not_running` when nothing is running; a run waiting for approval is rejected with /reject instead.",
+        "operationId": "cancelRun",
+        "parameters": [
+          {
+            "description": "The run id (letters and digits).",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "The run id (letters and digits).",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server was started read-only (writes_disabled)."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is larger than 16 KiB."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is not application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too many operations are running (too_many_jobs, planner_busy)."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Cancel Run Endpoint",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/api/v1/runs/{run_id}/checkpoint": {
       "get": {
         "description": "Checkpoint A as it would be shown. A preview only: it never approves, rejects, resumes or changes a run.",
@@ -4669,6 +9561,337 @@
         "summary": "Get Checkpoint",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/v1/runs/{run_id}/engineering": {
+      "get": {
+        "description": "The engineering run's plan (before approval), then its diff, test results, review and promotion state, all from its saved record.",
+        "operationId": "getEngineering",
+        "parameters": [
+          {
+            "description": "The run id (letters and digits).",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "The run id (letters and digits).",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineeringView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Get Engineering",
+        "tags": [
+          "engineering"
+        ]
+      }
+    },
+    "/api/v1/runs/{run_id}/engineering/promotion": {
+      "post": {
+        "description": "Approve or reject promoting the run's reviewed changes into the project workspace. Approval is refused unless the evidence allows it.",
+        "operationId": "decideEngineeringPromotion",
+        "parameters": [
+          {
+            "description": "The run id (letters and digits).",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "The run id (letters and digits).",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromotionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineeringView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server was started read-only (writes_disabled)."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is larger than 16 KiB."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is not application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too many operations are running (too_many_jobs, planner_busy)."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Decide Promotion",
+        "tags": [
+          "engineering"
+        ]
+      }
+    },
+    "/api/v1/runs/{run_id}/engineering/rollback": {
+      "post": {
+        "description": "Restore the project workspace files the promotion replaced. Refused if any of them changed again since.",
+        "operationId": "rollbackEngineeringPromotion",
+        "parameters": [
+          {
+            "description": "The run id (letters and digits).",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "The run id (letters and digits).",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineeringView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server was started read-only (writes_disabled)."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is larger than 16 KiB."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is not application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too many operations are running (too_many_jobs, planner_busy)."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Rollback Promotion",
+        "tags": [
+          "engineering"
         ]
       }
     },
@@ -5039,6 +10262,83 @@
         ]
       }
     },
+    "/api/v1/runs/{run_id}/snapshot-context": {
+      "get": {
+        "description": "What AETHER used for an existing-project request: the accepted snapshot this run is pinned to (run, project and snapshot ids), the files of it\nmost relevant to the request and, for a request to explain the project, the answer, every statement labelled observed or inferred with the file\nthat supports it. Read-only: the snapshot is verified against its manifest and nothing is read from the original folder. 404 when the run is not\ntied to a snapshot.",
+        "operationId": "getRunSnapshotContext",
+        "parameters": [
+          {
+            "description": "The run id (letters and digits).",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "The run id (letters and digits).",
+              "maxLength": 64,
+              "minLength": 1,
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotContext"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Get Run Snapshot Context",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
     "/api/v1/runs/{run_id}/trace": {
       "get": {
         "description": "The run's communication trace: each task the Manager assigned (why, with what, how it ended, what was raised, what caused\nit) and the decisions that are not tied to a task. Read from the run's own messages and events; reading it changes nothing.\nA run saved before messages were recorded gives an empty trace.",
@@ -5113,6 +10413,178 @@
         "summary": "Get Run Trace",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/v1/settings/verification": {
+      "get": {
+        "description": "The effective verification mode and where it comes from. Reading changes nothing and starts nothing.",
+        "operationId": "getVerificationSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Get Verification",
+        "tags": [
+          "settings"
+        ]
+      },
+      "put": {
+        "description": "Save the verification mode. Refused (409) while AETHER_VERIFICATION is set: the environment wins. A run already in\nprogress keeps the mode it started with.",
+        "operationId": "setVerification",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerificationUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Host or Origin not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not found."
+          },
+          "405": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The server was started read-only (writes_disabled)."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is larger than 16 KiB."
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The request body is not application/json."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request, or a saved record that cannot be read."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too many operations are running (too_many_jobs, planner_busy)."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The data could not be read from disk."
+          }
+        },
+        "summary": "Put Verification",
+        "tags": [
+          "settings"
         ]
       }
     }

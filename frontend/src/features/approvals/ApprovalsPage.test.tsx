@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { apiError, checkpoint, config, entry, health, history, job, mockApi, renderApp, run, type Routes_ } from '../../test/utils'
@@ -16,6 +16,36 @@ const base = (over: Routes_ = {}): Routes_ => ({
   'GET /api/v1/runs/r1/checkpoint': { body: checkpoint() },
   'GET /api/v1/jobs/j2': { body: job({ job_id: 'j2', kind: 'approve', state: 'succeeded', result: { run_status: 'completed', ok: true, ai_generated: false, fallback_reason: null, files_count: 4, warnings: [] } }) },
   ...over,
+})
+
+const verificationBody = (value: 'off' | 'review') => ({
+  value, source: value === 'off' ? 'default' : 'saved', pinned: false, environment_value: null, saved_value: value === 'off' ? null : value, problem: null, writable: true,
+  choices: [], sandbox: { engine: 'off', image: null, usable: false, reason: 'No sandbox.' },
+})
+
+describe('Correction-loop demonstration', () => {
+  it('is offered only when verification is on, and is sent as a named, labelled option', async () => {
+    const mock = mockApi(base({ 'GET /api/v1/settings/verification': { body: verificationBody('review') }, 'POST /api/v1/runs/r1/approve': accepted() }))
+    renderApp('/approvals/r1')
+    const box = await screen.findByRole('checkbox', { name: /Demonstrate the correction loop/ })
+    await waitFor(() => expect(box).toBeEnabled())
+    expect(screen.getByText(/The run is marked as a demonstration/)).toBeInTheDocument()
+    await userEvent.click(box)
+    await userEvent.click(screen.getByRole('button', { name: /Approve and generate files/ }))
+    await waitFor(() => expect(mock.count('POST', '/api/v1/runs/r1/approve')).toBe(1))
+    expect(mock.lastBody('POST', '/api/v1/runs/r1/approve')).toEqual({ note: '', demonstration: 'correction_loop' })
+  })
+
+  it('is disabled with the reason while verification is off, and never sent', async () => {
+    const mock = mockApi(base({ 'GET /api/v1/settings/verification': { body: verificationBody('off') }, 'POST /api/v1/runs/r1/approve': accepted() }))
+    renderApp('/approvals/r1')
+    const box = await screen.findByRole('checkbox', { name: /Demonstrate the correction loop/ })
+    expect(box).toBeDisabled()
+    expect(screen.getByText(/Turn it on in Settings/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Approve and generate files/ }))
+    await waitFor(() => expect(mock.count('POST', '/api/v1/runs/r1/approve')).toBe(1))
+    expect(mock.lastBody('POST', '/api/v1/runs/r1/approve')).toEqual({ note: '' })
+  })
 })
 
 describe('Approvals page', () => {

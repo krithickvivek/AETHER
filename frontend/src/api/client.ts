@@ -1,6 +1,6 @@
 import type {
-  AgentsDirectory, RunTrace, ApproveAccepted, ApproveBody, Checkpoint, Config, CreateRunBody, FileContent, FileList, Health, HistoryList, Job,
-  Models, OllamaStatus, RejectBody, Run, RunAccepted,
+  AgentsDirectory, RunTrace, ApproveAccepted, ApproveBody, CancelAccepted, Checkpoint, Config, CreateRunBody, FileContent, FileList, Health, HistoryList, Job,
+  Models, OllamaStatus, SnapshotContext, Conversation, PostMessageBody, PostMessageResult, Engineering, PromotionBody, RollbackBody, RoomName, ProjectDetail, ProjectList, ImportBody, ImportPreview, ImportPreviewBody, ImportResult, SnapshotDetail, SnapshotList, RejectBody, Run, RunAccepted, VerificationMode, VerificationSettings,
 } from './types'
 
 /** Every request to the AETHER API goes through this file. Paths are relative: the Vite server proxies /api to the API. */
@@ -27,7 +27,7 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
   body?: unknown
   signal?: AbortSignal
   timeoutMs?: number
@@ -82,6 +82,21 @@ const enc = encodeURIComponent
 export const api = {
   health: (signal?: AbortSignal) => request<Health>('/health', { signal }),
   agents: (run?: string | null, signal?: AbortSignal) => request<AgentsDirectory>(run ? `/agents?run=${enc(run)}` : '/agents', { signal, timeoutMs: 45_000 }),
+  projects: (signal?: AbortSignal) => request<ProjectList>('/projects', { signal }),
+  project: (id: string, signal?: AbortSignal) => request<ProjectDetail>(`/projects/${encodeURIComponent(id)}`, { signal }),
+  previewImport: (body: ImportPreviewBody) => request<ImportPreview>('/projects/import/preview', { method: 'POST', body, timeoutMs: 120_000 }),
+  importProject: (body: ImportBody) => request<ImportResult>('/projects/import', { method: 'POST', body, timeoutMs: 120_000 }),
+  conversation: (projectId: string, room: RoomName, events: boolean, signal?: AbortSignal) =>
+    request<Conversation>(`/projects/${enc(projectId)}/conversation?room=${room}&events=${events}&limit=1500`, { signal, timeoutMs: 30_000 }),
+  engineering: (runId: string, signal?: AbortSignal) => request<Engineering>(`/runs/${enc(runId)}/engineering`, { signal, timeoutMs: 30_000 }),
+  decidePromotion: (runId: string, body: PromotionBody) => request<Engineering>(`/runs/${enc(runId)}/engineering/promotion`, { method: 'POST', body, timeoutMs: 30_000 }),
+  rollbackPromotion: (runId: string, body: RollbackBody) => request<Engineering>(`/runs/${enc(runId)}/engineering/rollback`, { method: 'POST', body, timeoutMs: 30_000 }),
+  postMessage: (projectId: string, body: PostMessageBody) => request<PostMessageResult>(`/projects/${enc(projectId)}/messages`, { method: 'POST', body, timeoutMs: 30_000 }),
+  snapshots: (projectId: string, signal?: AbortSignal) => request<SnapshotList>(`/projects/${enc(projectId)}/snapshots`, { signal }),
+  snapshot: (projectId: string, snapshotId: string, signal?: AbortSignal) =>
+    request<SnapshotDetail>(`/projects/${enc(projectId)}/snapshots/${enc(snapshotId)}`, { signal, timeoutMs: 60_000 }),
+  verification: (signal?: AbortSignal) => request<VerificationSettings>('/settings/verification', { signal }),
+  setVerification: (value: VerificationMode) => request<VerificationSettings>('/settings/verification', { method: 'PUT', body: { value } }),
   config: (signal?: AbortSignal) => request<Config>('/config', { signal }),
   models: (signal?: AbortSignal) => request<Models>('/models', { signal, timeoutMs: 15_000 }),
   ollamaStatus: (signal?: AbortSignal) => request<OllamaStatus>('/planners/ollama/status', { signal, timeoutMs: 15_000 }),
@@ -90,6 +105,7 @@ export const api = {
   clearHistory: () => request<void>('/history', { method: 'DELETE' }),
   run: (runId: string, signal?: AbortSignal) => request<Run>(`/runs/${enc(runId)}`, { signal }),
   trace: (runId: string, signal?: AbortSignal) => request<RunTrace>(`/runs/${enc(runId)}/trace`, { signal }),
+  snapshotContext: (runId: string, signal?: AbortSignal) => request<SnapshotContext>(`/runs/${enc(runId)}/snapshot-context`, { signal, timeoutMs: 60_000 }),
   checkpoint: (runId: string, override?: string | null, signal?: AbortSignal) =>
     request<Checkpoint>(`/runs/${enc(runId)}/checkpoint${override ? `?override=${enc(override)}` : ''}`, { signal }),
   files: (runId: string, signal?: AbortSignal) => request<FileList>(`/runs/${enc(runId)}/files`, { signal }),
@@ -100,5 +116,6 @@ export const api = {
   createRun: (body: CreateRunBody) => request<RunAccepted>('/runs', { method: 'POST', body }),
   approve: (runId: string, body: ApproveBody) =>
     request<ApproveAccepted>(`/runs/${enc(runId)}/approve`, { method: 'POST', body }),
+  cancelRun: (runId: string) => request<CancelAccepted>(`/runs/${enc(runId)}/cancel`, { method: 'POST' }),
   reject: (runId: string, body: RejectBody) => request<Run>(`/runs/${enc(runId)}/reject`, { method: 'POST', body }),
 }

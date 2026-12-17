@@ -176,6 +176,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Projects
+         * @description Projects, most recently used first, and how many saved runs belong to none (runs made before projects existed).
+         */
+        get: operations["listProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Project
+         * @description Accept a previewed folder: copy its included files (byte for byte, read only, hashed) into a snapshot, summarise the snapshot, and
+         *     record it on a new project (or the named imported project). Refused if the folder changed since the preview, violates a limit, or is not
+         *     a project. The original folder is never modified.
+         */
+        post: operations["importProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/import/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Import
+         * @description Read a local folder (read only: nothing in it is changed, executed, imported or installed, and nothing is written anywhere) and
+         *     describe what a snapshot of it would hold: counts, what was excluded and why, limit violations and a summary of the project.
+         *     Returns a single-use token; accepting needs it.
+         */
+        post: operations["previewImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project
+         * @description One project and its tasks (executions), oldest first, each read from its own run.
+         */
+        get: operations["getProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/conversation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Conversation
+         * @description The project's conversation, read from what was really recorded: each of its tasks' agent messages and orchestration events, and what the person and the
+         *     Manager said to the project. Rooms are filters, not stores. Only this project's own tasks are read. Nothing is generated.
+         */
+        get: operations["getProjectConversation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Project Message
+         * @description Say something to the project. It is recorded, then handed to the Manager: a status question is answered from the project's stored tasks; anything else is
+         *     planned as a new task of this project through the same flow as POST /runs (stopping at Checkpoint A). The Manager's reply, started or refused, is recorded
+         *     with it. No agent reply is ever written here: agents speak only when their task runs.
+         */
+        post: operations["postProjectMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Snapshots
+         * @description The project's accepted snapshots, newest first. A snapshot whose manifest is damaged is skipped here and reports 422 on its own page.
+         */
+        get: operations["listSnapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/snapshots/{snapshot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Snapshot
+         * @description One accepted snapshot: its summary, counts, exclusions, included-file manifest (path, size, SHA-256) and an integrity check that
+         *     re-hashes every stored file against the manifest.
+         */
+        get: operations["getSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -243,6 +411,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Run Endpoint
+         * @description Stop the operation that is running on this run (planning, or the agents after approval). A model call in flight is cut off at the connection, no retry or correction
+         *     starts after it, and no edit is applied, tested or promoted. 409 `not_running` when nothing is running; a run waiting for approval is rejected with /reject instead.
+         */
+        post: operations["cancelRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/checkpoint": {
         parameters: {
             query?: never;
@@ -257,6 +446,66 @@ export interface paths {
         get: operations["getCheckpointPreview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/engineering": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Engineering
+         * @description The engineering run's plan (before approval), then its diff, test results, review and promotion state, all from its saved record.
+         */
+        get: operations["getEngineering"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/engineering/promotion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Promotion
+         * @description Approve or reject promoting the run's reviewed changes into the project workspace. Approval is refused unless the evidence allows it.
+         */
+        post: operations["decideEngineeringPromotion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/engineering/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rollback Promotion
+         * @description Restore the project workspace files the promotion replaced. Refused if any of them changed again since.
+         */
+        post: operations["rollbackEngineeringPromotion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -345,6 +594,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/snapshot-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Run Snapshot Context
+         * @description What AETHER used for an existing-project request: the accepted snapshot this run is pinned to (run, project and snapshot ids), the files of it
+         *     most relevant to the request and, for a request to explain the project, the answer, every statement labelled observed or inferred with the file
+         *     that supports it. Read-only: the snapshot is verified against its manifest and nothing is read from the original folder. 404 when the run is not
+         *     tied to a snapshot.
+         */
+        get: operations["getRunSnapshotContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/trace": {
         parameters: {
             query?: never;
@@ -360,6 +632,31 @@ export interface paths {
          */
         get: operations["getRunTrace"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Verification
+         * @description The effective verification mode and where it comes from. Reading changes nothing and starts nothing.
+         */
+        get: operations["getVerificationSettings"];
+        /**
+         * Put Verification
+         * @description Save the verification mode. Refused (409) while AETHER_VERIFICATION is set: the environment wins. A run already in
+         *     progress keeps the mode it started with.
+         */
+        put: operations["setVerification"];
         post?: never;
         delete?: never;
         options?: never;
@@ -484,6 +781,70 @@ export interface components {
             /** Verification */
             verification: string;
         };
+        /**
+         * AnalysisView
+         * @description The task understanding stored with a run (null for a run made before Mission 2.6).
+         */
+        AnalysisView: {
+            /**
+             * Artifacts
+             * @default []
+             */
+            artifacts: string[];
+            /**
+             * Assumptions
+             * @default []
+             */
+            assumptions: string[];
+            capability: components["schemas"]["CapabilityView"];
+            /** Confidence */
+            confidence: number;
+            /**
+             * Evidence
+             * @default []
+             */
+            evidence: string[];
+            /**
+             * Features
+             * @default []
+             */
+            features: string[];
+            follow_up: components["schemas"]["FollowUpView"];
+            /** Intent */
+            intent: string;
+            /**
+             * Languages
+             * @default []
+             */
+            languages: string[];
+            /** Model Opinion */
+            model_opinion?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Open Questions
+             * @default []
+             */
+            open_questions: components["schemas"]["OpenQuestionView"][];
+            /** Refusal */
+            refusal?: string | null;
+            /**
+             * Requirements
+             * @default []
+             */
+            requirements: string[];
+            snapshot?: components["schemas"]["RunSnapshotRef"] | null;
+            /**
+             * Source
+             * @default rules
+             */
+            source: string;
+            /**
+             * Target
+             * @default unspecified
+             */
+            target: string;
+        };
         /** ApprovalView */
         ApprovalView: {
             /** Checkpoint */
@@ -524,6 +885,8 @@ export interface components {
              * @constant
              */
             checkpoint: "A";
+            /** Demonstration */
+            demonstration?: "correction_loop" | null;
             /**
              * Note
              * @default
@@ -614,6 +977,55 @@ export interface components {
             requirement: string;
         };
         /**
+         * CancelAccepted
+         * @description 202 of POST /runs/{run_id}/cancel: the stop was requested. It takes effect at the next safe point; the run's status shows `cancelled` when it has.
+         */
+        CancelAccepted: {
+            /** Effect */
+            effect: string;
+            /**
+             * Requested
+             * @default true
+             */
+            requested: boolean;
+            /** Run Id */
+            run_id: string;
+        };
+        /** CapabilityView */
+        CapabilityView: {
+            /** Analysis Kind */
+            analysis_kind?: ("explain" | "review") | null;
+            /**
+             * Answerable
+             * @default false
+             */
+            answerable: boolean;
+            /**
+             * Caveats
+             * @default []
+             */
+            caveats: string[];
+            /** Executable */
+            executable: boolean;
+            /**
+             * Limitation
+             * @default
+             */
+            limitation: string;
+            /**
+             * Next Steps
+             * @default []
+             */
+            next_steps: string[];
+            /** Route */
+            route?: string | null;
+            /**
+             * Routes
+             * @default []
+             */
+            routes: components["schemas"]["RouteView"][];
+        };
+        /**
          * CheckpointPreview
          * @description A preview only: reading it never approves, rejects, resumes or changes a run.
          */
@@ -640,6 +1052,280 @@ export interface components {
             /** Uncovered Steps */
             uncovered_steps: number[];
         };
+        /**
+         * CodeAnalysisView
+         * @description What the contents of the snapshot's source and configuration files show (static reading only: nothing was run, installed or imported).
+         */
+        CodeAnalysisView: {
+            /** Bounded */
+            bounded: boolean;
+            /** Components */
+            components: components["schemas"]["CodeComponent"][];
+            /** Config Files */
+            config_files: components["schemas"]["CodeConfigItem"][];
+            /** Entry Points */
+            entry_points: components["schemas"]["CodeEntryPoint"][];
+            /** Env Vars */
+            env_vars: components["schemas"]["CodeEnvVar"][];
+            /** Files Inspected */
+            files_inspected: number;
+            /** Findings */
+            findings: components["schemas"]["CodeFinding"][];
+            /** Frameworks */
+            frameworks: components["schemas"]["CodeFramework"][];
+            /** Functionality */
+            functionality: components["schemas"]["CodeFunctionality"][];
+            /** Languages Inspected */
+            languages_inspected: {
+                [key: string]: number;
+            };
+            /** Modules */
+            modules: components["schemas"]["CodeModule"][];
+            /** Not Inspected */
+            not_inspected: components["schemas"]["CodeNotInspected"][];
+            /** Patterns */
+            patterns: components["schemas"]["CodePattern"][];
+            /** Relationships */
+            relationships: components["schemas"]["CodeRelationship"][];
+            /** Routes */
+            routes: components["schemas"]["CodeRoute"][];
+            /** Skipped By Time Budget */
+            skipped_by_time_budget: number;
+            /** Source Files */
+            source_files: number;
+            /** Uncertainty */
+            uncertainty: string[];
+            /** Unreadable */
+            unreadable: components["schemas"]["CodeUnreadable"][];
+            /** Version */
+            version: number;
+        };
+        /** CodeComponent */
+        CodeComponent: {
+            /** Depends On */
+            depends_on: string[];
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Files */
+            files: number;
+            /** Lines */
+            lines: number;
+            /** Name */
+            name: string;
+            /**
+             * Responsibility
+             * @default
+             */
+            responsibility: string;
+            /**
+             * Responsibility Basis
+             * @default
+             */
+            responsibility_basis: string;
+            /** Used By */
+            used_by: string[];
+        };
+        /** CodeConfigItem */
+        CodeConfigItem: {
+            /** Kind */
+            kind: string;
+            /** Line */
+            line: number;
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+        };
+        /** CodeEntryPoint */
+        CodeEntryPoint: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "observed" | "inferred";
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Kind */
+            kind: string;
+            /** Path */
+            path: string;
+        };
+        /** CodeEnvVar */
+        CodeEnvVar: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "observed" | "inferred";
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Has Default */
+            has_default: boolean;
+            /** Name */
+            name: string;
+        };
+        /** CodeFinding */
+        CodeFinding: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "observed" | "inferred";
+            /** Category */
+            category: string;
+            /** Confidence */
+            confidence?: ("low" | "medium" | "high") | null;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Statement */
+            statement: string;
+        };
+        /** CodeFramework */
+        CodeFramework: {
+            /** Basis */
+            basis: string;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Files */
+            files: number;
+            /** Name */
+            name: string;
+        };
+        /** CodeFunctionality */
+        CodeFunctionality: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "observed" | "inferred";
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Statement */
+            statement: string;
+        };
+        /** CodeModule */
+        CodeModule: {
+            /** Classes */
+            classes: components["schemas"]["CodeSymbol"][];
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Functions */
+            functions: components["schemas"]["CodeSymbol"][];
+            /** Imported By */
+            imported_by: string[];
+            /** Imports */
+            imports: string[];
+            /** Language */
+            language: string;
+            /** Lines */
+            lines: number;
+            /** Path */
+            path: string;
+            /** Role */
+            role: string;
+            /**
+             * Role Basis
+             * @enum {string}
+             */
+            role_basis: "observed" | "inferred";
+            /**
+             * Summary
+             * @default
+             */
+            summary: string;
+            /**
+             * Summary Basis
+             * @default
+             */
+            summary_basis: string;
+        };
+        /** CodeNotInspected */
+        CodeNotInspected: {
+            /** Examples */
+            examples: string[];
+            /** Files */
+            files: number;
+            /** Language */
+            language: string;
+        };
+        /** CodePattern */
+        CodePattern: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "observed" | "inferred";
+            /** Confidence */
+            confidence?: ("low" | "medium" | "high") | null;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Name */
+            name: string;
+            /** Reasoning */
+            reasoning: string;
+        };
+        /** CodeRelationship */
+        CodeRelationship: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "observed" | "inferred";
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Example Target */
+            example_target: string;
+            /** From */
+            from: string;
+            /** Imports */
+            imports: number;
+            /** To */
+            to: string;
+        };
+        /** CodeRoute */
+        CodeRoute: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "observed" | "inferred";
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Framework */
+            framework?: string | null;
+            /**
+             * Handler
+             * @default
+             */
+            handler: string;
+            /** Method */
+            method: string;
+            /** Path */
+            path: string;
+        };
+        /** CodeSymbol */
+        CodeSymbol: {
+            /** Kind */
+            kind?: string | null;
+            /** Line */
+            line: number;
+            /** Name */
+            name: string;
+        };
+        /** CodeUnreadable */
+        CodeUnreadable: {
+            /** Path */
+            path: string;
+            /** Reason */
+            reason: string;
+        };
+        /** ConfigFileFinding */
+        ConfigFileFinding: {
+            /** Kind */
+            kind: string;
+            /** Path */
+            path: string;
+        };
         /** ConfigResponse */
         ConfigResponse: {
             /** Default Planner */
@@ -664,6 +1350,112 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** ContextAnswer */
+        ContextAnswer: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "project" | "component" | "review";
+            /** Sections */
+            sections: components["schemas"]["ContextSection"][];
+            /** Title */
+            title: string;
+        };
+        /** ContextItem */
+        ContextItem: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "observed" | "inferred";
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Label */
+            label?: ("confirmed observation" | "potential issue" | "not analysed") | null;
+            /** Text */
+            text: string;
+        };
+        /** ContextSection */
+        ContextSection: {
+            /** Heading */
+            heading: string;
+            /** Items */
+            items: components["schemas"]["ContextItem"][];
+        };
+        /**
+         * ConversationItem
+         * @description One entry of a project's conversation: a stored agent message, a stored orchestration event, or what the person or the Manager said to the project.
+         */
+        ConversationItem: {
+            /** Detail */
+            detail: string;
+            /** Direct */
+            direct: boolean;
+            /** Event Index */
+            event_index: number | null;
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: string;
+            /** Message Id */
+            message_id: number | null;
+            /** Parent */
+            parent: number | null;
+            /** Project Id */
+            project_id: string;
+            /** Recipient */
+            recipient: string;
+            /**
+             * Room
+             * @enum {string}
+             */
+            room: "general" | "planning" | "development" | "review" | "testing" | "system";
+            /** Run Id */
+            run_id: string | null;
+            /** Sender */
+            sender: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "agent" | "event" | "project";
+            /** Status */
+            status: string;
+            /** Summary */
+            summary: string;
+            /** Task Id */
+            task_id: string;
+            /** Task Sequence */
+            task_sequence: number | null;
+            /** Time */
+            time: string;
+        };
+        /** ConversationResponse */
+        ConversationResponse: {
+            /** Items */
+            items: components["schemas"]["ConversationItem"][];
+            /** Next After */
+            next_after: string | null;
+            /** Project Id */
+            project_id: string;
+            /**
+             * Room
+             * @enum {string}
+             */
+            room: "general" | "planning" | "development" | "review" | "testing" | "system";
+            /** Rooms */
+            rooms: {
+                [key: string]: number;
+            };
+            /** Total */
+            total: number;
+            /**
+             * Unreadable Tasks
+             * @default []
+             */
+            unreadable_tasks: string[];
+        };
         /**
          * CreateRunRequest
          * @description Start planning a requirement. Unknown fields are refused. The requirement is trimmed before it is checked.
@@ -675,10 +1467,253 @@ export interface components {
              * @enum {string}
              */
             build_method: "template" | "generated";
+            /**
+             * New Project
+             * @default false
+             */
+            new_project: boolean;
             /** Planner */
             planner?: ("rule" | "ollama") | null;
+            /** Project Id */
+            project_id?: string | null;
             /** Requirement */
             requirement: string;
+        };
+        /** EngineeringAttempt */
+        EngineeringAttempt: {
+            /**
+             * Excerpt
+             * @default
+             */
+            excerpt: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "accepted" | "rejected" | "malformed" | "truncated" | "model_error" | "deadline" | "cancelled";
+            /** Problems */
+            problems: string[];
+            /** Round */
+            round: number;
+            /** Stage */
+            stage: string;
+        };
+        /** EngineeringChange */
+        EngineeringChange: {
+            /** After Sha256 */
+            after_sha256?: string | null;
+            /** Before Sha256 */
+            before_sha256?: string | null;
+            /** Edits */
+            edits: components["schemas"]["EngineeringEdit"][];
+            /**
+             * Kind
+             * @default modify
+             * @enum {string}
+             */
+            kind: "modify" | "created";
+            /** Path */
+            path: string;
+            /**
+             * Reverted
+             * @default false
+             */
+            reverted: boolean;
+        };
+        /** EngineeringContextFile */
+        EngineeringContextFile: {
+            /** Path */
+            path: string;
+            /** Reasons */
+            reasons: string[];
+            /** Role */
+            role: string;
+        };
+        /** EngineeringEdit */
+        EngineeringEdit: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Line */
+            line: number;
+            /** Rule */
+            rule: string;
+        };
+        /** EngineeringFinding */
+        EngineeringFinding: {
+            /** Line */
+            line: number | null;
+            /** Message */
+            message: string;
+            /** Path */
+            path: string;
+            /** Recommendation */
+            recommendation: string;
+            /** Rule */
+            rule: string;
+            /** Severity */
+            severity: string;
+        };
+        /** EngineeringPromotion */
+        EngineeringPromotion: {
+            /**
+             * Acknowledged Unverified
+             * @default false
+             */
+            acknowledged_unverified: boolean;
+            /** Allowed */
+            allowed: boolean;
+            /** At */
+            at?: string | null;
+            /** Blocked Reason */
+            blocked_reason: string | null;
+            /**
+             * Files
+             * @default []
+             */
+            files: string[];
+            /** Needs Acknowledgement */
+            needs_acknowledgement: boolean;
+            /** Note */
+            note?: string | null;
+            /**
+             * Recoverable
+             * @default false
+             */
+            recoverable: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_requested" | "approved" | "rejected" | "rolled_back";
+        };
+        /** EngineeringReviewState */
+        EngineeringReviewState: {
+            /** Blocking */
+            blocking: number;
+            /** Findings */
+            findings: components["schemas"]["EngineeringFinding"][];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_run" | "passed" | "changes_requested";
+        };
+        /** EngineeringSkipped */
+        EngineeringSkipped: {
+            /** Line */
+            line: number;
+            /** Path */
+            path: string;
+            /** Reason */
+            reason: string;
+            /** Rule */
+            rule: string;
+        };
+        /** EngineeringTestState */
+        EngineeringTestState: {
+            /** Executed */
+            executed: boolean;
+            /** Fixed */
+            fixed: string[];
+            /** Isolation */
+            isolation: string | null;
+            /** Output Tail */
+            output_tail: string;
+            /** Preexisting */
+            preexisting: string[];
+            /** Reason */
+            reason: string;
+            /** Regressions */
+            regressions: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "not_run" | "passed" | "failed" | "inconclusive";
+            /** Status */
+            status: string;
+        };
+        /**
+         * EngineeringView
+         * @description What an engineering run did, from its record: the plan before approval, then the diff, tests, review and promotion. Nothing is estimated.
+         */
+        EngineeringView: {
+            /**
+             * Attempts
+             * @default []
+             */
+            attempts: components["schemas"]["EngineeringAttempt"][];
+            /** Changes */
+            changes: components["schemas"]["EngineeringChange"][];
+            /**
+             * Context Files
+             * @default []
+             */
+            context_files: components["schemas"]["EngineeringContextFile"][];
+            /** Corrections */
+            corrections: string[];
+            /** Diff */
+            diff: string;
+            /**
+             * Implementation
+             * @enum {string}
+             */
+            implementation: "not_started" | "complete" | "no_changes" | "reverted" | "refused" | "cancelled";
+            /** Model */
+            model?: string | null;
+            /**
+             * Model Note
+             * @default
+             */
+            model_note: string;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "planned" | "changed" | "reviewed" | "tested" | "promoted" | "rejected" | "rolled_back" | "no_changes" | "refused" | "cancelled" | "failed";
+            /** Plan Only */
+            plan_only: boolean;
+            /** Project Id */
+            project_id: string;
+            promotion: components["schemas"]["EngineeringPromotion"];
+            /** Recipes */
+            recipes: string[];
+            /** Requirement */
+            requirement: string;
+            review: components["schemas"]["EngineeringReviewState"];
+            /** Run Id */
+            run_id: string;
+            /** Skipped */
+            skipped: components["schemas"]["EngineeringSkipped"][];
+            /** Snapshot Id */
+            snapshot_id: string;
+            /**
+             * Source
+             * @default recipes
+             * @enum {string}
+             */
+            source: "recipes" | "model";
+            /** Statements */
+            statements: string[];
+            tests: components["schemas"]["EngineeringTestState"];
+            /** Unresolved */
+            unresolved: string[];
+        };
+        /** EntryPointFinding */
+        EntryPointFinding: {
+            /** Evidence */
+            evidence: string;
+            /** Kind */
+            kind: string;
+            /** Path */
+            path: string;
         };
         /** ErrorBody */
         ErrorBody: {
@@ -710,12 +1745,38 @@ export interface components {
             /** Time */
             time: string;
         };
+        /**
+         * EvidenceRef
+         * @description A file in the accepted snapshot (and, where known, the line) that supports a statement.
+         */
+        EvidenceRef: {
+            /** Line */
+            line?: number | null;
+            /** Path */
+            path: string;
+        };
         /** ExampleRequirement */
         ExampleRequirement: {
             /** Label */
             label: string;
             /** Text */
             text: string;
+        };
+        /** ExcludedItem */
+        ExcludedItem: {
+            /**
+             * Is Dir
+             * @default false
+             */
+            is_dir: boolean;
+            /** Label */
+            label: string;
+            /** Path */
+            path: string;
+            /** Reason */
+            reason: string;
+            /** Size */
+            size?: number | null;
         };
         /** FeatureRef */
         FeatureRef: {
@@ -781,6 +1842,32 @@ export interface components {
             supported: components["schemas"]["FeatureRef"][];
             /** Unsupported */
             unsupported: components["schemas"]["FeatureRef"][];
+        };
+        /** FollowUpView */
+        FollowUpView: {
+            /** Decision */
+            decision: string;
+            /**
+             * Evidence
+             * @default []
+             */
+            evidence: string[];
+            /** Project Id */
+            project_id?: string | null;
+            /**
+             * Score
+             * @default 0
+             */
+            score: number;
+        };
+        /** FrameworkFinding */
+        FrameworkFinding: {
+            /** Basis */
+            basis?: ("declared" | "observed") | null;
+            /** Evidence */
+            evidence: string;
+            /** Name */
+            name: string;
         };
         /**
          * GenerationChoice
@@ -906,6 +1993,135 @@ export interface components {
             /** Problems */
             problems: string[];
         };
+        /** ImportCounts */
+        ImportCounts: {
+            /** By Reason */
+            by_reason: components["schemas"]["ReasonCount"][];
+            /** Excluded Directories */
+            excluded_directories: number;
+            /** Excluded Files */
+            excluded_files: number;
+            /** Included Bytes */
+            included_bytes: number;
+            /** Included Files */
+            included_files: number;
+            /** Skipped Directories */
+            skipped_directories: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * ImportLimits
+         * @description Optional per-request limits, inside the hard ceilings (10,000 files, 2,048 KB per file, 200 MB in total). Null: the configured default.
+         */
+        ImportLimits: {
+            /** Max File Kb */
+            max_file_kb?: number | null;
+            /** Max Files */
+            max_files?: number | null;
+            /** Max Total Mb */
+            max_total_mb?: number | null;
+        };
+        /** ImportPreview */
+        ImportPreview: {
+            /** Can Accept */
+            can_accept: boolean;
+            counts: components["schemas"]["ImportCounts"];
+            /** Excluded */
+            excluded: components["schemas"]["ExcludedItem"][];
+            /** Excluded Truncated */
+            excluded_truncated: boolean;
+            /** Existing Project Id */
+            existing_project_id?: string | null;
+            /** Folder Label */
+            folder_label: string;
+            /** Git Repository */
+            git_repository: boolean;
+            limits: components["schemas"]["LimitsView"];
+            /** Markers */
+            markers: string[];
+            /** Preview Token */
+            preview_token?: string | null;
+            /** Project Root Ok */
+            project_root_ok: boolean;
+            summary?: components["schemas"]["SnapshotSummaryView"] | null;
+            /** Violations */
+            violations: components["schemas"]["ImportViolation"][];
+            /** Warnings */
+            warnings: string[];
+        };
+        /**
+         * ImportPreviewRequest
+         * @description Read a folder (read only, nothing is written) and describe what a snapshot of it would hold.
+         */
+        ImportPreviewRequest: {
+            limits?: components["schemas"]["ImportLimits"] | null;
+            /**
+             * Path
+             * @description The full path of a folder on this computer, typed or chosen by the user.
+             */
+            path: string;
+        };
+        /**
+         * ImportRequest
+         * @description Accept the previewed folder: make the snapshot. `preview_token` proves the user saw this exact content in a preview.
+         */
+        ImportRequest: {
+            limits?: components["schemas"]["ImportLimits"] | null;
+            /**
+             * Name
+             * @description The project's name; null names it after the folder.
+             */
+            name?: string | null;
+            /** Path */
+            path: string;
+            /** Preview Token */
+            preview_token: string;
+            /**
+             * Project Id
+             * @description Add the snapshot to this existing project instead of creating one.
+             */
+            project_id?: string | null;
+        };
+        /** ImportResult */
+        ImportResult: {
+            counts: components["schemas"]["ImportCounts"];
+            /** Created */
+            created: boolean;
+            /** Project Id */
+            project_id: string;
+            /** Project Name */
+            project_name: string;
+            snapshot: components["schemas"]["SnapshotBrief"];
+            summary: components["schemas"]["SnapshotSummaryView"];
+        };
+        /** ImportViolation */
+        ImportViolation: {
+            /** Code */
+            code: string;
+            /** Found */
+            found: number;
+            /** Limit */
+            limit: number;
+            /** Message */
+            message: string;
+        };
+        /** IntegrityProblem */
+        IntegrityProblem: {
+            /** Path */
+            path: string;
+            /** Problem */
+            problem: string;
+        };
+        /** IntegrityView */
+        IntegrityView: {
+            /** Checked */
+            checked: number;
+            /** Ok */
+            ok: boolean;
+            /** Problems */
+            problems: components["schemas"]["IntegrityProblem"][];
+        };
         /**
          * JobError
          * @description Why a job FAILED or was INTERRUPTED: a code and a fixed message, never an exception text, path or traceback.
@@ -1002,6 +2218,17 @@ export interface components {
              */
             state: "queued" | "running" | "succeeded" | "failed" | "interrupted";
         };
+        /** LanguageShare */
+        LanguageShare: {
+            /** Files */
+            files: number;
+            /** Lines */
+            lines: number;
+            /** Name */
+            name: string;
+            /** Share */
+            share: number;
+        };
         /** LastEvent */
         LastEvent: {
             /** Action */
@@ -1018,6 +2245,20 @@ export interface components {
             /** Requirement Max Chars */
             requirement_max_chars: number;
         };
+        /** LimitsView */
+        LimitsView: {
+            /**
+             * Extra Excluded Dirs
+             * @default []
+             */
+            extra_excluded_dirs: string[];
+            /** Max File Bytes */
+            max_file_bytes: number;
+            /** Max Files */
+            max_files: number;
+            /** Max Total Bytes */
+            max_total_bytes: number;
+        };
         /** Locations */
         Locations: {
             /** History */
@@ -1026,6 +2267,35 @@ export interface components {
             runs: string | null;
             /** Runs Folder Valid */
             runs_folder_valid: boolean;
+        };
+        /** ManifestFileView */
+        ManifestFileView: {
+            /** Language */
+            language?: string | null;
+            /** Lines */
+            lines: number;
+            /** Path */
+            path: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size */
+            size: number;
+        };
+        /** ManifestFinding */
+        ManifestFinding: {
+            /** Count */
+            count: number;
+            /** Ecosystem */
+            ecosystem?: string | null;
+            /** Names */
+            names: string[];
+            /**
+             * Parsed
+             * @default true
+             */
+            parsed: boolean;
+            /** Path */
+            path: string;
         };
         /**
          * MessageView
@@ -1132,6 +2402,18 @@ export interface components {
             /** Ready */
             ready: boolean;
         };
+        /** OpenQuestionView */
+        OpenQuestionView: {
+            /**
+             * Default
+             * @default
+             */
+            default: string;
+            /** Question */
+            question: string;
+            /** Why */
+            why: string;
+        };
         /** OverridePreview */
         OverridePreview: {
             /** Consequences */
@@ -1184,6 +2466,27 @@ export interface components {
             /** Label */
             label: string;
         };
+        /** PostMessageRequest */
+        PostMessageRequest: {
+            /**
+             * Room
+             * @default general
+             * @enum {string}
+             */
+            room: "general" | "planning" | "development" | "review" | "testing" | "system";
+            /**
+             * Text
+             * @description What to say to the project. It goes to the Manager.
+             */
+            text: string;
+        };
+        /** PostMessageResponse */
+        PostMessageResponse: {
+            message: components["schemas"]["ConversationItem"];
+            reply: components["schemas"]["ConversationItem"];
+            /** Run Id */
+            run_id?: string | null;
+        };
         /** ProgressStepView */
         ProgressStepView: {
             /** Detail */
@@ -1192,6 +2495,152 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+        };
+        /** ProjectSummary */
+        ProjectSummary: {
+            /** Created At */
+            created_at: string;
+            /** Current Snapshot Id */
+            current_snapshot_id?: string | null;
+            /** Description */
+            description: string;
+            /** Latest Run Id */
+            latest_run_id: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Name Source
+             * @enum {string}
+             */
+            name_source: "user" | "inferred" | "generic";
+            /** Origin */
+            origin: string;
+            /** Project Id */
+            project_id: string;
+            /**
+             * Snapshot Count
+             * @default 0
+             */
+            snapshot_count: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "archived";
+            /** Task Count */
+            task_count: number;
+            /** Updated At */
+            updated_at: string;
+        };
+        /**
+         * ProjectTaskView
+         * @description One task (execution) of a project. `run_id` is the execution id.
+         */
+        ProjectTaskView: {
+            /** Created At */
+            created_at: string;
+            /** Run Id */
+            run_id: string;
+            /** Sequence */
+            sequence: number | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** ProjectView */
+        ProjectView: {
+            /** Active Run Id */
+            active_run_id?: string | null;
+            /** Created At */
+            created_at: string;
+            /** Current Snapshot Id */
+            current_snapshot_id?: string | null;
+            /** Description */
+            description: string;
+            /** Latest Run Id */
+            latest_run_id: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Name Source
+             * @enum {string}
+             */
+            name_source: "user" | "inferred" | "generic";
+            /** Origin */
+            origin: string;
+            /** Project Id */
+            project_id: string;
+            /**
+             * Snapshot Count
+             * @default 0
+             */
+            snapshot_count: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "archived";
+            /** Task Count */
+            task_count: number;
+            /** Tasks */
+            tasks: components["schemas"]["ProjectTaskView"][];
+            /**
+             * Unreadable Tasks
+             * @default []
+             */
+            unreadable_tasks: string[];
+            /** Updated At */
+            updated_at: string;
+        };
+        /** ProjectsResponse */
+        ProjectsResponse: {
+            /** Projects */
+            projects: components["schemas"]["ProjectSummary"][];
+            /** Ungrouped Runs */
+            ungrouped_runs: number;
+        };
+        /** PromotionRequest */
+        PromotionRequest: {
+            /**
+             * Acknowledge Unverified
+             * @default false
+             */
+            acknowledge_unverified: boolean;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** Purpose */
+        Purpose: {
+            /** Basis */
+            basis?: ("observed" | "inferred") | null;
+            /**
+             * Confidence
+             * @default none
+             * @enum {string}
+             */
+            confidence: "none" | "low" | "medium" | "high";
+            /** Source */
+            source?: string | null;
+            /** Text */
+            text: string;
+        };
+        /** ReasonCount */
+        ReasonCount: {
+            /** Count */
+            count: number;
+            /** Label */
+            label: string;
+            /** Reason */
+            reason: string;
         };
         /** RejectRequest */
         RejectRequest: {
@@ -1213,6 +2662,17 @@ export interface components {
             path: string;
             /** Reason */
             reason: string;
+        };
+        /** RelevantFile */
+        RelevantFile: {
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceRef"][];
+            /** Path */
+            path: string;
+            /** Score */
+            score: number;
+            /** Why */
+            why: string;
         };
         /** ReviewFinding */
         ReviewFinding: {
@@ -1257,6 +2717,25 @@ export interface components {
              */
             verdict: "ok" | "changes_requested";
         };
+        /** RollbackRequest */
+        RollbackRequest: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** RouteView */
+        RouteView: {
+            /** Available */
+            available: boolean;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Reason */
+            reason: string;
+        };
         /**
          * RunAccepted
          * @description 202 of POST /runs. run_id (and run_url) are null only if the run was not saved yet when the answer was sent:
@@ -1272,6 +2751,12 @@ export interface components {
              * @enum {string}
              */
             kind: "plan" | "approve";
+            /** Project Created */
+            project_created?: boolean | null;
+            /** Project Id */
+            project_id?: string | null;
+            /** Project Name */
+            project_name?: string | null;
             /** Run Id */
             run_id: string | null;
             /** Run Url */
@@ -1283,6 +2768,17 @@ export interface components {
             state: "queued" | "running" | "succeeded" | "failed" | "interrupted";
             /** Status Url */
             status_url: string;
+            /** Task Sequence */
+            task_sequence?: number | null;
+        };
+        /** RunSnapshotRef */
+        RunSnapshotRef: {
+            /** Manifest Hash */
+            manifest_hash: string;
+            /** Project Id */
+            project_id: string;
+            /** Snapshot Id */
+            snapshot_id: string;
         };
         /**
          * RunView
@@ -1298,6 +2794,7 @@ export interface components {
             agent_states: components["schemas"]["AgentRunState"][];
             /** Ai Generated */
             ai_generated: boolean;
+            analysis?: components["schemas"]["AnalysisView"] | null;
             /**
              * Approval Pending Resume
              * @default false
@@ -1352,6 +2849,8 @@ export interface components {
             plan: components["schemas"]["PlanView"] | null;
             /** Progress */
             progress: components["schemas"]["ProgressStepView"][];
+            /** Project Id */
+            project_id?: string | null;
             /** Project Type */
             project_type: string | null;
             /** Requirement */
@@ -1380,6 +2879,10 @@ export interface components {
             started_at: string;
             /** Status */
             status: string | null;
+            /** Task Sequence */
+            task_sequence?: number | null;
+            /** Task Title */
+            task_title?: string | null;
             /**
              * Tasks
              * @default []
@@ -1403,6 +2906,154 @@ export interface components {
             /** Usable */
             usable: boolean;
         };
+        /** SnapshotArchitecture */
+        SnapshotArchitecture: {
+            /** Basis */
+            basis: string;
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "low" | "medium" | "high";
+            /** Layers */
+            layers: components["schemas"]["SnapshotArchitectureLayer"][];
+            /** Summary */
+            summary: string[];
+        };
+        /** SnapshotArchitectureLayer */
+        SnapshotArchitectureLayer: {
+            /** Evidence */
+            evidence: string;
+            /** Name */
+            name: string;
+            /** Paths */
+            paths: string[];
+        };
+        /** SnapshotBrief */
+        SnapshotBrief: {
+            /** Bytes */
+            bytes: number;
+            /** Created At */
+            created_at: string;
+            /**
+             * Current
+             * @default false
+             */
+            current: boolean;
+            /** Excluded Files */
+            excluded_files: number;
+            /** File Count */
+            file_count: number;
+            /** Manifest Hash */
+            manifest_hash: string;
+            /** Snapshot Id */
+            snapshot_id: string;
+            /** Source Label */
+            source_label: string;
+        };
+        /**
+         * SnapshotContext
+         * @description What AETHER used to answer an existing-project request: the run's snapshot, and nothing else. The ids tie the run, the project and the snapshot together.
+         */
+        SnapshotContext: {
+            answer?: components["schemas"]["ContextAnswer"] | null;
+            /** Answerable */
+            answerable: boolean;
+            integrity: components["schemas"]["SnapshotIntegrity"];
+            /** Intent */
+            intent: string;
+            /** Limitations */
+            limitations: string[];
+            /** Manifest Hash */
+            manifest_hash: string;
+            /** Matched Terms */
+            matched_terms: string[];
+            /** Mode */
+            mode?: ("explain" | "review") | null;
+            /** Project Id */
+            project_id: string;
+            /** Relevant Files */
+            relevant_files: components["schemas"]["RelevantFile"][];
+            /** Run Id */
+            run_id: string;
+            /** Snapshot Id */
+            snapshot_id: string;
+            /**
+             * Source
+             * @default accepted snapshot; assembled by static inspection; no AI model was used and nothing was run; the original folder was not read
+             */
+            source: string;
+        };
+        /** SnapshotDetail */
+        SnapshotDetail: {
+            counts: components["schemas"]["ImportCounts"];
+            /** Excluded */
+            excluded: components["schemas"]["ExcludedItem"][];
+            /** Files */
+            files: components["schemas"]["ManifestFileView"][];
+            /** Git Repository */
+            git_repository: boolean;
+            integrity: components["schemas"]["IntegrityView"];
+            limits: components["schemas"]["LimitsView"];
+            /** Markers */
+            markers: string[];
+            /** Project Id */
+            project_id: string;
+            snapshot: components["schemas"]["SnapshotBrief"];
+            summary: components["schemas"]["SnapshotSummaryView"];
+        };
+        /** SnapshotIntegrity */
+        SnapshotIntegrity: {
+            /** Checked */
+            checked: number;
+            /** Ok */
+            ok: boolean;
+            /** Problems */
+            problems: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
+         * SnapshotSummaryView
+         * @description What the project appears to be, from the files actually read. Every finding names its evidence; `uncertainty` lists what is not known.
+         */
+        SnapshotSummaryView: {
+            architecture: components["schemas"]["SnapshotArchitecture"];
+            code?: components["schemas"]["CodeAnalysisView"] | null;
+            /** Complete */
+            complete: boolean;
+            /** Config Files */
+            config_files: components["schemas"]["ConfigFileFinding"][];
+            /** Dependency Manifests */
+            dependency_manifests: components["schemas"]["ManifestFinding"][];
+            /** Dependency Total */
+            dependency_total: number;
+            /** Entry Points */
+            entry_points: components["schemas"]["EntryPointFinding"][];
+            /** Frameworks */
+            frameworks: components["schemas"]["FrameworkFinding"][];
+            /** Languages */
+            languages: components["schemas"]["LanguageShare"][];
+            /** Project Types */
+            project_types: components["schemas"]["TypeFinding"][];
+            purpose: components["schemas"]["Purpose"];
+            /** Structure */
+            structure: components["schemas"]["StructureRow"][];
+            tests: components["schemas"]["TestsFinding"];
+            totals: components["schemas"]["SummaryTotals"];
+            /** Uncertainty */
+            uncertainty: string[];
+            unsupported: components["schemas"]["UnsupportedView"];
+        };
+        /** SnapshotsResponse */
+        SnapshotsResponse: {
+            /** Current Snapshot Id */
+            current_snapshot_id?: string | null;
+            /** Project Id */
+            project_id: string;
+            /** Snapshots */
+            snapshots: components["schemas"]["SnapshotBrief"][];
+        };
         /** StageView */
         StageView: {
             /** Agent */
@@ -1413,6 +3064,29 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+        };
+        /** StructureRow */
+        StructureRow: {
+            /** Files */
+            files: number;
+            /**
+             * Is Package
+             * @default false
+             */
+            is_package: boolean;
+            /** Main Language */
+            main_language?: string | null;
+            /** Path */
+            path: string;
+        };
+        /** SummaryTotals */
+        SummaryTotals: {
+            /** Bytes */
+            bytes: number;
+            /** Files */
+            files: number;
+            /** Lines */
+            lines: number;
         };
         /** TaskView */
         TaskView: {
@@ -1496,6 +3170,15 @@ export interface components {
             /** Unexecuted */
             unexecuted: number;
         };
+        /** TestsFinding */
+        TestsFinding: {
+            /** Files */
+            files: number;
+            /** Framework */
+            framework?: string | null;
+            /** Locations */
+            locations: string[];
+        };
         /**
          * TraceStepView
          * @description One task the Manager assigned and how it went.
@@ -1554,6 +3237,27 @@ export interface components {
             /** Steps */
             steps: components["schemas"]["TraceStepView"][];
         };
+        /** TypeFinding */
+        TypeFinding: {
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "low" | "medium" | "high";
+            /** Evidence */
+            evidence: string[];
+            /** Name */
+            name: string;
+        };
+        /** UnsupportedView */
+        UnsupportedView: {
+            /** By Extension */
+            by_extension: {
+                [key: string]: number;
+            };
+            /** Count */
+            count: number;
+        };
         /**
          * ValidationView
          * @description What was checked when files were generated. 'passed' means every file passed static checks (syntax, forbidden
@@ -1579,6 +3283,59 @@ export interface components {
             status: "passed" | "failed";
             /** Tokens Per Second */
             tokens_per_second: number | null;
+        };
+        /** VerificationChoice */
+        VerificationChoice: {
+            /** Available */
+            available: boolean;
+            /** Caveat */
+            caveat?: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "off" | "review" | "review+test";
+            /** Label */
+            label: string;
+        };
+        /**
+         * VerificationSettings
+         * @description How much verification a build gets, where that value comes from, and whether the interface may change it.
+         */
+        VerificationSettings: {
+            /** Choices */
+            choices: components["schemas"]["VerificationChoice"][];
+            /** Environment Value */
+            environment_value?: string | null;
+            /** Pinned */
+            pinned: boolean;
+            /** Problem */
+            problem?: string | null;
+            sandbox: components["schemas"]["SandboxInfo"];
+            /** Saved Value */
+            saved_value?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "environment" | "saved" | "default";
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "off" | "review" | "review+test";
+            /** Writable */
+            writable: boolean;
+        };
+        /** VerificationUpdate */
+        VerificationUpdate: {
+            /**
+             * Value
+             * @enum {string}
+             */
+            value: "off" | "review" | "review+test";
         };
         /** WorkspaceInfo */
         WorkspaceInfo: {
@@ -2142,6 +3899,600 @@ export interface operations {
             };
         };
     };
+    listProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectsResponse"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    importProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportResult"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server was started read-only (writes_disabled). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is larger than 16 KiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is not application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many operations are running (too_many_jobs, planner_busy). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    previewImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server was started read-only (writes_disabled). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is larger than 16 KiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is not application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many operations are running (too_many_jobs, planner_busy). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project id (letters and digits). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectView"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getProjectConversation: {
+        parameters: {
+            query?: {
+                /** @description The room to read; #general holds everything. */
+                room?: "general" | "planning" | "development" | "review" | "testing" | "system";
+                /** @description The `key` of the last item seen; only newer items are returned. */
+                after?: string | null;
+                limit?: number;
+                /** @description Include the runs' orchestration events. */
+                events?: boolean;
+                /** @description Only this task's (execution's) entries. */
+                run_id?: string | null;
+            };
+            header?: never;
+            path: {
+                /** @description The project id (letters and digits). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationResponse"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postProjectMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project id (letters and digits). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostMessageResponse"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server was started read-only (writes_disabled). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is larger than 16 KiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is not application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many operations are running (too_many_jobs, planner_busy). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listSnapshots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project id (letters and digits). */
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotsResponse"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project id (letters and digits). */
+                project_id: string;
+                snapshot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotDetail"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     createRun: {
         parameters: {
             query?: never;
@@ -2402,6 +4753,101 @@ export interface operations {
             };
         };
     };
+    cancelRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The run id (letters and digits). */
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CancelAccepted"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server was started read-only (writes_disabled). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is larger than 16 KiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is not application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many operations are running (too_many_jobs, planner_busy). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getCheckpointPreview: {
         parameters: {
             query?: {
@@ -2446,6 +4892,263 @@ export interface operations {
             };
             /** @description Invalid request, or a saved record that cannot be read. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getEngineering: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The run id (letters and digits). */
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineeringView"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    decideEngineeringPromotion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The run id (letters and digits). */
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromotionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineeringView"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server was started read-only (writes_disabled). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is larger than 16 KiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is not application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many operations are running (too_many_jobs, planner_busy). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    rollbackEngineeringPromotion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The run id (letters and digits). */
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RollbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineeringView"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server was started read-only (writes_disabled). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is larger than 16 KiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is not application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many operations are running (too_many_jobs, planner_busy). */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2743,6 +5446,65 @@ export interface operations {
             };
         };
     };
+    getRunSnapshotContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The run id (letters and digits). */
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotContext"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getRunTrace: {
         parameters: {
             query?: never;
@@ -2784,6 +5546,158 @@ export interface operations {
             };
             /** @description Invalid request, or a saved record that cannot be read. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getVerificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationSettings"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The data could not be read from disk. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setVerification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationSettings"];
+                };
+            };
+            /** @description Host or Origin not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The server was started read-only (writes_disabled). */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is larger than 16 KiB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request body is not application/json. */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request, or a saved record that cannot be read. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many operations are running (too_many_jobs, planner_busy). */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

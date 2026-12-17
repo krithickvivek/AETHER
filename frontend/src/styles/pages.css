@@ -323,3 +323,74 @@
 @keyframes comm-flash { from { background: var(--accent-soft); border-color: var(--accent); } to { background: var(--surface); } }
 .comm-msg.is-flash .comm-card { animation: comm-flash 1.8s ease-out; }
 .comm-head .label { font-size: 15px; font-weight: 600; color: var(--text); }
+
+.plain-list { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 3px; }
+
+/* Projects: add an existing folder, the preview and the snapshot */
+.chip { border: 1px solid var(--line-control); background: var(--surface); color: var(--text-2); border-radius: var(--radius); padding: 5px 12px; font-size: 13px; cursor: pointer; }
+.chip:hover { color: var(--text); border-color: var(--color-text-muted); }
+.chip-on { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-line); }
+details > summary { cursor: pointer; color: var(--text-2); }
+details[open] > summary { margin-bottom: 6px; }
+
+
+/* Project rooms (Mission 2.7): a feed of what was recorded, one row per entry. */
+.room-feed { display: flex; flex-direction: column; gap: 8px; }
+.room-item { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.room-mine { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.room-blocked { box-shadow: inset 0 0 0 1px var(--status-warning-border); }
+.room-text { margin: 4px 0 0; overflow-wrap: anywhere; }
+
+/* Orchestration Studio (Mission 2.8): a full-screen graph of one execution. Colours come from the status tokens only. */
+.studio { display: flex; flex-direction: column; height: 100vh; background: var(--bg, var(--surface-2)); }
+.studio-bar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.studio-title { font-size: 16px; margin: 0; }
+.studio-req { max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.studio-spacer { flex: 1; }
+.studio-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px minmax(0, 1fr) 340px; gap: 0; }
+.studio-body > :only-child { grid-column: 1 / -1; padding: 24px; }
+.studio-side, .studio-inspector { padding: 14px; overflow: auto; border-right: 1px solid var(--line); }
+.studio-inspector { border-right: 0; border-left: 1px solid var(--line); }
+.studio-main { overflow: auto; padding: 16px; min-width: 0; }
+.studio-canvas { overflow: auto; }
+.studio-node { cursor: pointer; outline: none; }
+.studio-node-box { fill: var(--surface-2); stroke: var(--s-ind); stroke-width: 1.5; }
+.studio-node:hover .studio-node-box, .studio-node:focus-visible .studio-node-box { stroke-width: 3; }
+.studio-node.is-selected .studio-node-box { fill: var(--s-bg); stroke-width: 3; }
+.studio-node-title { fill: var(--text-1, currentColor); font-size: 14px; font-weight: 600; }
+.studio-node-state { fill: var(--s-text); font-size: 12.5px; }
+.studio-node.tone-active .studio-node-box { animation: breathe 2.4s ease-in-out infinite; }
+.studio-approval .studio-node-box { stroke-dasharray: 6 4; }
+.studio-edge { fill: none; stroke: var(--line-strong); stroke-width: 1.6; }
+.studio-edge.is-hot { stroke-width: 2.8; }
+.studio-edge-handed_off { stroke: var(--status-success-indicator); }
+.studio-edge-waiting { stroke: var(--status-warning-indicator); stroke-dasharray: 6 5; }
+.studio-edge-blocked { stroke: var(--status-error-indicator); stroke-dasharray: 2 4; }
+.studio-edge-delegated { stroke: var(--status-neutral-indicator); stroke-width: 1.1; }
+.studio-arrow { fill: var(--line-strong); }
+.studio-legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 10px; font-size: 12.5px; }
+.studio-key { display: inline-block; width: 28px; height: 0; border-top: 2px solid var(--line-strong); vertical-align: middle; margin-right: 6px; }
+.studio-key.studio-edge-handed_off { border-color: var(--status-success-indicator); }
+.studio-key.studio-edge-waiting { border-top-style: dashed; border-color: var(--status-warning-indicator); }
+.studio-key.studio-edge-blocked { border-top-style: dotted; border-color: var(--status-error-indicator); }
+.studio-key.studio-edge-delegated { border-color: var(--status-neutral-indicator); }
+.is-current { font-weight: 600; }
+@media (max-width: 1000px) {
+  .studio { height: auto; min-height: 100vh; }
+  .studio-body { grid-template-columns: minmax(0, 1fr); }
+  .studio-side, .studio-inspector { border: 0; border-top: 1px solid var(--line); }
+}
+
+/* ---- engineering change (Mission 2.9) ---- */
+.eng-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.eng-fact { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius, 8px); background: var(--surface-2); align-content: start; }
+.eng-fact p { margin: 0; }
+.eng-files, .eng-findings { display: grid; gap: 6px; margin: 8px 0 0; padding-left: 18px; }
+.eng-diff { margin: 8px 0 0; max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius, 8px); background: var(--surface-2); font-family: var(--font-mono); font-size: 13px; line-height: 1.6; padding: 10px 0; }
+.eng-line { display: block; padding: 0 14px; white-space: pre; }
+.eng-add { background: var(--status-success-bg); color: var(--status-success-text); }
+.eng-del { background: var(--status-error-bg); color: var(--status-error-text); }
+.eng-hunk, .eng-meta { color: var(--text-3); }
+.eng-output { margin: 8px 0 0; max-height: 280px; overflow: auto; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius, 8px); background: var(--surface-2); font-family: var(--font-mono); font-size: 12.5px; white-space: pre-wrap; }
+.eng-stop { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.eng-stop p, .eng-stop span { margin: 0; }

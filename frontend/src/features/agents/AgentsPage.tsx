@@ -76,7 +76,7 @@ function Detail({ agent, data }: { agent: AgentInfo; data: AgentsDirectory }) {
       </Panel>
       {agent.name === 'Reviewer' ? (
         <Panel title="Latest findings" actions={data.latest_review_run ? <Link className="btn btn-sm" to={`/execution/${data.latest_review_run}`}>Open the run</Link> : undefined}>
-          {data.latest_review ? <ReviewPanel review={data.latest_review} /> : <p className="muted">No review has been recorded yet. Turn verification on (AETHER_VERIFICATION) and build a project.</p>}
+          {data.latest_review ? <ReviewPanel review={data.latest_review} /> : <p className="muted">No review has been recorded yet. Turn verification on in Settings and build a project.</p>}
         </Panel>
       ) : null}
       {agent.name === 'Tester' ? (
