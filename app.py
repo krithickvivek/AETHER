@@ -14,6 +14,7 @@ import streamlit as st
 
 import hashlib
 
+from aether.capabilities import ApprovalBlocked
 from aether.config import build_planner, planner_setting
 from aether.context import AWAITING_APPROVAL, CANCELLED, COMPLETED, ProjectContext, RunStore
 from aether.developer import preview
@@ -305,6 +306,9 @@ def decide(context: ProjectContext, approved: bool, store: RunStore, note: str =
         return
     except RunUnreadable as error:
         st.error(str(error), icon=":material/error:")
+        return
+    except ApprovalBlocked as blocked:   # AETHER could not tell what to do, or has no way to do it: explained, nothing built
+        st.warning(f"{blocked} " + " ".join(blocked.block.next_steps), icon=":material/block:")
         return
     st.rerun()
 

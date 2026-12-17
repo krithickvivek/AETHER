@@ -8,15 +8,19 @@ prompt is checked against the context window, so a request that cannot work fail
 instead of being silently truncated or running out of memory.
 """
 
+import http.client
 import json
 import os
+import socket
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from abc import ABC, abstractmethod
 from typing import Callable, Iterable
 
-from aether import sysmem
+from aether import runcontrol, sysmem
 from aether.model_registry import CODE, ModelProfile, configured_profile, get_profile
 from aether.ollama_planner import DEFAULT_URL, check_local_url
 
@@ -30,7 +34,15 @@ class ProviderError(Exception):
 
 
 class ProviderTruncated(ProviderError):
-    """The answer hit the output limit, so it is incomplete. Asking for something shorter can fix it."""
+    """The answer hit the output limit, so it is incomplete. Asking for something shorter can fix it. `partial` is what was received (diagnostics only: it is incomplete and must never be applied)."""
+
+    def __init__(self, message: str, partial: str = ""):
+        super().__init__(message)
+        self.partial = partial
+
+
+class ProviderCancelled(ProviderError):
+    """The person cancelled the run while the model was working. The partial answer is discarded: it is never parsed or applied."""
 
 
 def estimate_tokens(text: str) -> int:
@@ -158,7 +170,7 @@ class OllamaProvider(LLMProvider):
             raise ProviderError("The local model returned an answer AETHER could not read.")
         self._record(data, time.monotonic() - started)
         if data.get("done_reason") == "length":
-            raise ProviderTruncated(f"The answer was cut off at {limit} tokens.")
+            raise ProviderTruncated(f"The answer was cut off at {limit} tokens.", partial=content[:MAX_RESPONSE_CHARS])
         return content[:MAX_RESPONSE_CHARS]
 
     def _record(self, data: dict, wall: float) -> None:
@@ -209,37 +221,116 @@ def _loaded_models(base_url: str, timeout: float = 3) -> set[str]:
         return {m.get("name") for m in json.loads(response.read()).get("models", []) if isinstance(m, dict)}
 
 
+def _abort(response, expired: threading.Event) -> None:
+    """Called by the watchdog at the deadline: mark the call expired and cut the connection so a blocked read returns."""
+    expired.set()
+    try:
+        response.fp.raw._sock.shutdown(socket.SHUT_RDWR)   # shutdown (not close) is what interrupts a blocked recv from another thread
+    except (AttributeError, OSError):
+        try:
+            response.close()
+        except OSError:
+            pass
+
+
+def _abort_connection(sock, flag: threading.Event) -> None:
+    """Cut the connection from another thread (a deadline or a cancellation): mark why, then shut the socket down, which wakes a blocked read at once.
+    The local model server notices the client has gone and stops generating."""
+    flag.set()
+    try:
+        sock.shutdown(socket.SHUT_RDWR)   # the socket object is captured at connect time: http.client forgets `conn.sock` once a close-delimited reply starts
+    except OSError:
+        pass
+
+
 class _StreamingTransport:
     """POST to /api/chat and read the streamed answer. `idle` is how long silence is tolerated (a slow CPU is silent while
-    it reads the prompt); the per-call `total` caps the whole answer. Returns the same dict a non-streamed call would."""
+    it reads the prompt); the per-call `total` caps the whole answer. Returns the same dict a non-streamed call would.
+
+    Cancellation: if the run executing this call has a cancel flag (aether.runcontrol), a watcher thread shuts the connection down the moment it is set,
+    including while the model is still reading the prompt and has sent nothing. That is a real cancel of the request (the server sees the client leave),
+    not just ignoring the answer."""
 
     def __init__(self, idle: float):
         self.idle = idle
 
     def __call__(self, url: str, payload: dict, total: float) -> dict:
-        request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
-                                         headers={"Content-Type": "application/json"})
+        cancel = runcontrol.CURRENT.get()
+        if cancel is not None and cancel.is_set():
+            raise ProviderCancelled("The run was cancelled before the model was asked.")
+        parts = urllib.parse.urlsplit(url)
+        body = json.dumps(payload).encode("utf-8")
         started = time.monotonic()
         deadline = started + total
+        conn = http.client.HTTPConnection(parts.hostname, parts.port, timeout=min(self.idle, total))
+        expired, cancelled, finished = threading.Event(), threading.Event(), threading.Event()
+        watchdog = None
+        try:
+            try:
+                conn.connect()
+            except OSError as error:
+                raise urllib.error.URLError(error) from error
+            sock = conn.sock
+            watchdog = threading.Timer(max(0.0, deadline - time.monotonic()), _abort_connection, args=(sock, expired))
+            watchdog.daemon = True
+            watchdog.start()   # the socket timeout restarts on every byte, so a stream that dribbles bytes would never time out: this enforces `total`
+            if cancel is not None:
+                def watch() -> None:
+                    while not finished.is_set():
+                        if cancel.wait(0.1):
+                            if not finished.is_set():
+                                _abort_connection(sock, cancelled)
+                            return
+                threading.Thread(target=watch, daemon=True, name="aether-cancel-watch").start()
+            try:
+                conn.request("POST", parts.path or "/", body, {"Content-Type": "application/json"})
+                response = conn.getresponse()
+                if response.status >= 400:
+                    raise urllib.error.HTTPError(url, response.status, response.reason, response.headers, None)
+                return self._read(response, started, deadline, expired, cancelled)
+            except urllib.error.HTTPError:
+                raise
+            except (OSError, ValueError, http.client.HTTPException) as error:
+                if cancelled.is_set():
+                    raise ProviderCancelled("The run was cancelled while the model was answering; the unfinished answer was discarded.") from None
+                if expired.is_set():
+                    raise TimeoutError("total time exceeded") from None
+                if isinstance(error, TimeoutError):
+                    raise urllib.error.URLError(error) from error   # the idle timeout: reported as "did not answer within"
+                if isinstance(error, http.client.HTTPException):
+                    raise ValueError("the model server sent a reply AETHER could not read") from error
+                raise
+        finally:
+            finished.set()
+            if watchdog is not None:
+                watchdog.cancel()
+            try:
+                conn.close()
+            except OSError:
+                pass
+
+    @staticmethod
+    def _read(response, started: float, deadline: float, expired, cancelled=None) -> dict:
         first = None
         parts: list[str] = []
         final: dict = {}
-        with urllib.request.urlopen(request, timeout=min(self.idle, total)) as response:
-            for raw in response:
-                if time.monotonic() > deadline:
-                    raise TimeoutError("total time exceeded")
-                if not raw.strip():
-                    continue
-                chunk = json.loads(raw)
-                if "error" in chunk:
-                    raise ValueError("the model server reported an error")
-                piece = (chunk.get("message") or {}).get("content", "")
-                if piece and first is None:
-                    first = time.monotonic() - started
-                parts.append(piece)
-                if chunk.get("done"):
-                    final = chunk
-                    break
+        for raw in response:
+            if cancelled is not None and cancelled.is_set():
+                raise ProviderCancelled("The run was cancelled while the model was answering; the unfinished answer was discarded.")
+            if time.monotonic() > deadline or expired.is_set():
+                raise TimeoutError("total time exceeded")
+            if not raw.strip():
+                continue
+            chunk = json.loads(raw)
+            if "error" in chunk:
+                raise ValueError("the model server reported an error")
+            piece = (chunk.get("message") or {}).get("content", "")
+            if piece and first is None:
+                first = time.monotonic() - started
+            parts.append(piece)
+            if chunk.get("done"):
+                final = chunk
+                break
         if not final:
             raise ValueError("the answer ended before it was complete")
         return {**final, "message": {"role": "assistant", "content": "".join(parts)}, "_first_token_seconds": first}

@@ -18,24 +18,29 @@ import threading
 from datetime import datetime, timedelta
 from typing import Optional
 
+from aether import runcontrol
 from aether.architect import architecture_from_context
 from aether.context import AWAITING_APPROVAL, RunStore
 from aether.developer import STRATEGY_REQUESTED_KEY, preview
+from aether.engineering import is_engineering_run
 from aether.manager import ManagerAgent
 from aether.planner import RuleBasedPlanner
+from aether.projects import ProjectNotFound, ProjectStore, ProjectUnreadable, project_id_of
 from aether.runlock import RunLockBusy, RunLockUnavailable, RunLease, acquire_run_lock
 from aether.schema import SchemaError
 from aether_api import API_PREFIX, repository as repo, schemas
 from aether_api.jobs import (
-    GenerationProgress, JobFailure, JobOutcome, JobRegistry, JobSnapshot, ProgressStep, RunBusy,
+    GenerationProgress, JobFailure, JobOutcome, JobRegistry, JobSnapshot, NotRunning, ProgressStep, ProjectBusy, RunBusy,
 )
 from aether_api.observed_store import ObservedRunStore
 from aether_api.planning import progress_of, request_hash
+from aether.capabilities import CLARIFICATION, OUT_OF_SCOPE_KIND, block_for
 from aether_api.presenters import (
     InvalidOverride, agent_state_views, display_path, run_view, scrub, synthesize_result,
 )
 from aether_ui import workflow
-from aether.orchestration import agents_for_run
+from aether.demonstration import DEMO_KEY
+from aether.orchestration import agents_for_run, verification_setting
 
 STALE_AFTER = timedelta(minutes=15)
 RECORD_WAIT_SECONDS = 5.0   # how long the request waits for the job to record the approval before it answers
@@ -56,8 +61,34 @@ class NoTemplateFits(Exception):
         self.details = {"reason": reason}
 
 
+class NoExecutableRoute(Exception):
+    """The request was understood as something other than building a new project (debug, review, explain, change existing code, ...)
+    and AETHER has no route to do it, so approving it as a build task would produce something that was not asked for."""
+
+    def __init__(self, limitation: str, next_steps: Optional[list] = None, out_of_scope: bool = False):
+        super().__init__("This is not a software-engineering request, so it cannot be approved." if out_of_scope
+                         else "AETHER cannot carry out this kind of task yet, so it cannot be approved.")
+        self.details = {"reason": limitation, "next_steps": list(next_steps or [])}
+
+
+class NeedsClarification(Exception):
+    """AETHER could not tell what this request asks for, so approving it would be a guess. The user is asked instead."""
+
+    def __init__(self, reason: str, next_steps: Optional[list] = None, out_of_scope: bool = False):
+        super().__init__("AETHER could not tell what you want done, so this cannot be approved. Say more and start a new plan.")
+        self.details = {"reason": reason, "next_steps": list(next_steps or [])}
+
+
 class InvalidStrategy(Exception):
     """strategy "generated" was requested for a run that has no architecture to generate from."""
+
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.details = None
+
+
+class DemonstrationUnavailable(Exception):
+    """A demonstration was requested where it cannot show the loop. Nothing was recorded."""
 
     def __init__(self, reason: str):
         super().__init__(reason)
@@ -139,6 +170,24 @@ def will_generate(context, strategy: Optional[str]) -> bool:
     return preview(context).template is None
 
 
+def _check_demonstration(context, demonstration: Optional[str], strategy: Optional[str]) -> None:
+    """The correction-loop demonstration needs the Reviewer (verification on) and a template project (the Developer can only
+    restore template files). Refused up front, with the reason, rather than producing a run that cannot show the loop."""
+    if demonstration is None:
+        return
+    if verification_setting_safe() == "off":
+        raise DemonstrationUnavailable("The demonstration needs the Reviewer. Turn verification on in Settings first.")
+    if architecture_from_context(context) is not None or strategy == "generated":
+        raise DemonstrationUnavailable("The demonstration works on template projects only; the Developer does not correct model-written files.")
+
+
+def verification_setting_safe() -> str:
+    try:
+        return verification_setting()
+    except ValueError:
+        return "off"
+
+
 def _check_approvable(context, override: Optional[str], acknowledged: bool, strategy: Optional[str] = None) -> None:
     """The template guard the Streamlit page applies by disabling its buttons: only a template that clearly fits, or an
     explicit, acknowledged choice of one of the candidates, may be built. A run with an architecture may instead be
@@ -146,6 +195,13 @@ def _check_approvable(context, override: Optional[str], acknowledged: bool, stra
     if strategy == "generated" and architecture_from_context(context) is None:
         raise InvalidStrategy("This run has no architecture, so its files cannot be generated. "
                               "Create the run with build method 'generated', or build a template.")
+    block = block_for(context)   # every new run was assessed by the Manager: unclear or unsupported requests are never executed
+    if block is not None:
+        raise (NeedsClarification if block.kind == CLARIFICATION else NoExecutableRoute)(block.message, block.next_steps, block.kind == OUT_OF_SCOPE_KIND)
+    if is_engineering_run(context):   # the Developer edits a copy of the project's snapshot: no template, no generation, nothing to override
+        if override is not None:
+            raise InvalidOverride("A template cannot be chosen for a change to an existing project.")
+        return
     if override is None and will_generate(context, strategy):
         return
     if override is not None and not acknowledged:
@@ -163,6 +219,27 @@ def _active_job_check(jobs: JobRegistry, run_id: str) -> None:
     active = jobs.active_job_for_run(run_id)
     if active is not None:
         raise RunBusy(active.job_id)
+
+
+_PROJECT_SLOT = threading.Lock()   # a leaf mutex: held only while checking the project's slot and submitting the job
+
+
+def _check_project_slot(jobs: JobRegistry, store: RunStore, context) -> None:
+    """One executing (modifying) task per project: refuse while another task of the same project has an approve job running.
+    Planning and conversation never take the slot. A run with no project, or whose project cannot be read, is not limited."""
+    project_id = project_id_of(context)
+    if project_id is None:
+        return
+    try:
+        project = ProjectStore(store).load(project_id)
+    except (ProjectNotFound, ProjectUnreadable):
+        return
+    for other in project.task_ids:
+        if other == context.run_id:
+            continue
+        active = jobs.active_job_for_run(other)
+        if active is not None and active.kind == "approve":
+            raise ProjectBusy(other)
 
 
 def _load_fresh(store: RunStore, run_id: str):
@@ -204,14 +281,28 @@ def reject_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str, n
     return load_run_view(repository, jobs, run_id, decided)
 
 
+def cancel_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str) -> schemas.CancelAccepted:
+    """Ask the operation running on this run to stop. Nothing is applied, tested or promoted after the stop, and a model call in flight is cut off at the connection.
+    It answers at once: the run itself turns `cancelled` when the worker reaches the stop. Refused (409 not_running) when nothing is running."""
+    repository.load_run(run_id)   # 404 for an unknown run
+    if jobs.active_job_for_run(run_id) is None:
+        raise NotRunning("This run has no operation in progress.")
+    runcontrol.request_cancel(run_id)
+    return schemas.CancelAccepted(run_id=run_id, effect=(
+        "The stop was requested. A model call in progress is cut off (the connection to the local model is closed, so it stops generating) and its unfinished answer is discarded; a test run in progress is ended and its result discarded. "
+        "No further agent starts, nothing more is applied, tested or promoted, and the working copy of an unfinished change is removed. "
+        "Work that already finished is kept. If the run was already finishing it may still complete."))
+
+
 # ------------------------------------------------------------------ approve
 
 class ApproveJob:
     """The background half of an approval: record it (unless it is already recorded), run the Developer, release the lock."""
 
     def __init__(self, root, context, lease: RunLease, note: str, override: Optional[str], resume_only: bool,
-                 strategy: Optional[str] = None, provider=None):
+                 strategy: Optional[str] = None, provider=None, demonstration: Optional[str] = None):
         self.provider = provider
+        self.demonstration = demonstration
         self.root, self.context, self.lease = root, context, lease
         self.note, self.override, self.resume_only, self.strategy = note, override, resume_only, strategy
         self._last_progress = None
@@ -243,6 +334,8 @@ class ApproveJob:
             if not self.resume_only:
                 if self.strategy:
                     self.context.notes[STRATEGY_REQUESTED_KEY] = self.strategy   # saved by approve(), with the decision
+                if self.demonstration:
+                    self.context.notes[DEMO_KEY] = self.demonstration   # the run is labelled as a demonstration from its approval on
                 try:
                     manager.approve(self.context, "A", True, self.note, store, choice=self.override or "")
                 except OSError as error:
@@ -261,7 +354,7 @@ def approve_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str, 
     """Returns (the run as it now is, the job, replayed). Raises the API's refusals; nothing is recorded on any of them."""
     store = _store(repository)
     key = None if idempotency_key is None else f"POST approve:{idempotency_key}"
-    digest = request_hash(run_id, f"{body.note}|{body.override}|{body.acknowledged}|{body.strategy}")
+    digest = request_hash(run_id, f"{body.note}|{body.override}|{body.acknowledged}|{body.strategy}|{body.demonstration}")
 
     def replay() -> Optional[JobSnapshot]:
         return None if key is None else jobs.find_replay("approve", run_id, key, digest)
@@ -275,6 +368,7 @@ def approve_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str, 
     _check_waiting(context)
     if decision_of(context) is None:
         _check_approvable(context, body.override, body.acknowledged, body.strategy)
+        _check_demonstration(context, body.demonstration, body.strategy)
 
     try:
         lease = acquire_run_lock(store, run_id, owner="request")
@@ -283,17 +377,24 @@ def approve_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str, 
     except RunLockUnavailable as error:
         raise repo.StorageUnavailable() from error
     job: Optional[ApproveJob] = None
+    slot_held = False
     try:
         original = replay()  # a simultaneous request with the same key may have won the lock first
         if original is not None:
             return load_run_view(repository, jobs, run_id), original, True
         context = _load_fresh(store, run_id)  # RELOAD under the lock and decide on the fresh state
         _check_waiting(context)
+        slot_held = _PROJECT_SLOT.acquire(timeout=5)
+        if not slot_held:
+            raise RunBusy(None)
+        _check_project_slot(jobs, store, context)
         resume_only = decision_of(context) == "approved"
         if not resume_only:
             _check_approvable(context, body.override, body.acknowledged, body.strategy)
+            _check_demonstration(context, body.demonstration, body.strategy)
         strategy = context.notes.get(STRATEGY_REQUESTED_KEY) if resume_only else body.strategy
-        job = ApproveJob(store.root, context, lease.hand_off("job"), body.note, body.override, resume_only, strategy, provider)
+        job = ApproveJob(store.root, context, lease.hand_off("job"), body.note, body.override, resume_only, strategy, provider,
+                      None if resume_only else body.demonstration)
         admission = jobs.submit("approve", job.work, run_id=run_id, idempotency_key=key, request_hash=digest,
                                 uses_ollama=will_generate(context, strategy))
     except BaseException:
@@ -301,6 +402,8 @@ def approve_run(jobs: JobRegistry, repository: repo.RunRepository, run_id: str, 
             job.lease.release()  # the job never started: give the lock back
         raise
     finally:
+        if slot_held:
+            _PROJECT_SLOT.release()
         lease.release()  # a no-op once handed off; the job releases its own handle
 
     job.recorded.wait(RECORD_WAIT_SECONDS)

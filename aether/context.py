@@ -102,6 +102,11 @@ class ProjectContext:
     def to_dict(self) -> dict:
         """The saved form: the current schema version, then every field, then any unknown fields kept from loading."""
         data = {VERSION_KEY: SCHEMA_VERSION, **asdict(self)}
+        brief = data.get("brief")
+        if isinstance(brief, dict):   # a brief with no understanding saves exactly as it always did (older records round-trip unchanged)
+            for name, default in (("intent", "build_new"), ("intent_confidence", 1.0), ("requirements", []), ("project_id", None), ("capability", {})):
+                if brief.get(name) == default:
+                    brief.pop(name, None)
         for key, value in self.unknown_fields.items():
             data.setdefault(key, value)
         return data

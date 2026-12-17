@@ -156,6 +156,10 @@ class JobsShuttingDown(AdmissionError):
     code = "shutting_down"
 
 
+class NotRunning(AdmissionError):
+    code = "not_running"
+
+
 class TooManyJobs(AdmissionError):
     code = "too_many_jobs"
 
@@ -170,6 +174,47 @@ class RunBusy(AdmissionError):
     def __init__(self, job_id: Optional[str] = None):
         super().__init__("This run already has an active operation.")
         self.details = {"job_id": job_id} if job_id else None
+
+
+class ProjectBusy(AdmissionError):
+    """Another task of the same project is executing, so this one cannot start modifying the project yet."""
+
+    code = "project_busy"
+
+    def __init__(self, active_run_id: Optional[str] = None):
+        super().__init__("Another task of this project is already executing.")
+        self.details = {"active_run_id": active_run_id} if active_run_id else None
+
+
+class ProjectChoiceRequired(AdmissionError):
+    """The request refers to existing work and more than one project could be meant, so nothing was started. The candidates are
+    returned so the client can ask which one (and re-submit with `project_id`, or `new_project`)."""
+
+    code = "project_choice_required"
+
+    def __init__(self, candidates: list[dict], question: str):
+        super().__init__(question)
+        self.details = {"candidates": candidates, "question": question}
+
+
+class ClarificationNeeded(AdmissionError):
+    """AETHER could not tell what the request asks for, so nothing was started. The questions say what is needed."""
+
+    code = "clarification_needed"
+
+    def __init__(self, questions: list[str], evidence: list[str]):
+        super().__init__("The request is not clear enough to act on.")
+        self.details = {"questions": questions, "evidence": evidence}
+
+
+class OutOfScope(AdmissionError):
+    """The request is not about software engineering, so AETHER did not start anything. Said plainly, not as a question."""
+
+    code = "out_of_scope"
+
+    def __init__(self, evidence: list[str]):
+        super().__init__("This is not a software-engineering request.")
+        self.details = {"evidence": evidence}
 
 
 class IdempotencyKeyReused(AdmissionError):

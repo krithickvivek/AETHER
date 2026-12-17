@@ -59,6 +59,50 @@ class Planner(ABC):
         """Return a development plan for the given brief."""
 
 
+# What a request that is not "build something new" would involve, as a plan of the real workflow. These are honest descriptions of
+# the work, not promises: whether AETHER can do them is the capability check's job (aether/capabilities.py), shown beside the plan.
+INTENT_STEPS = {
+    "extend_existing": [("Requirements", "Pin down exactly what should change, and what must keep working"),
+                        ("Design", "Read the existing code and find where the change belongs"),
+                        ("Implementation", "Make the change in the existing files, without rewriting unrelated code"),
+                        ("Testing", "Run the existing tests and add tests for the change"),
+                        ("Documentation", "Update the documentation for what changed")],
+    "fix_defect": [("Requirements", "Reproduce the problem and write down what should happen instead"),
+                   ("Design", "Read the code on the failing path and find the cause"),
+                   ("Implementation", "Fix the cause, not the symptom"),
+                   ("Testing", "Add a test that fails before the fix and passes after it, then run the suite")],
+    "review": [("Requirements", "Agree what to look for (correctness, security, structure, tests)"),
+               ("Design", "Read the code and map its parts"),
+               ("Testing", "Run the existing tests and static checks"),
+               ("Documentation", "Report the findings, ranked, with the file and line for each")],
+    "explain": [("Requirements", "Identify which part of the code or concept is to be explained"),
+                ("Design", "Read the relevant code"),
+                ("Documentation", "Write the explanation, citing the files and functions it describes")],
+    "design_only": [("Requirements", "List what the design has to support"),
+                    ("Design", "Draft the design (entities, relationships, interfaces)"),
+                    ("Documentation", "Write the design down with the decisions and alternatives considered")],
+}
+
+
+class IntentPlanner(Planner):
+    """Wraps a planner so a request that is not 'build something new' gets a plan for what was asked, not an eight-step build plan.
+    A build request, an unclear one or one the analysis is unsure about passes straight to the wrapped planner, unchanged."""
+
+    def __init__(self, inner: Planner, threshold: float = 0.6):
+        self.inner, self.threshold = inner, threshold
+        self.name = inner.name
+
+    def __getattr__(self, name):   # everything else (for example fallback_reason) is the wrapped planner's
+        return getattr(self.inner, name)
+
+    def create_plan(self, brief: TaskBrief) -> Plan:
+        """The intent comes from the brief the Manager built, so the plan follows what the Manager understood."""
+        steps = INTENT_STEPS.get(brief.intent)
+        if not steps or brief.intent_confidence < self.threshold:
+            return self.inner.create_plan(brief)
+        return Plan(requirement=brief.requirement, planner_name=self.name, steps=[PlanStep(phase, text) for phase, text in steps])
+
+
 class RuleBasedPlanner(Planner):
     """Builds a plan from fixed rules: base steps plus steps for each detected feature."""
 

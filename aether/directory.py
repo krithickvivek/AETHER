@@ -56,10 +56,10 @@ def availability(name: str) -> tuple[str, str]:
     if name == "Architect":
         return ("available", "Runs when AI generation is on.") if _mode(generation_setting, "off") != "off" else ("disabled", "AI generation is off (AETHER_GENERATION), so templates are used without an architecture step.")
     if name in ("Reviewer", "Documentation", "Context", "Memory", "Safety"):
-        return ("available", "Enabled.") if verification != "off" else ("disabled", "Verification is off (AETHER_VERIFICATION).")
+        return ("available", "Enabled.") if verification != "off" else ("disabled", "Verification is off (turn it on in Settings, or set AETHER_VERIFICATION).")
     if name == "Tester":
         if verification != "review+test":
-            return "disabled", "Test running is off (AETHER_VERIFICATION is not review+test)."
+            return "disabled", "Test running is off (verification is not review+test; see Settings)."
         status = sandbox_status()
         return ("available", f"Sandbox ready: {status['engine']}.") if status["usable"] else ("unavailable", status["reason"])
     return "available", "Always on."

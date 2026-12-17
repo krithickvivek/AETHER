@@ -10,10 +10,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from aether.ingestion import IngestionError, SnapshotError, SnapshotNotFound
+from aether.conversation import ConversationError
+from aether.engineering import EngineeringError
+from aether.projects import ProjectNotFound, ProjectUnreadable
 from aether_api import repository as repo
-from aether_api.decisions import InvalidStrategy, NoTemplateFits, NotWaitingForApproval, OverrideNotAcknowledged
+from aether_api.decisions import DemonstrationUnavailable, InvalidStrategy, NeedsClarification, NoExecutableRoute, NoTemplateFits, NotWaitingForApproval, OverrideNotAcknowledged
 from aether_api.jobs import (
-    AdmissionError, IdempotencyKeyReused, JobNotFound, JobsShuttingDown, JobStartFailed, PlannerBusy, RunBusy, TooManyJobs,
+    AdmissionError, IdempotencyKeyReused, JobNotFound, JobsShuttingDown, JobStartFailed, ClarificationNeeded, NotRunning, OutOfScope, PlannerBusy, ProjectBusy, ProjectChoiceRequired, RunBusy, TooManyJobs,
 )
 from aether_api.planning import GenerationUnavailable
 from aether_api.presenters import InvalidOverride, scrub
@@ -30,6 +34,9 @@ DOMAIN_ERRORS = {
     repo.InvalidFilePath: (422, "invalid_path", "That is not a valid project file path."),
     repo.FileNotText: (422, "file_not_text", "The file is not valid UTF-8 text."),
     InvalidOverride: (422, "invalid_override", "That template cannot be chosen for this requirement."),
+    ProjectNotFound: (404, "project_not_found", "There is no saved project with this id."),
+    ProjectUnreadable: (422, "project_unreadable", "The saved project could not be read."),
+    ConversationError: (422, "invalid_message", "That message cannot be posted."),
 }
 HTTP_CODES = {404: ("not_found", "No such API resource."),
               405: ("method_not_allowed", "This method is not supported on this path (see the Allow header).")}
@@ -45,6 +52,22 @@ def _domain_handler(status: int, code: str, default: str):
         message = scrub(getattr(error, "message", "") or str(error)) or default
         return error_response(status, code, message)
     return handler
+
+
+async def _ingestion_refused(request: Request, error: IngestionError) -> JSONResponse:
+    """An ingestion refusal: its own fixed message (never a raw exception text or a path), a code, and details such as the violated limits."""
+    return error_response(error.status, error.code, error.message, error.details)
+
+
+async def _engineering_refused(request: Request, error: EngineeringError) -> JSONResponse:
+    """An engineering refusal: a fixed code and message (never a path or traceback) and, for a conflict, the project-relative file."""
+    return error_response(error.status, error.code, error.message, error.details)
+
+
+async def _snapshot_problem(request: Request, error: SnapshotError) -> JSONResponse:
+    if isinstance(error, SnapshotNotFound):
+        return error_response(404, "snapshot_not_found", "There is no snapshot with this id in this project.")
+    return error_response(422, "snapshot_damaged", "The snapshot is damaged or no longer matches its manifest.")
 
 
 async def _history_unavailable(request: Request, error: repo.HistoryUnavailable) -> JSONResponse:
@@ -65,6 +88,11 @@ ADMISSION_ERRORS = {
     TooManyJobs: (429, "Too many operations are running. Try again shortly.", 2),
     PlannerBusy: (429, "The local AI planner is already busy. Try again shortly.", 5),
     RunBusy: (409, "This run already has an operation in progress.", 1),
+    NotRunning: (409, "This run has no operation in progress, so there is nothing to cancel.", None),
+    OutOfScope: (422, "AETHER only does software engineering. This request is about something else, so nothing was started.", None),
+    ClarificationNeeded: (422, "This request is not clear enough to act on. Say what you want AETHER to do.", None),
+    ProjectChoiceRequired: (409, "This refers to existing work, and it is not clear which project. Choose one, or start a new project.", None),
+    ProjectBusy: (409, "Another task of this project is executing. Wait for it to finish, then approve this one.", 2),
     IdempotencyKeyReused: (422, "This Idempotency-Key was already used with a different request.", None),
     JobStartFailed: (503, "The background job could not be started. Nothing was changed.", None),
 }
@@ -73,9 +101,9 @@ ADMISSION_ERRORS = {
 async def _decision_refused(request: Request, error: Exception) -> JSONResponse:
     """Refusals of an approve or reject: a status, a fixed message and optional details (never an exception text)."""
     status = 409 if isinstance(error, NotWaitingForApproval) else 422
-    code = {NotWaitingForApproval: "not_waiting_for_approval", NoTemplateFits: "no_template_fits",
+    code = {NotWaitingForApproval: "not_waiting_for_approval", NoTemplateFits: "no_template_fits", NoExecutableRoute: "no_executable_route", NeedsClarification: "clarification_needed",
             OverrideNotAcknowledged: "override_not_acknowledged", InvalidStrategy: "invalid_strategy",
-            GenerationUnavailable: "generation_unavailable"}[type(error)]
+            GenerationUnavailable: "generation_unavailable", DemonstrationUnavailable: "demonstration_unavailable"}[type(error)]
     return error_response(status, code, str(error), error.details)
 
 
@@ -113,9 +141,12 @@ def install_error_handlers(app: FastAPI) -> None:
         app.add_exception_handler(exception, _domain_handler(status, code, default))
     app.add_exception_handler(repo.HistoryUnavailable, _history_unavailable)
     app.add_exception_handler(JobNotFound, _job_not_found)
+    app.add_exception_handler(IngestionError, _ingestion_refused)
+    app.add_exception_handler(EngineeringError, _engineering_refused)
+    app.add_exception_handler(SnapshotError, _snapshot_problem)
     app.add_exception_handler(AdmissionError, _admission_refused)
     app.add_exception_handler(history.HistoryError, _history_write_failed)
-    for refusal in (NotWaitingForApproval, NoTemplateFits, OverrideNotAcknowledged, InvalidStrategy, GenerationUnavailable):
+    for refusal in (NotWaitingForApproval, NoTemplateFits, NoExecutableRoute, NeedsClarification, OverrideNotAcknowledged, InvalidStrategy, GenerationUnavailable, DemonstrationUnavailable):
         app.add_exception_handler(refusal, _decision_refused)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(StarletteHTTPException, _http_error)

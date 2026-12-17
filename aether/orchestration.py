@@ -26,6 +26,7 @@ from aether.developer import AdaptiveDeveloperAgent, DeveloperAgent
 from aether.llm import LLMProvider, OllamaProvider
 from aether.planner import Planner, RuleBasedPlanner
 from aether.context_agent import ContextAgent
+from aether.demonstration import CORRECTION_LOOP, DEMO_KEY, DemonstrationAgent
 from aether.memory import MEMORY_FILE, MemoryAgent, MemoryStore
 from aether.reviewer import ReviewerAgent
 from aether.safety import SafetyAgent
@@ -124,10 +125,9 @@ def generation_setting() -> str:
 
 
 def verification_setting() -> str:
-    value = os.environ.get("AETHER_VERIFICATION", "off").strip().lower() or "off"
-    if value not in VERIFICATION_CHOICES:
-        raise ValueError(f"AETHER_VERIFICATION must be one of {', '.join(VERIFICATION_CHOICES)}, not {value!r}.")
-    return value
+    """The effective verification mode: AETHER_VERIFICATION if set, else the saved setting, else off (aether.runtime_settings)."""
+    from aether.runtime_settings import effective_verification
+    return effective_verification()[0]
 
 
 def verification_agents(store: RunStore, mode: str | None = None, runner: SandboxRunner | None = None) -> list[Agent]:
@@ -168,9 +168,14 @@ def agents_for_run(store: RunStore, context: ProjectContext, provider: LLMProvid
     """The agents to RESUME a run with. A run that has a validated architecture was created with generation on, so its
     Developer can generate; every other run resumes with exactly today's list. Agents that already finished are skipped
     by the Manager, so the Planner and Architect are listed only to keep the pipeline's order."""
+    from aether.engineering import engineering_agents, is_engineering_run   # local: engineering imports the Reviewer and Tester modules
+    if is_engineering_run(context):   # a change to an imported project's snapshot: its own Developer, Reviewer and Tester, never the template pipeline
+        return engineering_agents(store, runner, provider=provider)
     after = verification_agents(store, verification, runner)
     if architecture_from_context(context) is None:
-        return [PlannerAgent(RuleBasedPlanner()), DeveloperAgent(store), *after]
+        # A labelled demonstration (aether/demonstration.py) puts one visible, purposeful fault between Developer and Reviewer.
+        demo = [DemonstrationAgent(store)] if after and context.notes.get(DEMO_KEY) == CORRECTION_LOOP else []
+        return [PlannerAgent(RuleBasedPlanner()), DeveloperAgent(store), *demo, *after]
     try:
         provider = provider or OllamaProvider()
     except ValueError:   # a bad AETHER_CODE_* setting: templates still work, generation is simply not offered

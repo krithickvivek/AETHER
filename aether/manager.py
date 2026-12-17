@@ -12,10 +12,15 @@ from aether.context import (
 )
 from aether.feature_detection import FEATURE_KEYWORDS, detect_features  # noqa: F401 (re-exported)
 from aether.bus import AgentBus
+from aether import runcontrol
 from aether.messages import (handoff_payload, is_direct, load_messages, next_task_id, produced_payload, record_plan, send, settle_interrupted, settle_issues,
                               settle_orphans, settle_task, upstream_refs)
+from aether.capabilities import ApprovalBlocked, NOTE_ANALYSIS, assess, block_for, environment_from_config
+from aether.snapshot_context import NOTE_SNAPSHOT
+from aether.intent_model import combine, get_opinion, needs_opinion
 from aether.models import Plan, TaskBrief
 from aether.planner import Planner
+from aether.understanding import TaskAnalysis, analyse
 from aether.reviewer import NOTES_KEY as REVIEW_KEY, report_from_json
 
 # ProjectContext fields an agent may set through AgentResult.updates.
@@ -23,21 +28,43 @@ _UPDATABLE = {f.name for f in fields(ProjectContext)} - {
     "run_id", "requirement", "created_at", "status", "events", "approvals"}
 
 MAX_REVISIONS = 1   # review-driven revision cycles per run: the Manager never loops on its own
+MAX_TEST_REVISIONS = 1   # and one more, separately, after a test failure (a change the code model wrote; aether/engineering.py)
 
 
 class ManagerAgent:
     """Receives a requirement, builds a brief, and hands planning off to a Planner."""
 
-    def __init__(self, planner: Planner, log: Callable[[str], None] = print):
+    def __init__(self, planner: Planner, log: Callable[[str], None] = print, analysis: TaskAnalysis | None = None,
+                 second_opinion=None, snapshot=None):
         self.planner = planner
         self.log = log
+        # A caller that knows more (the API knows the user's projects) hands in its analysis; otherwise the Manager reads the
+        # requirement itself. Either way every run is understood and assessed before anything can be approved.
+        self.analysis = analysis
+        self.second_opinion = second_opinion   # an LLMProvider, or None (rules only); only used when no analysis was handed in
+        # The accepted snapshot this run is about (a SnapshotPin taken from the project's own record), or None. It is pinned to the run so that run,
+        # project and snapshot ids stay together, and it is the only source of existing-code context: nothing is ever read from the original folder.
+        self.snapshot = snapshot
 
     def understand(self, requirement: str) -> TaskBrief:
-        """Clean up the requirement and work out which features it needs."""
+        """Clean up the requirement, work out what is being asked (intent, requirements, project context) and which features it
+        needs, and assess whether AETHER has a route to do it. The brief carries all of it to the Planner."""
         cleaned = " ".join(requirement.split())
         if not cleaned:
             raise ValueError("The requirement is empty. Please describe the software you want.")
-        return TaskBrief(requirement=cleaned, features=detect_features(cleaned))
+        features = detect_features(cleaned)
+        analysis = self.analysis
+        if analysis is None:
+            analysis = analyse(cleaned)
+            if self.second_opinion is not None and needs_opinion(analysis):
+                analysis = combine(analysis, get_opinion(self.second_opinion, cleaned))
+        self.analysis = analysis
+        capability = assess(analysis, cleaned, environment_from_config(has_ingested_project=self.snapshot is not None,
+                                                                       snapshot_id=None if self.snapshot is None else self.snapshot.snapshot_id))
+        return TaskBrief(requirement=cleaned, features=features, intent=analysis.intent, intent_confidence=analysis.confidence,
+                         requirements=list(analysis.requirements), project_id=analysis.follow_up.project_id,
+                         capability={"executable": capability.executable, "route": capability.route, "answerable": capability.answerable,
+                                     "limitation": capability.limitation, "next_steps": list(capability.next_steps)})
 
     def run(self, requirement: str) -> Plan:
         """Plan only: a thin compatibility wrapper over run_pipeline() (the one execution path).
@@ -77,7 +104,17 @@ class ManagerAgent:
             return self._finish(context, agents, store, failed=True)
 
         count = len(context.brief.features)
-        context.record("Manager", "Understand requirement", DONE, f"{count} feature{'s' if count != 1 else ''} detected")
+        brief = context.brief
+        context.notes[NOTE_ANALYSIS] = json.dumps(self.analysis.to_dict(), separators=(",", ":"))
+        route = brief.capability.get("route")
+        if self.snapshot is not None:
+            context.notes[NOTE_SNAPSHOT] = self.snapshot.to_note()
+        context.record("Manager", "Understand requirement", DONE,
+                       f"{count} feature{'s' if count != 1 else ''} detected; understood as {brief.intent} "
+                       f"({round(brief.intent_confidence * 100)}% sure); "
+                       + (f"route: {route}" if brief.capability.get("executable") else "answerable from the project snapshot" if brief.capability.get("answerable")
+                          else "no executable route yet")
+                       + (f"; project {self.snapshot.project_id}, snapshot {self.snapshot.snapshot_id}" if self.snapshot is not None else ""))
         self.log(f"[Manager] Requirement received: {context.brief.requirement}")
         self.log(f"[Manager] Detected features: {', '.join(context.brief.features) or 'none (core steps only)'}")
         self._save(context, store)
@@ -92,6 +129,10 @@ class ManagerAgent:
         """
         if context.status != AWAITING_APPROVAL:
             raise ValueError("This run is not waiting for approval.")
+        if approved:
+            block = block_for(context)   # the capability guard: unclear or unsupported requests are never approved into execution
+            if block is not None:
+                raise ApprovalBlocked(block)
         decision = APPROVED if approved else REJECTED
         choice = choice if approved else ""
         context.approvals.append(Approval(checkpoint, decision, now(), note, choice))
@@ -133,6 +174,25 @@ class ManagerAgent:
         return [name for name in agent.depends_on if name in present and name != agent.name]
 
     def _run_agents(self, context: ProjectContext, agents: list[Agent], store: RunStore | None) -> ProjectContext:
+        """Run the agents with this run's cancel flag installed for everything beneath (see aether.runcontrol), and drop the flag when the work ends."""
+        with runcontrol.scope(context.run_id):
+            try:
+                return self._run_agents_inner(context, agents, store)
+            finally:
+                runcontrol.forget(context.run_id)
+
+    def _cancel_run(self, context: ProjectContext, pending: list[Agent], store: RunStore | None) -> ProjectContext:
+        """The person stopped the run: nothing further starts. Every agent that had not run is recorded as skipped, and the run is cancelled (never completed, never failed)."""
+        context.record("Manager", "Cancelled by the user", DONE, "The run was cancelled; no further agent was started and nothing more was applied.")
+        for agent in pending:
+            context.record(agent.name, agent.action, SKIPPED, "Not run: the run was cancelled by the user")
+            send(context, "Manager", agent.name, "notice", f"{agent.name} not run: the run was cancelled by the user", status="skipped", event=len(context.events) - 1)
+        context.status = CANCELLED
+        self.log("[Manager] The run was cancelled by the user.")
+        self._save(context, store)
+        return context
+
+    def _run_agents_inner(self, context: ProjectContext, agents: list[Agent], store: RunStore | None) -> ProjectContext:
         """Run the agents in dependency order: an agent starts when everything it needs is done, in list order among the
         ready ones. If something it needs failed or was skipped, it is skipped too (and says why); agents that do not
         depend on the failure still run. A checkpoint is a barrier: nothing listed after an unapproved checkpoint starts."""
@@ -146,6 +206,8 @@ class ManagerAgent:
         pending = [a for a in agents if (a.name, a.action) not in done]
         failed = False
         while pending:
+            if runcontrol.is_cancelled(context.run_id):
+                return self._cancel_run(context, pending, store)
             barrier = next((i for i, a in enumerate(pending) if getattr(a, "checkpoint", None)
                             and not self._approved(context, a.checkpoint)), None)
             candidates = pending if barrier is None else pending[:barrier + 1]
@@ -243,7 +305,11 @@ class ManagerAgent:
                 continue
             if agent.name == "Reviewer":
                 self._revision_cycle(context, agent, agents, store)
+            elif agent.name == "Tester":
+                self._test_correction_cycle(context, agent, agents, store)
 
+        if failed and runcontrol.is_cancelled(context.run_id):   # an agent stopped because the person pressed Stop: that is a cancelled run, not a failed one
+            return self._cancel_run(context, [], store)
         return self._finish(context, [], store, failed=failed)
 
     services: dict = {}
@@ -300,7 +366,7 @@ class ManagerAgent:
         open and are recorded, and never fail the run."""
         report = report_from_json(context.notes.get(REVIEW_KEY))
         findings = [f for f in (report.findings if report else []) if f.severity in ("blocker", "major")]
-        if not findings:
+        if not findings or runcontrol.is_cancelled(context.run_id):
             return
         developer = next((getattr(a, "inner", a) for a in agents if hasattr(getattr(a, "inner", a), "revise")), None)
         used = int(context.notes.get("revision_count") or 0)
@@ -355,6 +421,68 @@ class ManagerAgent:
              status=again.status, event=len(context.events) - 1, parent=again_asked.id if again_asked else None)
         settle_task(context, review_task, again.status)
         self._save(context, store)
+
+    def _test_correction_cycle(self, context: ProjectContext, tester: Agent, agents: list[Agent], store: RunStore | None) -> None:
+        """After the tests broke something in a change the code model wrote: hand the failing tests (and their output) to the Developer, once, then review
+        and test the revision again. Bounded (MAX_TEST_REVISIONS per run). The Tester stays read-only. A refused or failed correction leaves the failure on
+        record and the promotion gate keeps the change from being promoted; it never fails the run."""
+        inner = getattr(tester, "inner", tester)
+        failures = inner.failures(context) if hasattr(inner, "failures") else []
+        if not failures or runcontrol.is_cancelled(context.run_id):
+            return
+        developer = next((getattr(a, "inner", a) for a in agents if hasattr(getattr(a, "inner", a), "revise_after_tests")), None)
+        reviewer = next((a for a in agents if a.name == "Reviewer"), None)
+        used = int(context.notes.get("test_revision_count") or 0)
+        if developer is None or reviewer is None or used >= MAX_TEST_REVISIONS:
+            why = "no Developer is available to revise" if developer is None or reviewer is None else f"the limit of {MAX_TEST_REVISIONS} test-driven revision(s) is used"
+            send(context, "Manager", "User", "decision", f"Not revising after the test failure: {why}; {len(failures)} failing test(s) stay open", payload={"open_failures": len(failures)}, status="open")
+            return
+        context.notes["test_revision_count"] = str(used + 1)
+        task = next_task_id(context)
+        open_issues = [m for m in load_messages(context) if m.kind == "issue" and m.sender == tester.name and m.status == "open"]
+        request = send(context, "Manager", "Developer", "revision_request", f"Revision after tests: {len(failures)} failing test(s)", task,
+                       {"failures": [{"test": f["test"], "failure": f["failure"][:300]} for f in failures[:6]], "reason": f"{tester.name} found tests that passed before the change and fail after it"},
+                       status="sent", parent=open_issues[0].id if open_issues else None, refs={"messages": [m.id for m in open_issues]})
+        start = time.perf_counter()
+        action = "Revise files after test failure"
+        try:
+            result = developer.revise_after_tests(context, failures)
+        except Exception as exc:
+            result = AgentResult(FAILED, f"{type(exc).__name__}: {exc}")
+        if result.status != DONE or set(result.updates) - _UPDATABLE:
+            context.record("Developer", action, SKIPPED, f"Not revised: {result.detail}", _elapsed(start))
+            send(context, "Developer", "Manager", "revision_result", "Declined", task, {"status": "declined", "detail": result.detail[:300]}, status="declined",
+                 event=len(context.events) - 1, parent=request.id if request else None)
+            settle_task(context, task, "declined")
+            self._save(context, store)
+            return
+        context.notes.update(result.notes)
+        context.record("Developer", action, DONE, result.detail, _elapsed(start))
+        revised = send(context, "Developer", "Manager", "revision_result", "Revised", task, {"status": "done", "detail": result.detail[:300], "files": result.notes.get("revised_files", "")},
+                       status="done", event=len(context.events) - 1, parent=request.id if request else None)
+        settle_task(context, task, "done")
+        self._save(context, store)
+        parent = revised
+        for again_agent, label in ((reviewer, "Review revised files"), (tester, "Re-run the tests after the revision")):
+            again_task = next_task_id(context)
+            asked = send(context, "Manager", again_agent.name, "delegation", label, again_task, {**handoff_payload(again_agent.name, context), "reason": "Developer returned a revision after the test failure"},
+                         status="sent", parent=parent.id if parent else None, refs={"messages": [parent.id] if parent else []})
+            begin = time.perf_counter()
+            bus = self._open_bus(context, again_agent, again_task, asked, store)   # the same Safety check as the first run: a rerun is not a way around it
+            try:
+                outcome = again_agent.run(context)
+            except Exception as exc:
+                outcome = AgentResult(FAILED, f"{type(exc).__name__}: {exc}")
+            self._close_bus(context, again_agent, bus, again_task)
+            if outcome.status == DONE and not (set(outcome.updates) - _UPDATABLE):
+                context.notes.update(outcome.notes)
+            context.record(again_agent.name, label, outcome.status, outcome.detail, _elapsed(begin))
+            parent = send(context, again_agent.name, "Manager", "response", f"{label}: {outcome.status}", again_task, produced_payload(again_agent.name, context, outcome.status, outcome.detail),
+                          status=outcome.status, event=len(context.events) - 1, parent=asked.id if asked else None)
+            settle_task(context, again_task, outcome.status)
+            self._save(context, store)
+            if outcome.status != DONE:
+                break
 
     def _finish(self, context: ProjectContext, remaining: list[Agent], store: RunStore | None,
                 failed: bool) -> ProjectContext:

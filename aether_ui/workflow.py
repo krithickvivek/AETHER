@@ -21,7 +21,7 @@ from aether.schema import (
     KIND_RUN_RESULT, SCHEMA_VERSION, VERSION_KEY, SchemaError, brief_from_dict, build, check_items, check_type,
     plan_from_dict, upgrade,
 )
-from aether.planner import BASE_STEPS, FEATURE_STEPS, Planner, RuleBasedPlanner
+from aether.planner import BASE_STEPS, FEATURE_STEPS, IntentPlanner, Planner, RuleBasedPlanner
 
 DONE, FAILED, SKIPPED = "done", "failed", "skipped"
 
@@ -90,12 +90,12 @@ def run_workflow(requirement: str, planner: Planner | None = None) -> RunResult:
 
 def start_project(requirement: str, planner: Planner | None = None,
                   store: RunStore | None = None, extra_agents: list | None = None,
-                  developer=None) -> tuple[RunResult, ProjectContext]:
+                  developer=None, analysis=None, second_opinion=None, snapshot=None) -> tuple[RunResult, ProjectContext]:
     """Run the Manager pipeline. With a store, the Developer is included and the run pauses at
     Checkpoint A (plan approval) before any files are generated."""
-    tracer = TracingPlanner(planner or RuleBasedPlanner())
+    tracer = TracingPlanner(IntentPlanner(planner or RuleBasedPlanner()))   # plans what the Manager understood, not always a build
     log: list[str] = []
-    manager = ManagerAgent(planner=tracer, log=log.append)
+    manager = ManagerAgent(planner=tracer, log=log.append, analysis=analysis, second_opinion=second_opinion, snapshot=snapshot)
     # `extra_agents` (for example the Architect) run after the Planner and before the Developer's approval checkpoint;
     # `developer` replaces the template-only Developer. Both default to nothing, which is the original pipeline.
     agents = [PlannerAgent(tracer)] + list(extra_agents or []) + ([developer or DeveloperAgent(store)] if store else [])

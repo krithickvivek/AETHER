@@ -10,9 +10,11 @@ import json
 import re
 from pathlib import Path
 
+from aether.projects import project_id_of, task_sequence_of, task_title_of
 from aether.architect import architecture_from_context
 from aether.context import AWAITING_APPROVAL, FAILED, SOURCE_ROOT, ProjectContext
 from aether.developer import STRATEGY_REQUESTED_KEY, VALIDATION_KEY, DevelopmentPreview, approved_override, preview
+from aether.engineering import is_engineering_run
 from aether.ollama_planner import DEFAULT_MODEL
 from aether.planner import RuleBasedPlanner
 from aether.directory import run_states
@@ -22,6 +24,7 @@ from aether.reviewer import NOTES_KEY as REVIEW_KEY, report_from_json as load_re
 from aether.tester import NOTES_KEY as TEST_KEY, load_test_report
 from aether.templates import AMBIGUOUS, POOR_FIT, ProjectTemplate
 from aether_api import schemas
+from aether_api.understanding_view import analysis_view, refusal_for
 from aether_ui.workflow import (
     FEATURE_LABELS, RunResult, group_by_phase, progress_steps, step_origin,
 )
@@ -119,10 +122,12 @@ def compute_actions(context: ProjectContext | None, plan_preview: DevelopmentPre
     if not folder_valid:
         return schemas.Actions(can_approve=False, can_reject=False, can_override=False,
                                disabled_reason=RUNS_FOLDER_MESSAGE)
-    can_approve = plan_preview.template is not None or architecture_from_context(context) is not None
+    unroutable = refusal_for(context)   # understood as something AETHER has no route to do (debug, review, ...)
+    engineering = is_engineering_run(context)   # a change to an imported project's snapshot: there is no template, and none is needed
+    can_approve = unroutable is None and (plan_preview.template is not None or architecture_from_context(context) is not None or engineering)
     return schemas.Actions(
-        can_approve=can_approve, can_reject=True, can_override=plan_preview.choice.can_override,
-        disabled_reason=None if can_approve else plan_preview.choice.reason)
+        can_approve=can_approve, can_reject=True, can_override=plan_preview.choice.can_override and unroutable is None and not engineering,
+        disabled_reason=None if can_approve else unroutable or plan_preview.choice.reason)
 
 
 # ------------------------------------------------------------------ architecture and generation
@@ -318,6 +323,9 @@ def run_view(*, source: str, result: RunResult, context: ProjectContext | None, 
             requirement=result.brief.requirement, features=feature_refs(result.brief.features)),
         plan=plan, ai_generated=bool(plan and plan.ai_generated), fallback_reason=fallback,
         project_type=context.project_type if context else None, template_title=notes.get("developer_template"),
+        project_id=project_id_of(context) if context else None, task_sequence=task_sequence_of(context) if context else None,
+        task_title=scrub(task_title_of(context)) if context else None,
+        analysis=analysis_view(context),
         progress=[schemas.ProgressStepView(title=s.title, status=s.status, detail=s.detail)
                   for s in progress_steps(result, context)],
         events=None if context is None else [
