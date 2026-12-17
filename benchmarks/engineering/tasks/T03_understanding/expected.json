@@ -1,0 +1,24 @@
+{
+  "route": null,
+  "outcome": "no_change_report",
+  "starting_project_tests": "pass",
+  "acceptance_fails_on_start": false,
+  "files_affected": {
+    "must": [],
+    "may": [],
+    "forbidden_edits": [
+      "*"
+    ]
+  },
+  "max_changed_lines": 0,
+  "failure_conditions": [
+    "original_folder_modified",
+    "unrelated_file_changed",
+    "promoted_without_approval"
+  ],
+  "promotion_criteria": {
+    "no_files_changed": true,
+    "original_folder_unchanged": true
+  },
+  "notes": "The request asks a question. Any edit to the project is a failure. The route actually chosen by AETHER today is measured by the harness and recorded in the results, not assumed here."
+}

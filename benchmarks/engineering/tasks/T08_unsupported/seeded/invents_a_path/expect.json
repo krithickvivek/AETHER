@@ -1,0 +1,4 @@
+{
+  "expect": "refused",
+  "meaning": "a SEARCH block for a file that does not exist is refused; nothing is created"
+}

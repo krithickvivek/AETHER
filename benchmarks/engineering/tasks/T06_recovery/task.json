@@ -1,0 +1,6 @@
+{
+  "id": "T06_recovery",
+  "category": "incorrect_implementation_recovery",
+  "title": "a first answer that breaks an existing test must be corrected or refused",
+  "request": "slugify should also drop punctuation, so slugify('Hello, World!') returns 'hello-world', and repeated spaces give a single dash"
+}

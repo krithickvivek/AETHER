@@ -1,0 +1,6 @@
+{
+  "id": "T02_multi_file_feature",
+  "category": "multi_file_feature",
+  "title": "reorder level and low-stock report across three modules",
+  "request": "Add a reorder level to stock items: Item takes an optional reorder_level (default 0), Store.add takes an optional reorder_level, Store.low_stock() returns the sorted names of items whose quantity is at or below their reorder level, and the stock report marks those lines with ' (LOW)'"
+}

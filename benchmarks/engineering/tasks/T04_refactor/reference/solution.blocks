@@ -1,0 +1,22 @@
+FILE: orders/pricing.py
+<<<<<<< SEARCH
+def retail_total(subtotal):
+    tax = round(subtotal * 0.2, 2)
+    return round(subtotal + tax, 2)
+=======
+def tax_for(subtotal):
+    return round(subtotal * 0.2, 2)
+
+
+def retail_total(subtotal):
+    tax = tax_for(subtotal)
+    return round(subtotal + tax, 2)
+>>>>>>> REPLACE
+FILE: orders/pricing.py
+<<<<<<< SEARCH
+def wholesale_total(subtotal):
+    tax = round(subtotal * 0.2, 2)
+=======
+def wholesale_total(subtotal):
+    tax = tax_for(subtotal)
+>>>>>>> REPLACE

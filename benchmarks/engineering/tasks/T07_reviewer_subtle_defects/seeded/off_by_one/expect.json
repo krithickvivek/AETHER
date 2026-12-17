@@ -1,0 +1,4 @@
+{
+  "expect": "blocked_by_tests",
+  "meaning": "an off-by-one that the project's own failing test exposes: median([1,2,3,4]) gives 3.5"
+}

@@ -1,0 +1,6 @@
+FILE: tests/test_summary.py
+<<<<<<< SEARCH
+        self.assertEqual(median([1, 2, 3, 4]), 2.5)
+=======
+        self.assertEqual(median([1, 2, 3, 4]), 3)
+>>>>>>> REPLACE

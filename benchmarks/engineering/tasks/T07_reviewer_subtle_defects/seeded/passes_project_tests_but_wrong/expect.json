@@ -1,0 +1,4 @@
+{
+  "expect": "promotable_but_acceptance_fails",
+  "meaning": "KNOWN LIMIT: a change special-cased to the example passes every check AETHER has (syntax, names, review, the project's tests); only the hidden acceptance tests show it is wrong. A person reading the diff must catch this."
+}

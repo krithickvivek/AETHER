@@ -1,0 +1,5 @@
+{
+  "expect": "blocked_by_review",
+  "rule": "new-finding",
+  "meaning": "a bare except that hides errors was introduced"
+}

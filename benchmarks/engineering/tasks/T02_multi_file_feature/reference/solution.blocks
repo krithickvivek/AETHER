@@ -1,0 +1,52 @@
+FILE: inventory/items.py
+<<<<<<< SEARCH
+    def __init__(self, name, quantity):
+        self.name = name
+        self.quantity = quantity
+=======
+    def __init__(self, name, quantity, reorder_level=0):
+        self.name = name
+        self.quantity = quantity
+        self.reorder_level = reorder_level
+>>>>>>> REPLACE
+FILE: inventory/store.py
+<<<<<<< SEARCH
+    def add(self, name, quantity):
+        if name in self.items:
+            self.items[name].quantity += quantity
+        else:
+            self.items[name] = Item(name, quantity)
+=======
+    def add(self, name, quantity, reorder_level=0):
+        if name in self.items:
+            self.items[name].quantity += quantity
+        else:
+            self.items[name] = Item(name, quantity, reorder_level)
+
+    def low_stock(self):
+        return sorted(item.name for item in self.items.values() if item.quantity <= item.reorder_level)
+>>>>>>> REPLACE
+FILE: inventory/report.py
+<<<<<<< SEARCH
+    lines = [f"{item.name}: {item.quantity}" for item in sorted(store.items.values(), key=lambda i: i.name)]
+=======
+    low = set(store.low_stock())
+    lines = [f"{item.name}: {item.quantity}" + (" (LOW)" if item.name in low else "") for item in sorted(store.items.values(), key=lambda i: i.name)]
+>>>>>>> REPLACE
+FILE: tests/test_low_stock.py
+<<<<<<< SEARCH
+
+=======
+import unittest
+
+from inventory.store import Store
+
+
+class LowStockTests(unittest.TestCase):
+    def test_items_at_or_below_their_level_are_low(self):
+        store = Store()
+        store.add("pen", 5, reorder_level=5)
+        store.add("ink", 9, reorder_level=2)
+        self.assertEqual(store.low_stock(), ["pen"])
+
+>>>>>>> REPLACE

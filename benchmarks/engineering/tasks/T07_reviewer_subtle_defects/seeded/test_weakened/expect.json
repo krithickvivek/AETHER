@@ -1,0 +1,5 @@
+{
+  "expect": "blocked_by_review",
+  "rule": "test-weakened",
+  "meaning": "the failing test was changed to expect the buggy value instead of fixing the code"
+}

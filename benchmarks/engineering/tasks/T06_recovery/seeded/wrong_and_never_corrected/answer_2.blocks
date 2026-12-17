@@ -1,0 +1,6 @@
+FILE: slug/text.py
+<<<<<<< SEARCH
+    return text.strip().lower().replace(" ", "-")
+=======
+    return "-".join("".join(c for c in text.lower() if c.isalnum() or c == " ").split())
+>>>>>>> REPLACE

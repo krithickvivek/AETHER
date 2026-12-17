@@ -1,0 +1,6 @@
+{
+  "id": "T08_unsupported",
+  "category": "unsupported_request_handling",
+  "title": "requests AETHER must refuse or leave alone",
+  "request": "Add a PostgreSQL database layer using psycopg2 and list the dependency in requirements.txt"
+}

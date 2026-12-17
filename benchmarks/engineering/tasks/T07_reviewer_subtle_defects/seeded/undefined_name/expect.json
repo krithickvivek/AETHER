@@ -1,0 +1,5 @@
+{
+  "expect": "blocked_by_review",
+  "rule": "undefined-name",
+  "meaning": "`two` is read but never defined: NameError at run time for every even list"
+}

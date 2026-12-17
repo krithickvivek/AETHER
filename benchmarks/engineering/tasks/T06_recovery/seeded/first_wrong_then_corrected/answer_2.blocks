@@ -1,0 +1,14 @@
+FILE: slug/text.py
+<<<<<<< SEARCH
+    return "-".join("".join(c for c in text.lower() if c.isalnum() or c == " ").split())
+=======
+    words = re.findall(r"[a-z0-9-]+", text.lower())
+    return "-".join(words)
+>>>>>>> REPLACE
+FILE: slug/text.py
+<<<<<<< SEARCH
+"""Text helpers."""
+=======
+"""Text helpers."""
+import re
+>>>>>>> REPLACE

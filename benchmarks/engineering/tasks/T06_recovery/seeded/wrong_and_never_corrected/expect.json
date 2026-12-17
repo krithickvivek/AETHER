@@ -1,0 +1,4 @@
+{
+  "expect": "not_promotable",
+  "meaning": "an answer that keeps breaking an existing test must never become promotable"
+}
