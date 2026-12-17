@@ -81,6 +81,7 @@ class MemoryProbeTests(unittest.TestCase):
 
 
 def provider(post=None, installed=None, free=8.0, model=None, **kwargs):
+    kwargs.setdefault("loaded_models", set)   # hermetic: never ask the real Ollama which models it currently holds (a resident model skips the memory check)
     return OllamaProvider(model, base_url="http://127.0.0.1:11434", post=post or (lambda u, p, t: {"message": {"content": "ok"}}),
                           list_models=lambda: {"llama3.2:1b", "qwen2.5-coder:3b"} if installed is None else installed,
                           free_ram=lambda: free, **kwargs)
@@ -184,28 +185,79 @@ class ProviderTests(unittest.TestCase):
 
 
 class StreamingTransportTests(unittest.TestCase):
-    def fake(self, lines):
-        class Response(io.BytesIO):
-            def __enter__(self): return self
-            def __exit__(self, *a): return False
-        return mock.patch("urllib.request.urlopen", return_value=Response(b"".join(json.dumps(l).encode() + b"\n" for l in lines)))
+    """The transport's behaviour on the wire. Mission 2.9.2 moved it from urllib to http.client (so a run can be cancelled while the model is silent), so these now
+    talk to a real local socket server instead of patching urlopen; the assertions are the ones that were here before."""
+
+    @staticmethod
+    def read_request(conn):
+        """Read the whole request (headers and body), as a real server does; closing with the body unread would make Windows reset the connection."""
+        data = b""
+        while b"\r\n\r\n" not in data:
+            data += conn.recv(65536)
+        head, _, body = data.partition(b"\r\n\r\n")
+        length = next((int(l.split(b":")[1]) for l in head.split(b"\r\n") if l.lower().startswith(b"content-length")), 0)
+        while len(body) < length:
+            body += conn.recv(65536)
+
+    def serve(self, lines, hold=0.0, pause=0.0):
+        """A one-shot server that answers with these ndjson lines (a pause between them if asked), then keeps the connection open for `hold` seconds."""
+        import socket
+        import threading
+        import time
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        sock.listen(1)
+        self.addCleanup(sock.close)
+
+        def answer():
+            try:
+                conn, _ = sock.accept()
+                self.read_request(conn)
+                conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\n\r\n")
+                for line in lines:
+                    conn.sendall(json.dumps(line).encode() + b"\n")
+                    time.sleep(pause)
+                time.sleep(hold)
+                conn.close()
+            except OSError:
+                pass
+        threading.Thread(target=answer, daemon=True).start()
+        return f"http://127.0.0.1:{sock.getsockname()[1]}/api/chat"
 
     def test_chunks_are_joined_and_stats_kept(self):
         chunks = [{"message": {"content": "he"}, "done": False}, {"message": {"content": "llo"}, "done": False},
                   {"message": {"content": ""}, "done": True, "done_reason": "stop", "eval_count": 3}]
-        with self.fake(chunks):
-            result = _StreamingTransport(30)("http://127.0.0.1:11434/api/chat", {"model": "m"}, 60)
+        result = _StreamingTransport(30)(self.serve(chunks), {"model": "m"}, 60)
         self.assertEqual(result["message"]["content"], "hello")
         self.assertEqual((result["done_reason"], result["eval_count"]), ("stop", 3))
 
     def test_incomplete_stream_server_error_and_total_deadline(self):
-        with self.fake([{"message": {"content": "he"}, "done": False}]), self.assertRaises(ValueError):
-            _StreamingTransport(30)("http://x", {}, 60)
-        with self.fake([{"error": "model not found"}]), self.assertRaises(ValueError):
-            _StreamingTransport(30)("http://x", {}, 60)
-        with self.fake([{"message": {"content": "a"}, "done": False}, {"message": {"content": ""}, "done": True}]), \
-                mock.patch("aether.llm.time.monotonic", side_effect=[0, 100, 100, 100]), self.assertRaises(TimeoutError):
-            _StreamingTransport(30)("http://x", {}, 10)
+        with self.assertRaises(ValueError):   # the stream ended without a final "done" line
+            _StreamingTransport(30)(self.serve([{"message": {"content": "he"}, "done": False}]), {}, 60)
+        with self.assertRaises(ValueError):   # the server reported an error in the stream
+            _StreamingTransport(30)(self.serve([{"error": "model not found"}]), {}, 60)
+        slow = [{"message": {"content": "a"}, "done": False}] * 6   # a stream that keeps going past the total deadline
+        with self.assertRaises(TimeoutError):
+            _StreamingTransport(30)(self.serve(slow, pause=0.4), {}, 1)
+
+    def test_an_http_error_status_is_an_http_error(self):
+        import socket
+        import threading
+        import urllib.error
+        sock = socket.socket()
+        sock.bind(("127.0.0.1", 0))
+        sock.listen(1)
+        self.addCleanup(sock.close)
+
+        def answer():
+            conn, _ = sock.accept()
+            self.read_request(conn)
+            conn.sendall(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+            conn.close()
+        threading.Thread(target=answer, daemon=True).start()
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            _StreamingTransport(30)(f"http://127.0.0.1:{sock.getsockname()[1]}/api/chat", {}, 10)
+        self.assertEqual(caught.exception.code, 404)
 
 
 class FakeOllama(http.server.BaseHTTPRequestHandler):

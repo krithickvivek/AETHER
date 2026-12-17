@@ -163,7 +163,8 @@ class ValidRequestTests(CreateRunTestCase):
         response = self.post({"requirement": CALCULATOR, "planner": "rule"})
         self.assertEqual(response.status_code, 202, response.text)
         body = response.json()
-        self.assertEqual(set(body), {"run_id", "job_id", "kind", "state", "status_url", "run_url", "instance_id"})
+        self.assertEqual(set(body), {"run_id", "job_id", "kind", "state", "status_url", "run_url", "instance_id",
+                                    "project_id", "project_name", "project_created", "task_sequence"})
         self.assertRegex(body["job_id"], JOB_ID)
         self.assertRegex(body["run_id"], r"^[0-9a-f]{12}$")
         self.assertEqual(body["kind"], "plan")
@@ -311,8 +312,8 @@ class ValidationTests(CreateRunTestCase):
 
     def test_the_length_limit_is_2000_characters_after_trimming(self):
         self.invalid({"requirement": "x" * 2001})
-        self.assertEqual(self.post({"requirement": "x" * 2000}).status_code, 202)
-        self.assertEqual(self.post({"requirement": "  " + "y" * 2000 + "  "}).status_code, 202)  # trimmed first
+        self.assertEqual(self.post({"requirement": "Build a calculator " + "x" * 1981}).status_code, 202)
+        self.assertEqual(self.post({"requirement": "  " + "Build a calculator " + "y" * 1981 + "  "}).status_code, 202)  # trimmed first
 
     def test_the_schema_limit_matches_the_one_the_config_endpoint_reports(self):
         limit = self.get("/config").json()["limits"]["requirement_max_chars"]
@@ -411,8 +412,8 @@ class SecurityTests(CreateRunTestCase):
         self.no_side_effects()
 
     def test_a_body_exactly_at_the_limit_is_read_and_then_judged_by_its_content(self):
-        padding = " " * (MAX_BODY_BYTES - len(b'{"requirement": "a"}'))
-        response = self.post(content=b'{"requirement": "a"}' + padding.encode(),
+        padding = " " * (MAX_BODY_BYTES - len(b'{"requirement": "Build a calculator"}'))
+        response = self.post(content=b'{"requirement": "Build a calculator"}' + padding.encode(),
                              headers={"Content-Type": "application/json"})
         self.assertEqual(response.status_code, 202, response.text)
 

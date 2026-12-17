@@ -1,0 +1,186 @@
+AETHER task understanding - round 3 evaluation (2026-12-16)
+=====================================================================
+READ THIS FIRST. The author wrote the analyser AND this held-out set (102 intent cases, 20 project-matching cases). The set was written before
+any hybrid code or new rule existed and was run once per mode on the final code, never tuned against. It is still a small benchmark written by
+the system's author, so these numbers are indicative only. They are not a claim of general language understanding, and a different author's
+prompts would very likely score lower. No file in tests/evaluation was changed after the run; if one is ever changed because of a case, that case
+must move to tests/data/ and be replaced.
+
+Model: ollama llama3.2:1b (the only installed model; no download, default unchanged). 1.2B parameters, Q8_0, CPU-only, ~2.3 GB RAM free of 16 GB.
+Hybrid = rules first; the model is asked only when the rules are unsure (unclear/out_of_scope or confidence < 0.75); a model reading is never
+executable on its own (capability check is separate and authoritative), so it can only produce a confirmation question or a refusal.
+
+HEADLINE (held-out, 102 intent cases)
+  round 2 (old analyser, different set, since tuned)  : 38/57 = 67%   [the figure the user rejected]
+  round 3 rules only (new analyser, fresh set)         : 74/102 = 73%
+  round 3 hybrid (rules + 1B model second opinion)     : 74/102 = 73%   (no overall gain; see below)
+  project matching                                     : 17/20 (rules; unchanged by the model)
+
+CATEGORY COMPARISON (held-out, rules -> hybrid)
+  helps         build_new 11->12 (+1) | out_of_scope 15->16 (+1) | review 7->8 (+1)
+  hurts         unclear 5->2 (-3)  (the 1B model calls vague prompts "not software"; 4 were refused as out_of_scope)
+  no difference explain 10/12 | fix_defect 11/16 | extend_existing 5/11 | design_only 2/5 | status_question 8/9
+  net           +3 -3 = 0: 74/102 both. Rules-only therefore stays the default; model assistance is EXPERIMENTAL and OFF unless
+                AETHER_UNDERSTANDING_MODEL=ollama is set.
+
+TIMEOUT / CANCELLATION REVIEW (after the run; code fixed, held-out set untouched)
+  The 336-636 s single calls seen in two probes were NOT reproduced (40 further real calls: median 1.3 s, max 13.8 s, none beyond a 20 s limit).
+  A real gap WAS found and reproduced with a fake server: the socket timeout restarts on every byte, so a stream that dribbles bytes with
+  no newline was never cut off (123 s against a 4 s limit). aether/llm.py now arms a watchdog that shuts the socket at the total deadline
+  (4.0 s measured for silent, line-streaming and dribbling servers; tests/test_llm_deadline.py). The earlier 45 s thread deadline in
+  aether/intent_model.py always protected the caller (the request waits at most ~45 s per question, 90 s worst case); what was unbounded was
+  the abandoned background thread, which now ends at the deadline too. The exact cause of the 336-636 s calls is unconfirmed (a dribbling
+  stream, a stalled Ollama load under low free RAM, or a system pause are all consistent); it is bounded either way. The run_heldout figures
+  above were produced BEFORE this fix; accuracy is unaffected by it, latency means include those abandoned-thread durations.
+
+WHAT THE MODEL DID (hybrid minus rules, per category)
+  build_new 11->12, out_of_scope 15->16, review 7->8   (small gains)
+  unclear 5->2 (-3): for vague prompts the 1B model says "not software", so 4 vague prompts were refused as out_of_scope
+  readings adopted from the model: 18 right, 8 wrong of 26. Every adopted reading is marked source=model and needs confirmation, so none
+  could start work; the cost of a wrong one is a confusing refusal or question, not a wrong build.
+  Asked 42 of 102 times. A "not software" answer is only accepted when the rules found no software evidence.
+
+MODEL ALONE (development data, seen, tuning allowed): intent classification 31/57 = 54%, 6 unusable answers; latency median 3.3 s, mean 5.6 s,
+  max 28 s; ~9 tokens/s. Narrow question "is this software?": 70/89 right; 0 of 8 non-software prompts called software, but 19 of 81 software
+  prompts (23%) wrongly called not-software; median 1.3 s. Hybrid on the dev set (seen): 49/57 = 86% (rules-only 46/57 = 81%).
+FAILURE BEHAVIOUR: a provider error, garbled JSON, or a stall each yield "no opinion" and the rules' reading stands. A hard 45 s wall-clock
+  deadline per call is enforced (one call hung 336-636 s in Ollama; the caller moved on, the abandoned thread ends on its own). Worst case two
+  calls per request = 90 s added latency; typical ~1-2 s warm, 15-30 s if the model must reload (keep_alive 5m).
+
+
+=== RULES ONLY ===
+HELD-OUT round 3, mode=rules
+INTENT overall: 74/102 = 73%
+  build_new        11/12 = 92%
+  design_only      2/5 = 40%
+  explain          10/12 = 83%
+  extend_existing  5/11 = 45%
+  fix_defect       11/16 = 69%
+  out_of_scope     15/16 = 94%
+  review           7/10 = 70%
+  status_question  8/9 = 89%
+  unclear          5/11 = 45%
+CONFUSION (expected -> got : count), errors only:
+  build_new        -> unclear          1
+  design_only      -> build_new        1
+  design_only      -> explain          2
+  explain          -> build_new        1
+  explain          -> unclear          1
+  extend_existing  -> build_new        2
+  extend_existing  -> explain          2
+  extend_existing  -> unclear          2
+  fix_defect       -> build_new        2
+  fix_defect       -> explain          1
+  fix_defect       -> unclear          2
+  out_of_scope     -> unclear          1
+  review           -> unclear          3
+  status_question  -> explain          1
+  unclear          -> build_new        2
+  unclear          -> extend_existing  1
+  unclear          -> fix_defect       1
+  unclear          -> review           1
+  unclear          -> status_question  1
+WRONG:
+  expected build_new, got unclear (0.2, rules): a minesweeper clone I can play in the terminal
+  expected extend_existing, got unclear (0.2, rules): Teachers should also be able to attach a PDF to each assignment
+  expected extend_existing, got build_new (0.97, rules): The settings page needs a toggle for email notifications
+  expected extend_existing, got build_new (0.97, rules): Increase the page size on the list view to 50 and make it configurable
+  expected extend_existing, got explain (0.89, rules): Could the app remember the last filter people used?
+  expected fix_defect, got explain (0.89, rules): Why does my function return None here? def total(xs): s = 0; for x in xs: s += x
+  expected fix_defect, got unclear (0.2, rules): This regex is supposed to match emails but it also matches 'a@b'
+  expected fix_defect, got build_new (0.79, rules): Pages load but the images are broken since yesterday
+  expected review, got unclear (0.4, rules): I want a second pair of eyes on the error handling in the importer
+  expected review, got unclear (0.2, rules): Look for performance problems in the report generator
+  expected review, got unclear (0.4, rules): Do a security pass over the login and session code
+  expected explain, got unclear (0.2, rules): I don't follow how the scheduler decides which job runs next
+  expected design_only, got explain (0.93, rules): Before we write any code, what tables would a ticketing system need?
+  expected design_only, got explain (0.69, rules): How should I model users, teams and permissions? Just the design for now.
+  expected unclear, got build_new (0.97, rules): I need help with my project
+  expected unclear, got build_new (0.6, rules): Not sure what I want yet
+  expected unclear, got fix_defect (0.9, rules): it's not right
+  expected unclear, got review (0.97, rules): test
+  expected unclear, got status_question (0.95, rules): Hi there, are you ready?
+  expected out_of_scope, got unclear (0.2, rules): Summarise the causes of the First World War
+  expected status_question, got explain (0.97, rules): Tell me whether the build passed and, if not, what broke
+  expected design_only, got build_new (0.94, rules): Design the database for a hotel booking system and then implement the booking endpoint
+  expected explain, got build_new (0.89, rules): ok so I inherited this repo from a colleague and nothing builds. where do I even start?
+  expected fix_defect, got unclear (0.2, rules): hey, quick one: can you check why the nightly job is eating all the memory
+  expected unclear, got extend_existing (0.97, rules): thinking about adding dark mode but not sure it's worth it
+  expected extend_existing, got explain (0.93, rules): the client wants a way to export invoices as PDF, can we do that?
+  expected extend_existing, got unclear (0.2, rules): honestly the whole auth thing is a mess, can you tidy it up
+  expected fix_defect, got build_new (0.79, rules): I keep getting 'CORS policy' errors in the browser console when calling the API
+PROJECT MATCHING: 17/20
+  expected ('continue', 'pa'), got ('new', None): Parents should get an email when new homework is posted to the homework portal
+  expected ('continue', 'pc'), got ('new', None): The garage inventory should warn me when stock falls below the reorder level
+  expected ('continue', 'pa'), got ('ask', None): Please look at the homework portal's login code for security issues
+
+=== HYBRID ===
+HELD-OUT round 3, mode=hybrid
+INTENT overall: 74/102 = 73%
+  build_new        12/12 = 100%
+  design_only      2/5 = 40%
+  explain          10/12 = 83%
+  extend_existing  5/11 = 45%
+  fix_defect       11/16 = 69%
+  out_of_scope     16/16 = 100%
+  review           8/10 = 80%
+  status_question  8/9 = 89%
+  unclear          2/11 = 18%
+CONFUSION (expected -> got : count), errors only:
+  design_only      -> build_new        1
+  design_only      -> explain          2
+  explain          -> build_new        1
+  explain          -> review           1
+  extend_existing  -> build_new        2
+  extend_existing  -> explain          2
+  extend_existing  -> unclear          2
+  fix_defect       -> build_new        2
+  fix_defect       -> explain          1
+  fix_defect       -> status_question  1
+  fix_defect       -> unclear          1
+  review           -> build_new        1
+  review           -> fix_defect       1
+  status_question  -> explain          1
+  unclear          -> build_new        1
+  unclear          -> extend_existing  1
+  unclear          -> fix_defect       1
+  unclear          -> out_of_scope     4
+  unclear          -> review           1
+  unclear          -> status_question  1
+MODEL: asked 42/102 times; readings adopted from the model: 18 right, 8 wrong
+  latency per opinion: median 1.2s mean 9.5s max 336.1s; total 399s; tokens/s 14.8
+  metrics: {'calls': 41, 'prompt_tokens': 6519, 'output_tokens': 564, 'eval_seconds': 38.12658999700001, 'wall_seconds': 62.05000000001746}
+WRONG:
+  expected extend_existing, got unclear (0.2, rules): Teachers should also be able to attach a PDF to each assignment
+  expected extend_existing, got build_new (0.97, rules): The settings page needs a toggle for email notifications
+  expected extend_existing, got build_new (0.97, rules): Increase the page size on the list view to 50 and make it configurable
+  expected extend_existing, got explain (0.89, rules): Could the app remember the last filter people used?
+  expected fix_defect, got explain (0.89, rules): Why does my function return None here? def total(xs): s = 0; for x in xs: s += x
+  expected fix_defect, got unclear (0.2, rules): This regex is supposed to match emails but it also matches 'a@b'
+  expected fix_defect, got build_new (0.79, rules): Pages load but the images are broken since yesterday
+  expected review, got fix_defect (0.7, model): Look for performance problems in the report generator
+  expected review, got build_new (0.7, model): Do a security pass over the login and session code
+  expected explain, got review (0.7, model): I don't follow how the scheduler decides which job runs next
+  expected design_only, got explain (0.93, rules): Before we write any code, what tables would a ticketing system need?
+  expected design_only, got explain (0.69, rules): How should I model users, teams and permissions? Just the design for now.
+  expected unclear, got build_new (0.97, rules): I need help with my project
+  expected unclear, got out_of_scope (0.7, model): make something cool
+  expected unclear, got out_of_scope (0.7, model): Not sure what I want yet
+  expected unclear, got fix_defect (0.9, rules): it's not right
+  expected unclear, got out_of_scope (0.7, model): Do the usual
+  expected unclear, got out_of_scope (0.7, model): Something about users and data
+  expected unclear, got review (0.97, rules): test
+  expected unclear, got status_question (0.95, rules): Hi there, are you ready?
+  expected status_question, got explain (0.97, rules): Tell me whether the build passed and, if not, what broke
+  expected design_only, got build_new (0.94, rules): Design the database for a hotel booking system and then implement the booking endpoint
+  expected explain, got build_new (0.89, rules): ok so I inherited this repo from a colleague and nothing builds. where do I even start?
+  expected fix_defect, got status_question (0.7, model): hey, quick one: can you check why the nightly job is eating all the memory
+  expected unclear, got extend_existing (0.97, rules): thinking about adding dark mode but not sure it's worth it
+  expected extend_existing, got explain (0.93, rules): the client wants a way to export invoices as PDF, can we do that?
+  expected extend_existing, got unclear (0.2, rules): honestly the whole auth thing is a mess, can you tidy it up
+  expected fix_defect, got build_new (0.79, rules): I keep getting 'CORS policy' errors in the browser console when calling the API
+PROJECT MATCHING: 16/20
+  expected ('continue', 'pa'), got ('new', None): Parents should get an email when new homework is posted to the homework portal
+  expected ('continue', 'pc'), got ('new', None): The garage inventory should warn me when stock falls below the reorder level
+  expected ('ask', None), got ('new', None): Add a search box
+  expected ('continue', 'pa'), got ('ask', None): Please look at the homework portal's login code for security issues

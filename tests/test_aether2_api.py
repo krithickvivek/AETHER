@@ -48,8 +48,8 @@ class GenerationApiCase(ApiTestCase):
     def finished(self, job_id):
         return wait_for(lambda: (j := self.job(job_id))["state"] != "running" and j)
 
-    def plan(self, requirement, build_method="generated", planner="rule"):
-        response = self.post("/runs", {"requirement": requirement, "planner": planner, "build_method": build_method})
+    def plan(self, requirement, build_method="generated", planner="rule", **extra):
+        response = self.post("/runs", {"requirement": requirement, "planner": planner, "build_method": build_method, **extra})
         self.assertEqual(response.status_code, 202, response.text)
         body = response.json()
         job = self.finished(body["job_id"])
@@ -246,7 +246,7 @@ class AiSlotAndModelsEndpoint(GenerationApiCase):
                 return super().complete(system, prompt, **kw)
         self.app.state.code_provider = Slow()
         first, _ = self.plan(EXPENSE)
-        second, _ = self.plan(EXPENSE)
+        second, _ = self.plan(EXPENSE, new_project=True)   # a separate project: the AI slot, not the project's slot, is under test
         job_id = self.approve(first, strategy="generated").json()["job"]["job_id"]
         busy = self.approve(second, strategy="generated")
         self.assert_error(busy, 429, "planner_busy")

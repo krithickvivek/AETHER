@@ -252,7 +252,7 @@ class MemoryTests(PipelineCase):
         self.assertTrue((self.store.run_dir(context.run_id) / "events.jsonl").is_file())   # history lives with the run
 
     def test_unverified_outcomes_are_refused_with_a_reason(self):
-        failed = self.build(requirement="Something no template fits at all xyzzy")
+        failed = self.build(requirement="Build an unusual xyzzy application that no template fits at all")
         self.assertFalse(consider(self.memory(), failed).stored)
         unreviewed = self.build(verification="off")
         verdict = consider(self.memory(), unreviewed)

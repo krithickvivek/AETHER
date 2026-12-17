@@ -18,11 +18,26 @@ except ImportError as error:
 ROOT = Path(__file__).resolve().parent.parent
 EXPECTED_ENDPOINTS = {
     ("DELETE", f"{API}/history"),   # Task 014.7: clear the history list (runs and projects are untouched)
+    ("PUT", f"{API}/settings/verification"),   # Mission 3: set the verification mode (the environment variable still wins)
+    ("GET", f"{API}/settings/verification"),
+    ("GET", f"{API}/projects"),   # Mission 2.6 P0: projects (read only; a project is created by POST /runs)
+    ("GET", f"{API}/projects/{{project_id}}"),
+    ("POST", f"{API}/projects/import/preview"),   # Mission 2.6 Checkpoint B: read a local folder (writes nothing); Origin-protected
+    ("POST", f"{API}/projects/import"),           # accept the previewed folder: writes a read-only snapshot
+    ("GET", f"{API}/projects/{{project_id}}/conversation"),   # Mission 2.7: the project's conversation and rooms (read only)
+    ("POST", f"{API}/projects/{{project_id}}/messages"),       # Mission 2.7: say something to the project (the Manager routes it)
+    ("GET", f"{API}/runs/{{run_id}}/engineering"),                 # Mission 2.9: what an engineering run did (plan, diff, tests, review, promotion), from its record
+    ("POST", f"{API}/runs/{{run_id}}/engineering/promotion"),      # Mission 2.9: the user's explicit decision to promote reviewed changes (backend-enforced)
+    ("POST", f"{API}/runs/{{run_id}}/engineering/rollback"),       # Mission 2.9: restore what a promotion replaced
+    ("GET", f"{API}/projects/{{project_id}}/snapshots"),
+    ("GET", f"{API}/projects/{{project_id}}/snapshots/{{snapshot_id}}"),
     ("POST", f"{API}/runs"),   # Task 014.5: the first write endpoint (starts planning in the background)
     ("POST", f"{API}/runs/{{run_id}}/approve"),   # Task 014.6: approve (records the decision, runs the Developer on a job)
     ("POST", f"{API}/runs/{{run_id}}/reject"),    # Task 014.6: reject (records the decision and cancels, synchronously)
+    ("POST", f"{API}/runs/{{run_id}}/cancel"),    # Mission 2.9.2: stop the operation running on a run (Origin-protected)
     ("GET", f"{API}/agents"),   # Task 3.1: the agent directory (read only)
     ("GET", f"{API}/runs/{{run_id}}/trace"),   # the run's communication trace (read only)
+    ("GET", f"{API}/runs/{{run_id}}/snapshot-context"),   # the snapshot an existing-project run is pinned to, and what it shows (read only)
     ("GET", f"{API}/health"),
     ("GET", f"{API}/config"),
     ("GET", f"{API}/planners/ollama/status"),
@@ -94,16 +109,20 @@ class ApiSurfaceTests(ApiTestCase):
         self.assertEqual(found, EXPECTED_ENDPOINTS)
         self.assertEqual({(m, p) for m, p in found if m != "GET"},
                          {("POST", f"{API}/runs"), ("POST", f"{API}/runs/{{run_id}}/approve"),
-                          ("POST", f"{API}/runs/{{run_id}}/reject"), ("DELETE", f"{API}/history")},
-                         "the write endpoints: POST /runs, approve, reject (Phase 3) and DELETE /history (Task 014.7)")
+                          ("POST", f"{API}/runs/{{run_id}}/reject"), ("POST", f"{API}/runs/{{run_id}}/cancel"), ("DELETE", f"{API}/history"),
+                          ("PUT", f"{API}/settings/verification"), ("POST", f"{API}/projects/import/preview"), ("POST", f"{API}/projects/import"),
+                          ("POST", f"{API}/projects/{{project_id}}/messages"), ("POST", f"{API}/runs/{{run_id}}/engineering/promotion"),
+                          ("POST", f"{API}/runs/{{run_id}}/engineering/rollback")},
+                         "the write endpoints: POST /runs, approve, reject (Phase 3), DELETE /history (Task 014.7), PUT /settings/verification")
 
     def test_no_route_is_registered_for_any_method_but_get_except_the_four_write_routes(self):
-        posts = {f"{API}/runs", f"{API}/runs/{{run_id}}/approve", f"{API}/runs/{{run_id}}/reject"}
+        posts = {f"{API}/runs", f"{API}/runs/{{run_id}}/approve", f"{API}/runs/{{run_id}}/reject", f"{API}/runs/{{run_id}}/cancel", f"{API}/projects/import/preview", f"{API}/projects/import", f"{API}/projects/{{project_id}}/messages",
+                 f"{API}/runs/{{run_id}}/engineering/promotion", f"{API}/runs/{{run_id}}/engineering/rollback"}
         for route in self.app.routes:
             methods = getattr(route, "methods", None)
             if methods and route.path.startswith(API):
                 allowed = [{"POST"}] if route.path in posts else [{"GET"}, {"DELETE"}] if route.path == f"{API}/history" \
-                    else [{"GET"}]
+                    else [{"GET"}, {"PUT"}] if route.path == f"{API}/settings/verification" else [{"GET"}]
                 self.assertIn(set(methods) - {"HEAD"}, allowed, route.path)
 
     def test_every_endpoint_has_an_operation_id_and_documents_its_errors(self):

@@ -177,7 +177,7 @@ class Running(unittest.TestCase):
         self.assertIn("INCONCLUSIVE", to_markdown(evaluation))
 
     def test_low_memory_is_also_not_run(self):
-        provider = OllamaProvider("qwen2.5-coder:3b", role=CODE, list_models=lambda: {"qwen2.5-coder:3b"}, free_ram=lambda: 1.0,
+        provider = OllamaProvider("qwen2.5-coder:3b", role=CODE, list_models=lambda: {"qwen2.5-coder:3b"}, free_ram=lambda: 1.0, loaded_models=set,
                                   post=lambda u, p, t: self.fail("must not be called"))
         self.assertEqual(evaluate(provider).status, "not_run")
 
