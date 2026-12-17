@@ -161,3 +161,24 @@ request/answer pairs; its number counts messages.
 **Limits.** Updates are polling (1.5 s), not server push; there is no streaming endpoint. A run approved from another browser tab is picked
 up on the next refetch (window focus or navigation), not instantly. Conversation grouping stops at the evidence the backend stores (parent
 links and task ids). Template runs finish in about a second, so the live view is best observed with a slower (generated) build.
+
+## Verification setting and the correction-loop demonstration (Mission 3)
+
+**Verification is a setting.** `aether/runtime_settings.py` keeps one JSON file, `settings.json`, beside the history file
+(`AETHER_SETTINGS_FILE` overrides the path). Precedence: `AETHER_VERIFICATION` (when set and not empty) > the saved value > `off`.
+The environment variable *pins* the value: the interface shows it locked and `PUT` answers `409 setting_pinned`; a saved value is kept and
+applies again once the variable is unset and the API restarted. An unknown or damaged saved value is ignored and reported, never guessed.
+API: `GET /api/v1/settings/verification` (value, source, pinned, choices, sandbox status) and `PUT` (same path, `{"value": "off|review|review+test"}`,
+a write route: needs an allowed Origin, refused in read-only mode). Settings page: a "Verification" panel. The mode is read when a build starts
+(and again when an approved run resumes); a change never alters an agent that is already running. The run does not record the mode as a field;
+the agents that took part are visible in its events and agent states. `review+test` can be saved without a sandbox; the panel states that the
+Tester would then report tests as found but not run (this is never presented as a passed test).
+
+**Correction-loop demonstration.** In normal runs nothing damages a file between the Developer and the Reviewer, so the loop (Reviewer
+`correction_request` -> Developer, after a Safety check, restores the template file -> `correction_result` -> re-review) rarely appears. At
+approval the owner can tick "Demonstrate the correction loop" (`demonstration: "correction_loop"` in the approve body). Then a visibly named
+`Demonstration` step (aether/demonstration.py) appends one comment line to the run's own `workspace/README.md` between Developer and Reviewer.
+Everything after that is the real Reviewer, Developer, Safety agent and bus; no message is written by the demonstration. The run carries
+`notes.demonstration = correction_loop`, the Orchestrator shows a "Demonstration run" banner, and the Manager delegation to "Demonstration" is
+in the conversation list. Refused with `422 demonstration_unavailable` (nothing recorded) when verification is off or the project is
+model-generated (the Developer only restores template files). Real container execution is unrelated and unchanged.

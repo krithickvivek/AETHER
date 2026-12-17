@@ -191,3 +191,182 @@ REAL: live generated run (local llama3.2:1b) watched in the browser: messages ar
 reloaded with the same conversation; 1440/1024/768/390 px: no horizontal overflow.
 NOT VERIFIED: Reviewer->Developer correction loop in the UI (only reproducible through the test harness); real container execution; push/stream.
 Limits: polling (1.5 s) not push; template runs finish in ~1 s so live view is best seen on a slower build.
+
+=== Mission 3: verification setting + correction-loop demonstration (2026-12-10) ===
+DONE: aether/runtime_settings.py (settings.json beside the history file; AETHER_VERIFICATION pins and wins; saved value else off). verification_setting() now
+uses it. API: GET/PUT /api/v1/settings/verification (PUT is a new write route; 409 setting_pinned, 405 read-only, 422 bad value). Settings page "Verification" panel.
+Approval: optional "Demonstrate the correction loop" (approve body demonstration=correction_loop) -> labelled "Demonstration" step damages the run's own workspace
+README.md once; the real Reviewer/Developer/Safety/bus then run the loop. Run note demonstration=correction_loop; Orchestrator banner. Refused (422 demonstration_unavailable)
+when verification is off or the project is generated.
+TESTS: tests/test_api_settings.py (9), tests/test_demonstration.py (4), contract test updated for the new routes; frontend SettingsPage.test.tsx (5), approvals demo tests (2), banner tests (2).
+REAL (scratch API 18766 + Vite 15174, own store, nothing of the user's touched): setting saved, survives reload; pinned view with env set (Off disabled, 409 on PUT, saved value kept);
+real run approved from the UI with the demonstration ticked: correction_request #17 Reviewer->Developer and correction_result #20 (both done, direct) seen in the workspace; review verdict ok after.
+NOT DONE / LIMITS: the user's own API on 8765 still runs the older code (needs a restart to expose the setting); real container execution still unverified (no Docker/Podman).
+
+=== Mission 2.6-2.9 inspection (2026-12-15) ===
+Read-only inspection. No application code changed. Wrote AETHER_PRODUCT_GAP_ANALYSIS.md, AETHER_AGENT_CAPABILITY_MATRIX.md, AETHER_TASK_UNDERSTANDING_AUDIT.md, AETHER_MISSION_2_9_ROADMAP.md.
+Key finding: 10 of 11 sample prompts get a generic build plan with no executable route; failure is deferred until after approval. Open decisions are listed in the roadmap.
+
+=== Mission 2.6-2.9 revised plan (2026-12-15) ===
+Owner decisions incorporated. Wrote AETHER_PROJECT_ARCHITECTURE.md, rewrote AETHER_MISSION_2_9_ROADMAP.md (v2). Design only; no code changed.
+
+=== Mission 2.6 P0 project core + model licence record (2026-12-15) ===
+Added aether/projects.py, GET /projects, GET /projects/{id}, optional project_id on POST /runs, one-executing-task-per-project (409 project_busy at approve), project association in run notes (no schema bump). docs/MODEL_LICENSES.md got a verified licence record (research only; nothing downloaded). Tests: tests/test_projects.py, tests/test_api_projects.py. Decisions applied in roadmap section 9 and architecture sections 11-12.
+
+
+================================================================================
+2026-12-15  Mission 2.6, Checkpoint A: task understanding and capability analysis
+================================================================================
+Implemented (all uncommitted; no Git operations were performed):
+- aether/understanding.py: clause-level analysis (mood, predicate, object reference, context), intents, evidence, confidence, follow-up
+  matching (TF-IDF over stems + name/context/continuation cues), analysis_from_dict.
+- aether/capabilities.py: routes template/generate/inspect/design with availability and reasons; refusal rule (confident non-build, no route).
+- aether/planner.py: IntentPlanner (typed plans for non-build intents; build plans unchanged).
+- aether_api: planning.py (understand before assignment, build_digests, analysis stored in run notes), jobs.py ProjectChoiceRequired (409),
+  decisions.py NoExecutableRoute (422) in _check_approvable, understanding_view.py, schemas (CreateRunRequest.new_project, RunView.analysis),
+  presenters (analysis + can_approve), errors.
+- Frontend: UnderstandingPanel, project chooser in the Composer, types, regenerated openapi/schema.
+- Tests: tests/test_understanding.py (30), tests/test_api_understanding.py (12), tests/data/intent_cases.py (labelled sets).
+Accuracy on author-written sets: dev 30/30, hold-out 28/28, blind 28/28 and 20/20 (first look before fixes 18/28 and 14/20: the
+blind sets exposed phrasal verbs, action nouns, wish statements, problem-report phrasing and status questions, all fixed generally).
+Disclosure: rules and sets share an author; this is a regression guard, not an accuracy claim on others' prompts.
+Not done: model second opinion; folder ingestion (Checkpoint B); anything beyond Python builders.
+Checkpoint A stops here for review; Checkpoint B has NOT been started.
+
+
+================================================================================
+2026-12-15  Mission 2.6, Checkpoint A review round 2
+================================================================================
+1. Manager integration: TaskBrief gained intent, intent_confidence, requirements, project_id, capability (defaulted). ManagerAgent.understand
+   analyses + assesses every requirement (or uses the API's project-aware analysis), stores notes["analysis"], logs the reading, and enforces the
+   capability guard in approve() (ApprovalBlocked). IntentPlanner now reads brief.intent and is applied in aether_ui.workflow.start_project.
+   Streamlit app.py shows the explanation when approval is blocked.
+2. Safety: aether.capabilities.block_for is the one guard (clarification vs unsupported). POST /runs: 422 clarification_needed for unclear requests
+   (nothing created). Approval: 422 clarification_needed / no_executable_route; overrides cannot bypass. Historical runs (no analysis) unchanged.
+3. Matching: similarity alone never continues; existing-work requests need a name/cue/context/only-project signal; ambiguous -> ask; build
+   requests are new projects unless they say they continue earlier work; new_project forces a new project.
+4. Independent evaluation (tests/evaluation): intent 38/57 = 67%, matching 11/16. NOT tuned. Regression sets still pass.
+Test changes: tests/test_api_create_run.py length-limit tests used "x"*2000 (now correctly refused as unclear) and now use a clear request;
+tests/test_aether2_api.py plans the second run as a separate project. New tests in test_understanding.py (39) and test_api_understanding.py.
+Checkpoint B has NOT been started.
+
+============================================================
+2026-12-16  Mission 2.6 round 3: hybrid task understanding (Checkpoint B NOT started)
+============================================================
+Request: 67% independent intent accuracy is not enough; hybrid (rules + local model second opinion), fresh held-out set, weak categories
+(debug, review, status, unclear, non-software), safety rules, no downloads, no default-model change, no Git.
+Built: out_of_scope intent and structural rules (symptoms, quality questions, state-of-work, vague pronouns) in aether/understanding.py;
+aether/intent_model.py (two-question second opinion on llama3.2:1b, 45 s deadline, strict parser, deterministic combine; OFF unless
+AETHER_UNDERSTANDING_MODEL=ollama); capabilities/approval: a model-sourced reading is never executable, out_of_scope refused honestly; API 422
+out_of_scope; AnalysisView.source/model_opinion; UI labels. tests/test_intent_model.py (23), more in test_understanding.py (47).
+Evaluation: tests/evaluation/heldout_round3.py (102 intent + 20 matching, written first, run once per mode). Rules 74/102 = 73%, hybrid
+74/102 = 73%, matching 17/20. The 1B model gave no net gain: it helped build/review/out_of_scope slightly and hurt "unclear". Full table and
+confusion patterns: tests/evaluation/RESULTS_round3_2026-12-16.txt. Round-2 files moved to tests/data/dev_round2.py (now development data).
+No model downloaded or installed; default model unchanged; the held-out set was not tuned against.
+
+2026-12-16 (review of round 3): rules-only stays the default; model assistance is experimental and off. Added tests/evaluation/README.md
+(run_heldout.py is the authoritative evaluation; no stale commands remain). Timeout review: found and fixed a socket-timeout gap in aether/llm.py
+(dribbled bytes without a newline were never cut off); tests/test_llm_deadline.py; the 336-636 s probe stalls were not reproduced. Added a
+test that a model-sourced reading of a template-buildable request cannot be approved. Held-out set unmodified (sha256 in the README).
+2026-12-16 (Checkpoint B, existing-project ingestion; Mission 2.6): built the read-only two-step import (preview, then accept with a single-use token).
+New: aether/ingestion.py (path validation, bounded scan, snapshot store, tokens), aether/inspection.py (static project summary, secret detection),
+aether_api/ingest_view.py, POST /projects/import/preview + POST /projects/import (both write-protected), GET /projects/{id}/snapshots[/{sid}],
+frontend Projects page (preview with counts, exclusion reasons, summary + uncertainty, accept/cancel, snapshot manifest + integrity badge). Project
+records gained optional snapshot_ids/current_snapshot/import_info (omitted when empty; older projects serialise unchanged). Defaults 2,000 files / 256 KB /
+25 MB (env-configurable, hard ceilings); links and Windows junctions never followed (reparse-tag check, measured); credential files never opened; files with
+secret-shaped content excluded and never stored; no absolute path stored or returned; original folder never written (write-guard test + fingerprint);
+no project code executed, nothing installed; snapshot = read-only byte copy + manifest (size, SHA-256) + summary computed from the copy; tamper-evident.
+Capabilities: ingestion_available=True but agents_read_snapshots=False, so review/debug/extend of an imported project stays refused with an honest message
+(agents that read a snapshot are Mission 2.7). Found while testing: NTFS directory timestamps move lazily (fingerprint ignores them); a stray word
+"subprocess" in a docstring tripped the existing no-host-execution guard (reworded, which also confirms the new code starts no processes); API in dev
+mode needs --dev for the Vite origin (the Origin check refused the preview from :5173, as designed).
+Verification: backend 1534 tests OK (new: tests/test_ingestion.py 73, tests/test_api_import.py 25, capability tests in test_understanding.py);
+tsc and eslint clean; vitest 242 passed (11 new in ProjectsPage.test.tsx); Playwright 63 passed / 14 skipped (Projects added to the nav and contrast checks);
+browser inspection of preview, accept, snapshot page and a refused path done against a sample project; on-disk check: snapshot files read-only, no secret or path
+in any stored file or the API log, no marker files from setup.py/conftest.py. Held-out evaluation set unchanged. No model downloaded; no Git operations.
+
+2026-12-16  Mission 2.6 Checkpoint B remediation (content inspection; snapshots as the source of analysis). Nothing committed.
+New: aether/codeinspect.py (static content inspection: Python via ast; JS/TS, Go, Java via bounded regexes; modules, import graph resolved inside the snapshot,
+routes, entry points, env-var NAMES, config, frameworks confirmed from imports, patterns, uncertainty, unsupported/unreadable files; every item observed|inferred
+with file:line evidence; secret files skipped, all strings redacted and swept; size/line/time bounded); aether/snapshot_context.py (SnapshotPin pinned to the run
+from the project's own record; grounded answer for explain requests; relevant-file retrieval); aether_api/snapshot_view.py and GET /runs/{id}/snapshot-context.
+Changed: inspection.summarise (adds `code`, purpose.basis, frameworks declared vs observed, honest architecture basis); ingestion (limits passed through,
+load_manifest refuses a manifest naming another project); capabilities (route snapshot_report, Capability.answerable/snapshot_id, Block kind "answered", honest
+snapshot-specific limitation for review/fix/extend); manager/workflow/planning (pin threaded to ManagerAgent; Manager event names project and snapshot);
+understanding (find/spot/locate a bug is a fix request); schemas/openapi/types; frontend (code-analysis section, SnapshotContextPanel on the planning page,
+"Ask about this project", UnderstandingPanel answered state); docs (ARCHITECTURE 14.1).
+Rules kept: original folder never read after acceptance (tests mock scan/open/scandir under it and delete the folder); nothing executed or installed; no model
+used for the answer; Project A cannot reach Project B's snapshot (tampered pin, wrong snapshot list, copied snapshot folder all refused); capability and approval
+guards unchanged in effect (explain is answered not approved; review/debug/extend stay refused honestly); old projects and old snapshots unchanged.
+Verification: backend 1586 OK (new: test_codeinspect 28, test_api_snapshot_context 20, additions in test_understanding); see the final report for frontend and
+Playwright figures. No model downloaded; default model unchanged; no Git operations.
+
+==============================================================================
+2026-12-16  Mission 2.6, final Checkpoint B validation: read-only review of snapshots
+==============================================================================
+Done: review and bug-finding requests on an imported project are answered read-only from the accepted snapshot (aether/review_scope.py, aether/reviewcheck.py,
+snapshot_context review mode). Findings carry file:line evidence and are labelled "confirmed observation" or "potential issue" (never a confirmed bug); unsupported
+languages and skipped files are reported. Requests that ask for changes, and all extensions, stay refused, name the missing capability (an agent that edits a copy
+of the code and checks it, Mission 2.7), keep the project and snapshot IDs, and cannot be approved.
+Understanding fixes: "identify potential issues / find suspicious patterns" are REVIEW; "implement/integrate X" with a project in context is EXTEND; the planner keeps a
+named project in context so "Add a weight field to the parcel model" is an extension, not a new build. Held-out set not touched or tuned against.
+Frontend: label badges in SnapshotContextPanel, updated Projects wording and examples; e2e: review answered, extension refused.
+No Git operations; no model downloaded; default model unchanged; nothing committed.
+
+==============================================================================
+2026-12-16  Full implementation sprint: Missions 2.7, 2.8 and 2.9
+==============================================================================
+2.7 Project workspaces and rooms: aether/conversation.py (a read-only feed over each run's real messages and events, plus an append-only project conversation
+file for the person's messages and the Manager's replies), aether_api/conversation_routing.py (a posted message goes through the real Manager: a status question is
+answered from records, anything else enters start_planning; refusals are recorded as refused replies, never as agent work), GET /projects/{id}/conversation and
+POST /projects/{id}/messages, six rooms as filters, project_busy unchanged. Frontend: ProjectRooms. Tests: tests/test_api_rooms.py (20).
+2.8 Orchestration Studio: /studio/:runId, a full-screen route built only from the existing run view and trace (studioModel.ts, StudioPage.tsx, hand-built SVG graph,
+no percentages, retries only from recorded "(attempt n of m)" events). Tests: Studio.test.tsx (9).
+2.9 Engineering on an imported project: aether/changes.py (three deterministic recipes: bare except, mutable default argument, yaml.load without a Loader), aether/engineering.py
+(isolated copy of the accepted snapshot, Developer / Reviewer / Tester agents, baseline-versus-changed test comparison, completion report, promotion gate, promotion with
+backup, rejection, rollback), aether/sandbox.py (RestrictedProcessRunner, opt-in with AETHER_ENGINEERING_TESTS=restricted-process; NOT container isolation and reported as such;
+AETHER_SANDBOX=local is still refused), capability route "engineer" (only for an imported project and a request the recipes can do; every other change is still refused),
+GET /runs/{id}/engineering, POST .../engineering/promotion and .../rollback (Origin-protected), EngineeringPanel in the Approvals and Orchestrator pages, Studio link.
+Rules kept: the imported folder and the snapshot are never modified; tests are reported passed only when they ran and passed (otherwise "not run"); a regression blocks
+promotion and no acknowledgement overrides it; no passing test result needs an explicit acknowledgement; a conflicting or edited copy is refused; promotion keeps a backup.
+Not done / limits: only the three recipes (no feature work: that needs a code-writing agent); a test regression blocks promotion but is not auto-corrected (only a Reviewer
+finding triggers the correction cycle); two tasks changing the same file conflict at promotion; no container engine exists on this machine, so test runs here used the
+restricted local process. Tests: tests/test_engineering.py (28), EngineeringPanel.test.tsx (8), e2e/engineering.spec.ts (1).
+Existing tests updated, not weakened: the route-key sets (engineer added), the endpoint contract lists, and the Projects page wording that said agents were "planned: Mission 2.7".
+Verification: backend 1660 OK; tsc OK; ESLint OK; Vitest 274 passed; Playwright e2e:isolated 67 passed, 14 skipped (the two AETHER_SCREENSHOTS documentation-capture specs), 0 failed.
+Held-out set unchanged (SHA-256 eb1ae207...b52a0). No Git operations; no model downloaded; default model unchanged; nothing committed.
+
+=== 2026-12-16: Post-mission audit and Mission 2.9 expansion (APPENDED) ===
+Audit: messages->runs->rooms->Studio verified consistent (MessageToExecutionTests). Fixed: unrestricted test runner (now audit-hook guard + Windows job object; NOT a security boundary, NOT container isolation, POSIX limits untested), created-file promotion crash, later tasks starting from the old snapshot (now start from the workspace), recipe-only Reviewer, block-only test regressions.
+Added: aether/modification.py, route 'modify' (needs AETHER_GENERATION=ollama), model-driven Developer with validation, generic independent Reviewer, Manager test-correction cycle, EngineeringPanel model/attempts/refused/new-file display, Playwright now runs real tests (plus a no-tests acknowledgement test).
+Real model: llama3.2:1b failed a tiny task (malformed then truncated answer, 227 s) and AETHER refused with nothing changed. Safe path: qwen2.5-coder:3b (registered candidate, not installed, needs owner approval). Default model unchanged; nothing downloaded.
+Tests: backend 1702 OK; tsc OK; ESLint OK; Vitest 276 passed; Playwright e2e:isolated 68 passed, 14 skipped (screenshot-gated). New: test_engineering_model (32), test_sandbox_guard (7). Held-out SHA unchanged. No Git operations; nothing committed.
+
+=== 2026-12-16: Mission 2.9.1 real-model validation and generation reliability (APPENDED) ===
+Diagnosis: llama3.2:1b 0/8 valid edits before and 0/4 after improved instructions; context/timeout/parser/prompt ruled out; cause is model capability. Parser kept strict.
+Fixed: truncated output retained (bounded, secret-withholding excerpt, never applied); malformed vs truncated vs rejected outcomes; prompt sized to the model budget; bounded retry prompt, malformed answers not fed back; invented/unshown paths named; clearer instructions with a worked example; attempt outcome and excerpt in the UI.
+Not fixed: no user cancel of an in-flight model call, no overall deadline for the model stage, generic model-server error text.
+Tests: backend 1713 OK; tsc OK; ESLint OK; Vitest 276 passed. No model installed or pulled, default unchanged, no Git operations, nothing committed.
+
+=== 2026-12-16: qwen2.5-coder:3b pulled (owner-approved, opt-in) and validated (APPENDED) ===
+Pulled qwen2.5-coder:3b only (1.9 GB, Q4_K_M). Default unchanged; opt-in via AETHER_CODE_MODEL. Licence read: Qwen Research, non-commercial only (docs/MODEL_LICENSES.md updated).
+Format validation, same task and seeds 1-8, no parser/validation/prompt changes: 8/8 valid, project tests passed on 8/8. Real pipeline: one-line bug fix completed and promotable; three-file feature FAILED (undefined name, invalid test; Tester caught it, promotion blocked; Reviewer missed the undefined name).
+Not evidence of general engineering capability. Open: no in-flight cancel, no overall model-stage deadline, no container boundary, no undefined-name review check.
+
+=== 2026-12-16: Mission 2.9.2 reviewer reliability and execution control (APPENDED) ===
+Added aether/namecheck.py (symtable + ast undefined-name detection, undecidable files said so, no guessing) and Reviewer rule undefined-name (major, delta vs snapshot, file+line). Zero findings on 172 repo files.
+Added overall model-stage deadline (AETHER_MODEL_DEADLINE, default 900 s, 30-7200) across all attempts; attempt outcome deadline; late or cut-off output never applied.
+Added cancellation: aether/runcontrol.py, POST /api/v1/runs/{run_id}/cancel, Ollama transport moved to http.client with socket shutdown, ProviderCancelled, Developer/Manager checks, run status cancelled, UI Stop button.
+Verified on real Ollama (llama3.2:1b): cancel at 25 s ended the request, server log shows task cancelled after 193 tokens, follow-up answered in 0.6 s.
+Real model qwen2.5-coder:3b (opt-in): bulk-discount rerun and a new shipping task both FAILED to yield a promotable change; new Reviewer rule caught the undefined names; nothing promoted. Failed attempts preserved.
+Test fixtures for StreamingTransportTests moved from patching urlopen to real localhost sockets (same assertions) because the transport no longer uses urllib.
+Tests: backend 1748 OK; tsc OK; ESLint OK; Vitest 279 passed; Playwright e2e:isolated 68 passed / 14 skipped (screenshot-gated); held-out SHA unchanged. No Git operations, no models pulled, default unchanged, qwen unloaded.
+Not done: no e2e browser spec for Stop; cancellation does not interrupt a test run already executing; no container boundary.
+
+=== 2026-12-17 Overnight engineering sprint (Stop test, audit, fixes, benchmark) ===
+Done: (1) Playwright e2e for the Stop button: frontend/e2e/cancel.spec.ts (2 tests) with a second generation-enabled API (ports 18766/15174, own data folder) and fake-Ollama modes hold/edit. It proves the cancel reaches the backend, the HTTP request to the model is really closed (fake server saw the disconnect), the page shows Cancelled, nothing was applied/tested/promoted, the original folder hash is unchanged, and the next run completes.
+(2) Audit fixes, each reproduced first: (a) a run that FAILED (agent crash) was shown as "a plan" / as promotable in the engineering view (promotion endpoint was already refusing, the view contradicted it): new phase "failed", reason shown, promotion not offered; refused runs keep their own phase. (b) Stop was ignored while the project's tests ran (the run ended completed): the test process is now killed, the Tester discards its result and the copy, the run ends cancelled, a cancelled run is never offered for promotion. (c) theme.spec.ts race (read .status before the list loaded; failed 2 of 3 full runs): the test now waits for the first status; assertions unchanged.
+(3) Benchmark: benchmarks/engineering/ (8 tasks, hidden acceptance tests, reference and seeded answers, harness, opt-in run_real.py) validated by tests/test_benchmark_suite.py without a model. Observed limits recorded, not hidden: a change special-cased to the example passes every automatic check (only acceptance tests show it is wrong); a bug fix that leaves the failing project test failing can still be promoted with the explicit acknowledgement.
+Files: aether/sandbox.py, aether/engineering.py, aether/manager.py, aether_api/engineering_view.py, aether_api/schemas.py (phase "failed"), aether_api/decisions.py (effect text), frontend EngineeringPanel.tsx/.test.tsx, openapi.json, schema.d.ts, e2e/cancel.spec.ts, e2e/fake-ollama.mjs, e2e/global-setup.ts, e2e/run-isolated.mjs, e2e/theme.spec.ts, playwright.config.ts, tests/test_failed_run_view.py, tests/test_cancel_during_tests.py, tests/test_benchmark_suite.py, tests/benchmark_case.py, benchmarks/.
+Tests: backend 1776 run, OK, 6 skipped (benchmark tests that do not apply to a task, by design); tsc OK; ESLint OK; Vitest 280 passed; Playwright e2e:isolated 70 passed / 14 skipped / 0 failed; held-out SHA unchanged. No model was downloaded or installed; the default model is unchanged. No Git operations.
+Not done: no real-model benchmark baseline (free memory 2.9 GB was below the 3.5 GB guard; the guard was not bypassed). Edit-format parser findings left as they are (not relaxed): a bold **FILE: path** line, a bare path line and a '### path' header are rejected; a SEARCH/REPLACE body containing a line of 5-9 equals signs (RST/Markdown underline) is cut at that line.
