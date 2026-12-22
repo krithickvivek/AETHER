@@ -1,0 +1,6 @@
+{
+  "id": "T04_refactor",
+  "category": "refactoring",
+  "title": "extract the duplicated tax calculation",
+  "request": "Refactor orders/pricing.py: the tax calculation is duplicated in retail_total and wholesale_total. Extract it into one function tax_for(subtotal) and use it in both. Behaviour must not change."
+}

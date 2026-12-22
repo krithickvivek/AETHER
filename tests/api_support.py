@@ -12,6 +12,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -78,6 +79,21 @@ class ApiTestCase(unittest.TestCase):
         self.addCleanup(patch_net.stop)
         self.app = create_app(self.settings)
         self.client = TestClient(self.app, base_url=BASE_URL)
+        self.addCleanup(self.drain_jobs)   # registered after the temp folder's cleanup, so it runs BEFORE it
+
+    @staticmethod
+    def drain_jobs(timeout: float = 60.0):
+        """Wait for the API's background job threads (aether-job-*, daemon threads) to finish before the test's temp folder is removed. A test that starts a run and
+        returns without waiting leaves its job writing run files and history.json.lock into that folder; removing the folder underneath it fails on Windows with
+        WinError 145 (directory not empty) or 32 (file in use). A job that is still running after `timeout` seconds is reported, not hidden."""
+        stuck = []
+        for thread in threading.enumerate():
+            if thread.name.startswith("aether-job-") and thread is not threading.current_thread():
+                thread.join(timeout)
+                if thread.is_alive():
+                    stuck.append(thread.name)
+        if stuck:
+            raise AssertionError(f"Background job(s) still running {timeout:g} s after the test finished: {', '.join(stuck)}")
 
     # ------------------------------------------------------------------ building runs with the real core
 

@@ -39,10 +39,12 @@ logger = logging.getLogger("aether_api.observed_store")
 class ObservedRunStore(RunStore):
     def __init__(self, root: Path | None = None, *,
                  on_new_run: Optional[Callable[[str], None]] = None,
-                 observer: Optional[Callable[[ProjectContext], None]] = None):
+                 observer: Optional[Callable[[ProjectContext], None]] = None,
+                 before_first_save: Optional[Callable[[ProjectContext], None]] = None):
         super().__init__(root)
         self._on_new_run = on_new_run
         self._observer = observer
+        self._before_first_save = before_first_save   # may add notes to a NEW run just before its first save (project association)
         self._lock = threading.Lock()
         self._created: dict[str, bool] = {}    # run id -> was the run new when this store first tried to save it
         self._announced: dict[str, None] = {}  # run ids already published, in order (a dict keeps the order)
@@ -79,6 +81,8 @@ class ObservedRunStore(RunStore):
             is_new = not (self.run_dir(run_id) / "context.json").exists()  # an invalid id raises ValueError, as before
             with self._lock:
                 self._created.setdefault(run_id, is_new)
+            if is_new:
+                self._call(self._before_first_save, context)   # a failure is logged and ignored, like every callback
 
         folder = super().save(context)  # may raise: then nothing below runs and nothing is published
 

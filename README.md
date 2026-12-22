@@ -1,309 +1,233 @@
 # AETHER
 
-**AI-Enabled Team for Hierarchical Engineering and Reasoning**: a multi-agent software engineering assistant, built as a final-year project.
+**AI-Enabled Team for Hierarchical Engineering and Reasoning**: a multi-agent software engineering assistant, developed as a B.Tech final-year project.
 
-You describe the software you want. A **Manager** agent analyses the requirement, a **Planner** turns it into a phased development plan, you **review and approve** that plan at a checkpoint, and only then does a **Developer** agent write a tested project template into its own folder.
+You describe the software you want in plain language. A team of specialised agents analyses the request, plans the work and designs the project. You approve the plan at a checkpoint, and only then are files written. Optional stages review the result, run its tests and report what was actually verified. AETHER can also work on an existing Python project that you import: it changes an isolated copy, checks the change, and promotes it only when you decide to.
 
-Everything runs on your computer. No API keys, paid services or cloud models are used.
+Everything runs on your own computer. No cloud service, account or API key is used; the optional language models run locally through [Ollama](https://ollama.com).
 
-## Problem and motivation
+## 1. Problem statement
 
-Turning an idea such as "a to-do website where users can log in" into working software starts with the same steps every time: understand what is asked, break it into phases, and decide what to build. Large language models can write code, but their output is hard to trust: it is not reproducible, it is rarely checked, and the person using it often cannot see what was decided or why.
+Turning an idea such as "a to-do website where users can log in" into working software always starts the same way: understand the request, break it into phases, decide what to build, then check the result. Large language models can write code, but their output is hard to trust. It is not reproducible, it is rarely checked, and the user often cannot see what was decided or why.
 
-AETHER explores a more controlled alternative. Work is split between small, specialised agents, every decision is recorded, a human approves the plan before anything is written, and the code that is produced comes from templates that were written and tested in advance rather than from a model.
+## 2. Objectives
 
-## Objectives
-
-- Show a multi-agent workflow (Manager, Planner, Developer) that turns a plain-language requirement into a phased plan.
-- Keep a human in control through an explicit approval checkpoint before any file is created.
-- Record what really happened (events, approvals, fallbacks, failures) instead of presenting an optimistic summary.
+- Split software development between small, specialised agents (Manager, Planner, Architect, Developer, Reviewer, Tester, Documentation and supporting services) that communicate through recorded, structured messages.
+- Keep a person in control: nothing is written before the plan is approved, and nothing changes an imported project until the person promotes the change.
+- Record what really happened (events, messages, approvals, fallbacks and failures) instead of showing an optimistic summary.
+- Treat model output as untrusted: validate it before anything is written, and fall back to deterministic behaviour when a model fails.
 - Run entirely on one computer, with no accounts, API keys or paid services.
-- Keep the core usable without a user interface, so the same logic serves the command line, the web interface and the web API.
 
-## Architecture and workflow
+## 3. Overview and key capabilities
+
+| Capability | Description | Default |
+|---|---|---|
+| Requirement analysis | The Manager cleans up the request, detects features (login, data storage, web pages, API) and decides what kind of task it is | Always on |
+| Planning | A phased plan (requirements, design, setup, implementation, testing, documentation). A rule-based planner is the default; an optional local-model planner falls back to it on any failure | Rule-based |
+| Checkpoint A | The run pauses for the person to approve or reject the plan. A run can be decided only once, even from two windows | Always on |
+| Template generation | Three tested project templates: command-line calculator, to-do web app (login, SQLite) and library management REST API | On |
+| Architecture and code generation | For requests no template fits, the Architect designs the project (stack, modules, entities, endpoints, files and a typed data model) and a local code model writes the files. Every file is checked before anything is written. The design is also checked against the stated requirements, and any gaps are shown at Checkpoint A | Off (`AETHER_GENERATION=ollama`) |
+| Review | A read-only static review: syntax, unsafe calls, secrets, SQL injection risk, undefined names, plan coverage, plus a database specialist that checks SQL schemas, keys, indexes and migrations | Off (Settings page or `AETHER_VERIFICATION`) |
+| Testing | The Tester finds the project's tests and runs them only in a container (Docker/Podman) or, if the owner opts in, in a restricted local process | Off |
+| Debugging | When tests of a model-written change fail, the Debugger reads the tracebacks and locates the cause before the single correction attempt | Engineering runs |
+| Engineering on imported projects | Import a local Python project as a read-only snapshot, request a change, review and test it on an isolated copy, then promote it (with backups and rollback) | On request |
+| Projects and rooms | Runs are grouped into projects, with a conversation split into rooms (#general, #planning, #development, #review, #testing, #system) | Always on |
+| Observability | Activity log, agent messages, an orchestration studio graph and evidence of model requests kept per run | Always on |
+
+## 4. System architecture and workflow
 
 ```
-Requirement ──► Manager ──► Planner ──► Plan ──► Checkpoint A (you approve or reject) ──► Developer ──► Project files
-                  │            │                                                             │
-                  └────────────┴──────────── every step is recorded in the run's activity log ┘
+                 ┌──────────────────────── recorded in the run's activity log and message bus ───────────────────────┐
+Requirement ──► Manager ──► Planner ──► [Architect] ──► Checkpoint A ──► Developer ──► [Reviewer] ──► [Tester] ──► [Documentation]
+                  │                                     (you approve)                     │  ▲            │
+                  │                                                                       └──┘ one bounded revision
+                  └── supporting services, answering only when asked: Context, Memory, Safety, Debugger
 ```
 
-1. **Manager** cleans up the requirement, detects the features it mentions (login, data storage, web pages, API) from keywords, and builds a `TaskBrief`.
-2. **Planner** turns the brief into a phased plan. The rule-based planner is the default; the optional local AI planner falls back to it automatically if anything goes wrong.
-3. **Checkpoint A** pauses the run. Nothing is written until you approve; rejecting ends the run with no files.
-4. **Developer** chooses a template conservatively, copies it into a separate run folder and records a SHA-256 checksum for each file.
+Stages in brackets are optional and depend on the settings.
 
-Agents never change the shared context directly: they return results, and the Manager applies and records them. Each run is saved as `context.json` plus an `events.jsonl` activity log.
+1. **Manager** (`aether/manager.py`) understands the requirement (`aether/understanding.py`, `aether/capabilities.py`), matches or creates a project, schedules the agents in dependency order and applies their results. Agents never change the shared context directly.
+2. **Planner** (`aether/planner.py`, `aether/ollama_planner.py`) produces the plan. `FallbackPlanner` uses the rule-based planner whenever the model fails.
+3. **Architect** (`aether/architect.py`, `aether/data_model.py`, `aether/coverage.py`) produces a validated design. The data model is requested separately and validated strictly.
+4. **Checkpoint A** pauses the run. Rejecting it ends the run with no files.
+5. **Developer** (`aether/developer.py`, `aether/codegen.py`, `aether/modification.py`) writes files only through `aether/workspace.py` (path, type and size rules), from a template or from validated model output.
+6. **Reviewer**, **Tester** and **Documentation** (`aether/reviewer.py`, `aether/database_review.py`, `aether/tester.py`, `aether/sandbox.py`, `aether/documentation.py`) verify the result and report what was and was not verified. A blocking review finding goes back to the Developer once (`MAX_REVISIONS = 1`).
 
-## Technologies used
+Each run is saved as `context.json` with an `events.jsonl` activity log in its own folder. The FastAPI backend (`aether_api/`) exposes the core over HTTP, and the React interface (`frontend/`) uses only that API.
+
+## 5. Technologies and dependencies
 
 | Area | Technology |
 |---|---|
-| Language | Python 3.10 or newer (developed with 3.11) |
-| Core library, command line, generated projects | Python standard library only |
-| Web interface | [Streamlit](https://streamlit.io) 1.57 or newer |
-| Web API | [FastAPI](https://fastapi.tiangolo.com) with Pydantic and Starlette, served by [Uvicorn](https://www.uvicorn.org); [httpx](https://www.python-httpx.org) for the API tests |
-| Experimental local AI planner | [Ollama](https://ollama.com) with the `llama3.2:1b` model (optional) |
-| Tests | Python `unittest`, Streamlit `AppTest` |
-| Generated project data | SQLite, in the to-do and library templates only |
+| Language | Python 3.10 or newer (developed and tested with 3.11) |
+| Core library and command line | Python standard library only |
+| Web API | FastAPI, Pydantic, Starlette, Uvicorn; httpx for the API tests (`requirements-api.txt`) |
+| Web interface | React 19, TypeScript, Vite 8, TanStack Query, React Router (`frontend/package.json`) |
+| Legacy web interface | Streamlit 1.57 or newer (`requirements.txt`) |
+| Local language models (optional) | Ollama with `llama3.2:1b` (default); `qwen2.5-coder:3b` is a registered, opt-in code-model candidate |
+| Test execution for generated/imported projects (optional) | Docker or Podman container, or the opt-in restricted local process |
+| Testing | Python `unittest`, Streamlit `AppTest`, Vitest with Testing Library, ESLint, Playwright |
+| Data | JSON files on the local disk; SQLite in the generated to-do and library projects |
 
-## Status at a glance
+## 6. Project folder structure
 
-| Agent | Status | How it works today |
-|---|---|---|
-| Manager | Implemented | Rule-based. Cleans up the requirement, detects features by keyword (login, data storage, web pages, API), coordinates the other agents and records every step |
-| Planner | Implemented | Rule-based by default. An optional, experimental planner uses a small local AI model (see below) |
-| Developer | Implemented | Copies one of three tested project templates after you approve the plan. It never asks an AI model to write code, and it never runs the generated code |
-| Reviewer | Not built yet | |
-| Tester | Not built yet | |
-| Documentation | Not built yet | |
+```
+AETHER/
+├── aether/                 Core library: agents, orchestration, safety rules, persistence (no UI)
+│   └── templates/          The three tested project templates (*.tmpl), each with its README template and tests
+├── aether_api/             FastAPI backend over the core (localhost only)
+│   └── routers/            health, config, agents, settings, projects, runs, engineering, files, history, jobs
+├── aether_ui/              Helpers for the legacy Streamlit interface
+├── frontend/               React interface (src/), Playwright tests (e2e/), OpenAPI document and generated types
+├── benchmarks/engineering/ Eight engineering benchmark tasks and the real-model runner
+├── docs/                   Design documents, demo guide, model licences, model evaluations, screenshots
+├── scripts/                dev.ps1 (starts the API and UI together), eval_models.py
+├── tests/                  Backend test suite (unittest), fixtures in tests/data, evaluation scripts in tests/evaluation
+├── app.py                  Legacy Streamlit interface
+├── main.py                 Command-line planner
+├── requirements.txt        Streamlit (legacy interface)
+├── requirements-api.txt    FastAPI, Uvicorn, httpx (web API and its tests)
+├── AETHER_PROJECT_ARCHITECTURE.md      Detailed architecture and design decisions
+├── AETHER_AGENT_CAPABILITY_MATRIX.md   What each agent does, its tests and known limits
+├── AETHER_DEVELOPMENT_LOG.txt          Development log
+└── LICENSE                 MIT License
+```
 
-## Features
+## 7. Installation and setup (Windows)
 
-- **Requirement → plan.** A phased plan (Requirements, Design, Setup, Implementation, Testing, Documentation). With the rule-based planner, each step is tagged with the rule that added it.
-- **Checkpoint A (human approval).** The run pauses before any file is written. You see the template that would be used, how well it fits, and which file carries out which plan step, then approve or reject. A run can be decided only once: if it was already decided in another browser window or program, the web interface shows a warning and the run's current state instead of deciding it a second time.
-- **Conservative template selection.** A template is chosen only when the requirement names its project type (for example "to-do", "library" or "calculator") and the template supports at least as many of the requested features as it lacks. Ambiguous requirements and poor fits are not built automatically. You can still force a template through an explicit, acknowledged override, which is recorded in the activity log.
-- **Generated project files.** Written to a separate folder outside AETHER, each with a SHA-256 checksum and the plan steps it covers. The file viewer warns if a file changed on disk afterwards.
-- **Honest activity log.** Every status shown comes from what really happened in the run, including approvals, fallbacks and failures.
-- **Run history.** The last 25 successful runs, saved on this computer and reopened without re-running anything.
-- **Download the plan** as Markdown.
-- **Web interface** (Streamlit) with dark and light themes, a workflow progress indicator and a layout that works on phones; plus a **command-line** planner.
+Prerequisites:
 
-### Project templates
+- [Python 3.11](https://www.python.org/downloads/) (3.10 or newer works), with "Add python.exe to PATH" selected.
+- [Node.js](https://nodejs.org) 20.19 or newer (for the React interface).
+- [Git](https://git-scm.com/download/win).
+- Optional: [Ollama](https://ollama.com) for the local-model features, and Docker Desktop or Podman for container test execution.
 
-| Template | What it is | Supports |
-|---|---|---|
-| Command-line calculator | Python CLI: add, subtract, multiply and divide, from arguments or an interactive prompt | Core only |
-| To-do web app | Python standard-library web server with SQLite: register and log in (salted PBKDF2 password hashes), then add, complete and delete your own tasks | Login, data storage, web pages |
-| Library management REST API | Python standard-library JSON API with SQLite: books, members and loans, with validation and availability checks | Data storage, API |
+In PowerShell:
 
-Templates use only Python's standard library, so a generated project runs without installing anything. Each one includes its own `unittest` suite and a README, and its servers listen on `127.0.0.1:8000` only.
-
-## Requirements
-
-- Python **3.10 or newer** (developed with 3.11)
-- Web interface: Streamlit 1.57 or newer (installed from `requirements.txt`)
-- Command line: nothing beyond Python
-
-## Setup
-
-```bash
-git clone https://github.com/krithickvivek/AETHER.git AETHER
+```powershell
+git clone https://github.com/krithickvivek/AETHER.git
 cd AETHER
 python -m venv .venv
-```
-
-Activate the virtual environment (`.venv\Scripts\activate` on Windows, `source .venv/bin/activate` on macOS and Linux), then:
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-## Run the web app
-
-```bash
-python -m streamlit run app.py
-```
-
-Your browser opens at http://localhost:8501. Press `Ctrl+C` in the terminal to stop.
-
-- **Workspace:** pick an example or describe your own software, then select **Generate plan**. Review the plan at **Checkpoint A**, then **Approve and generate files** or **Reject plan**. Generated files appear in the same place, with a file viewer. *Under the hood* shows the agent activity log, the Manager → Planner handoff and the exact `TaskBrief`.
-- **History:** reopen or clear saved runs.
-- **About:** what the prototype does and does not do.
-
-The app follows your computer's light or dark setting. You can switch in the app menu (⋮ → Settings), and the choice is remembered in your browser.
-
-## Run the command-line planner
-
-```bash
-python main.py "Build a to-do website where users can log in and save tasks"
-```
-
-Or run `python main.py` and type the requirement when asked. The command line prints the plan only; generating files needs the web app's approval checkpoint.
-
-## Web API
-
-AETHER also has a small web API (FastAPI) that serves the React interface (next section) and shows saved runs, history and generated files. Apart from three `POST` endpoints (start planning, approve, reject) and `DELETE /history` it is **read-only**. The Streamlit app does not depend on it, and both can be used on the same data at the same time (see "Using the web app and the API together" below).
-
-```bash
-python -m pip install -r requirements-api.txt    # FastAPI, Uvicorn and httpx (httpx is used by the tests)
-python -m aether_api                              # then open http://127.0.0.1:8765/api/v1/health
-```
-
-- It listens only on `127.0.0.1`, port 8765 (`--port` changes the port; there is no option to change the address). Requests whose `Host` or `Origin` is not localhost are refused, and there is no CORS.
-- `python -m aether_api --dev` also accepts the Vite development server (`localhost:5173`), for the React interface.
-- `python -m aether_api --dump-openapi` prints the OpenAPI document (used later to generate TypeScript types).
-- `python -m aether_api --read-only` (or `AETHER_API_READ_ONLY=1`) refuses every write: each `POST` then answers `405 writes_disabled` and nothing is created. `GET /health` reports `writes_enabled`.
-- It reads and writes the same data as the Streamlit app (`AETHER_RUNS_DIR`, `AETHER_HISTORY_FILE`).
-- Endpoints under `/api/v1`, all `GET` except the first four: `POST runs`, `POST runs/{run_id}/approve`, `POST runs/{run_id}/reject`, `DELETE history`, `health`, `config`, `planners/ollama/status`, `history`, `history/{entry_id}`, `runs/{run_id}`, `runs/{run_id}/checkpoint`, `runs/{run_id}/files`, `runs/{run_id}/files/content?path=...`, `runs/{run_id}/plan.md` and `jobs/{job_id}`.
-- `POST /runs` takes `{"requirement": "...", "planner": "rule" | "ollama"}` (`planner` is optional; the requirement is 1 to 2000 characters after trimming) as `application/json` of at most 16 KiB, with an allowed `Origin` header (for example `-H "Origin: http://localhost:8765"` with curl). It starts the Manager and Planner on a background job and answers `202` with `job_id`, `status_url`, and `run_id` as soon as the run has been saved (before planning finishes; `null` if that takes longer than about two seconds, in which case `GET /jobs/{job_id}` shows it later). The run stops at Checkpoint A: nothing is approved and no project files are written. At most two jobs run at once (`429 too_many_jobs`) and one with the local AI planner (`429 planner_busy`). An optional `Idempotency-Key` header makes a repeated request return the same job.
-- `POST /runs/{run_id}/approve` (body, all optional: `{"note": "...", "override": "<template key>", "acknowledged": true}`; `override` needs `acknowledged: true` and is only for a run whose template did not fit on its own) records the approval and starts the Developer on a background job, answering `202` with the run, the job (`job.status_url` to poll) and `instance_id`. The run is locked from the moment the decision is checked until the Developer has finished, so a second window, the Streamlit app or another API call cannot decide it meanwhile. The answer waits at most five seconds for the approval to be saved; on a very slow disk it can come back before that, with the run still showing no approval (`approval_pending_resume: false`) and `active_job` set, and `GET /jobs/{job_id}` then tells how it ended. If the server stops before the Developer finishes, the run shows `approval_pending_resume: true` and approving again resumes it (the approval is never recorded twice). It accepts an optional `Idempotency-Key` header.
-- `POST /runs/{run_id}/reject` (body, optional: `{"note": "..."}`) records the rejection and cancels the run at once (`200` with the run); nothing is generated and no job is used. A run that was already decided answers `409 not_waiting_for_approval` with the existing decision, and its first decision and note are kept.
-- Both decisions answer `409 run_busy` while another operation holds the run (a job, or another window deciding) and `404`/`422 run_unreadable` for an unknown or damaged run. Approve also answers `422 no_template_fits` when no template clearly fits and no acknowledged override is given, and `429 too_many_jobs` or `503 shutting_down` when the server cannot take another job; nothing is recorded in those cases. `GET /runs/{run_id}` now also shows `active_job`, `approval_pending_resume` and `stale`.
-- `jobs/{job_id}` reports the status of a background job from an in-memory job registry. Jobs are not kept across a server restart (`404 job_not_found`).
-- `DELETE /history` empties the list of saved plans, exactly like the History page's "Delete all", under the history lock. It answers `204` with no body (`503 history_busy` or `503 storage_unavailable` if it cannot). Runs and generated projects are not touched. It needs an allowed `Origin` header and no body; with `--read-only` it answers `405 writes_disabled`.
-- The OpenAPI description is served at `/api/v1/openapi.json` while the API is running. FastAPI's `/docs` page is switched off on purpose, because it loads scripts from a CDN and this API stays offline.
-- Errors always look like `{"error": {"code": "...", "message": "...", "details": ...}}`. Paths in responses are short `~/...` forms, never absolute.
-- Tests: `python -m unittest discover -s tests -p "test_api_*.py" -v`. They need the packages above and **fail (they never skip)** if those are missing.
-
-## React interface (frontend/)
-
-A second web interface (React, Vite, TypeScript, TanStack Query) talks to the web API only; it never touches the files itself. Streamlit stays supported. Needs Node 20.19 or newer (Vite 8; developed on Node 24).
-
-```bash
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt -r requirements-api.txt
 cd frontend
-npm install                  # once
-# terminal 1 (project folder):  python -m aether_api --dev
-# terminal 2 (frontend/):       npm run dev        # http://localhost:5173
+npm install
+cd ..
 ```
 
-- The browser only talks to the Vite server. Vite forwards every `/api` request to the API (default `http://127.0.0.1:8765`; set `AETHER_API_TARGET` to change it, `AETHER_UI_PORT` to change port 5173). Because the API checks the `Origin` header, start it with `--dev`; without it the page shows a message telling you so.
-- Without hot reload: `npm run build` then `npm run preview` (same port and proxy). The API itself does not serve the built files.
-- Checks: `npm test` (Vitest + Testing Library on jsdom with a mocked API, so no browser and no running API), `npm run lint`, and `npm run build` (this also type-checks). `npm run types` regenerates `src/api/schema.d.ts` from `openapi.json`; refresh that file with `python -m aether_api --dump-openapi > frontend/openapi.json` after changing the API (a test in `tests/` fails if they drift).
-- `npm run e2e` is a placeholder: no browser-automation package is installed yet, so the interface has not been tested in a real browser by automation.
-- Pages: Dashboard, Planning (new requirement), Approvals (approve, reject, override), Execution, Orchestrator (agent activity), Files, History, Settings. A step-by-step walkthrough is in `docs/demo-guide.md`.
+If PowerShell refuses to run the activation script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or use `.\.venv\Scripts\activate.bat` from Command Prompt.
 
-## Using the web app and the API together
+Optional local model (about 1.3 GB download):
 
-Both can run at the same time on the same data (the same `AETHER_RUNS_DIR` and `AETHER_HISTORY_FILE`); to start both on this computer, open two terminals in the project folder (with the virtual environment active):
-
-```bash
-python -m streamlit run app.py        # terminal 1: http://localhost:8501
-python -m aether_api                  # terminal 2: http://127.0.0.1:8765/api/v1/health  (add --read-only to refuse writes)
-```
-
-**What is guaranteed** (this is the release gate G1, covered by `tests/test_g1_integration.py`): a plan can be decided only once, whichever of the web app or the API decides it. The decision takes a per-run file lock, reloads the run from disk and checks it again under the lock, so two windows, the web app and the API, or two API calls cannot both approve, both reject, or approve and reject the same run. A stale browser window shows a warning and the run's current state instead of overwriting a newer decision. The lock is held until the Developer has finished writing the files, is released if the program dies, and different runs never wait for each other. Reading is never blocked.
-
-**Limits:** run only one API server at a time (its job limits and job list live in that process); the locks are advisory, so they only protect programs that use AETHER's own code (editing the files by hand is not protected); it was tested on Windows only (the Linux/macOS lock path is the same code but has not been run); and, as everywhere in AETHER, it is meant for one person on one computer.
-
-## Where data is stored
-
-| What | Where | Notes |
-|---|---|---|
-| Run history | `.aether/history.json` in the project folder | Ignored by git. Clear it on the History page, or delete the file. Saving is atomic and locked, so several programs can use it at once; the empty `history.json.lock` beside it is only a lock file and is safe to delete when AETHER is not running |
-| Runs and generated projects | `~/AETHER-projects/<run id>/` (`context.json`, `events.jsonl`, `workspace/`) | Always outside AETHER's own folder; AETHER refuses to store runs inside it |
-
-To run a generated project, open its `workspace` folder and follow its README, for example `python calculator.py 12 + 30` or `python server.py`, and `python -m unittest discover -v` for its tests.
-
-## Configuration
-
-All settings are optional environment variables.
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `AETHER_PLANNER` | `rule` | `rule` for the rule-based planner, `ollama` for the experimental local AI planner. In the web app this sets the default choice |
-| `AETHER_RUNS_DIR` | `~/AETHER-projects` | Where runs and generated projects are saved (must be outside the AETHER folder) |
-| `AETHER_HISTORY_FILE` | `.aether/history.json` | Where run history is saved (the tests use a temporary file) |
-
-`.streamlit/config.toml` keeps the server on `localhost`, turns off Streamlit's usage statistics and defines the two themes.
-
-## Experimental local AI planner (off by default)
-
-AETHER can ask a small language model running **on your computer** to write the plan, using [Ollama](https://ollama.com) with the `llama3.2:1b` model. AETHER refuses any Ollama address other than `localhost`, and any other model.
-
-**One-time setup** (Windows example):
-
-```bash
+```powershell
 winget install --id Ollama.Ollama --exact
 ollama pull llama3.2:1b
 ```
 
-**Turn it on:** in the web app, choose **Local AI: llama3.2:1b (experimental)** under *Planner*. On the command line, set `AETHER_PLANNER=ollama` (PowerShell: `$env:AETHER_PLANNER = "ollama"`).
+AETHER never downloads models itself. Before using a model it checks that Ollama is running, that the model is downloaded and that enough memory is free.
 
-**What to expect**
+## 8. Running the application
 
-- A plan usually takes one to a few minutes and briefly uses about 2 GB of RAM. The model is unloaded straight after each plan.
-- Every AI plan is checked against the size of the project: only known phases; no vague, repeated or reworded steps; a sensible balance between phases; and an Implementation step that actually builds each detected feature. The model's answer is capped at 900 tokens, so a repetitive answer is rejected quickly.
-- **Automatic fallback:** if Ollama is not running, the model is missing, the answer takes longer than 5 minutes, is cut off, or fails the checks, AETHER uses the rule-based planner instead and shows the reason.
-- AI-written steps are labelled *Local AI*. A small model can produce plans that pass the checks but are still incomplete or wrong, so review them before relying on them.
+### Web interface and API together (recommended)
 
-## Run the tests
+From the project folder, with the virtual environment active:
 
-```bash
-python -m unittest discover -s tests -v
+```powershell
+.\scripts\dev.ps1
 ```
 
-The suite has 916 tests (370 of them in `test_api_*.py` for the web API, and 29 in `test_g1_integration.py`, which also starts real API servers on free local ports; both need `requirements-api.txt`) and takes about two to six minutes depending on the machine (the last measured run took 224 seconds).
+Then open http://localhost:5173/. The script starts the API (`python -m aether_api --dev`, port 8765) and the Vite development server (port 5173), waits until both answer and keeps running; **Ctrl+C** stops what it started. If PowerShell blocks the script, use `powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1`. Options: `-Check`, `-Stop`, `-ReadOnly`, `-ApiPort`, `-UiPort`.
 
-- The React interface has its own suite (`cd frontend && npm test`, 66 tests, run without a browser; see the React section).
-- The web interface is tested without a browser using Streamlit's `AppTest`. Those tests are skipped if Streamlit is not installed.
-- Tests use temporary folders for history, runs and generated files, so they never touch your real data.
-- Network access is blocked, and the AI planner is tested with mock model answers, so Ollama is never needed.
-- Templates are checked statically: they compile, their imports resolve, they contain no dangerous modules, SQL is parameterised and servers bind to localhost only. AETHER never runs generated code.
+Pages: Dashboard, Planning, Approvals, Execution, Orchestrator, Studio, Agents, Projects, Files, History and Settings. A walkthrough is in [docs/demo-guide.md](docs/demo-guide.md).
 
-## Project layout
+### API and frontend separately
 
-```
-app.py                      Web interface (Streamlit): pages, layout and navigation
-main.py                     Command-line entry point (planning only)
-requirements.txt            Dependency for the web interface (streamlit)
-requirements-api.txt        Dependencies for the web API and its tests (fastapi, uvicorn, httpx)
-.streamlit/config.toml      Local-only server, no usage statistics, dark and light themes
-LICENSE                     MIT License
-AETHER_DEVELOPMENT_LOG.txt  Status of the latest development task
+```powershell
+# terminal 1: the API, on http://127.0.0.1:8765/api/v1/health
+python -m aether_api --dev
 
-aether/                     Core library (no UI)
-  models.py                 Shared data: TaskBrief, PlanStep, Plan
-  manager.py                ManagerAgent: pipeline, checkpoints, approve and resume
-  feature_detection.py      Keyword rules that decide which features a requirement or plan step mentions
-  schema.py                 Schema versions for saved data, with tolerant, validated loading
-  agents.py                 Agent interface (AgentResult) and PlannerAgent
-  planner.py                Planner interface and RuleBasedPlanner with its step rules
-  ollama_planner.py         Experimental OllamaPlanner (local llama3.2:1b) and its output checks
-  fallback.py               FallbackPlanner: tries one planner, uses another if it fails, records why
-  config.py                 Chooses the planner from AETHER_PLANNER
-  context.py                ProjectContext, activity log (AgentEvent), approvals and RunStore
-  developer.py              DeveloperAgent: Checkpoint A preview and template generation
-  workspace.py              Workspace: the only safe way to write project files (path checks, size limits)
-  fileio.py                 Atomic file writes, retrying reads and a cross-process lock (used by history and RunStore)
-  runlock.py                Per-run lock (one writer at a time per run) that can be handed from one thread to another; the web interface takes it when you approve or reject a plan
-  templates/                The three project templates (*.tmpl) and the template-fit rules
-
-aether_ui/                  Web interface helpers
-  workflow.py               Runs the pipeline for the UI; progress indicator state
-  history.py                Run history in .aether/history.json
-  theme.py                  Styling and small HTML components
-
-aether_api/                 Web API (FastAPI) over the same core: no agent logic; write endpoints POST /runs, approve, reject and DELETE /history
-  app.py                    create_app(): routers, security middleware, error handlers
-  security.py               Host allow-list and Origin checks (localhost only, no CORS), the read-only gate, Content-Type and 16 KiB body limits for writes
-  repository.py             Reads runs, history and files through RunStore / history / Workspace
-  presenters.py, schemas.py Response models (the API contract) and the mapping from core objects
-  jobs.py                   In-memory registry of background jobs (standard library only)
-  observed_store.py         A RunStore that reports when a new run is first saved (how POST /runs learns the run id early)
-  planning.py               The background job behind POST /runs: the existing Manager and Planner on an observed store
-  decisions.py              Approve (a background job that holds the run lock) and reject, with the run's job state
-  routers/                  health, config, history, runs, files, jobs
-docs/                       Planning documents (react-frontend-plan.md, phase-3-api-write-architecture.md)
-
-tests/                      Unit and interface tests (built-in unittest); test_api_*.py cover the web API; test_g1_integration.py is the end-to-end and web-app-versus-API concurrency gate (it starts real API server processes on free local ports)
+# terminal 2: the React interface, on http://localhost:5173/
+cd frontend
+npm run dev
 ```
 
-## Limitations
+- The API listens only on `127.0.0.1` and refuses requests whose `Host` or `Origin` is not localhost. `--dev` also accepts the Vite server's origin.
+- `python -m aether_api --read-only` refuses every write.
+- `python -m aether_api --dump-openapi > frontend/openapi.json`, then `npm run types` in `frontend/`, regenerates the TypeScript API types after an API change.
+- The OpenAPI document is served at `/api/v1/openapi.json`. The interactive `/docs` page is disabled because it loads scripts from a CDN.
 
-- **Feature detection is keyword-based.** The Manager recognises login, data storage, web pages and APIs from fixed keywords; it does not understand requirements the way a person would.
-- **Only three project types.** The Developer copies a template as it is. Only the generated README mentions your requirement; the code is not adapted to it, and other kinds of software are not built.
-- **Reviewer, Tester and Documentation agents are not built.** Generated code is not reviewed, run or tested by AETHER.
-- **The AI planner is experimental** and uses a very small model. The rule-based planner is the default.
-- **Designed for one person on one computer.** There are no user accounts, history is shared by everyone using the same installation, generated files are only shown in the browser (there is no download), and the server only accepts connections from this computer. It is not ready to be hosted publicly as it is.
+### Command-line planner
 
-## Future improvements
+```powershell
+python main.py "Build a to-do website where users can log in and save tasks"
+```
 
-These are planned or possible next steps, not features that exist today.
+This prints the plan only; generating files needs the approval checkpoint in a web interface.
 
-- Build the Reviewer, Tester and Documentation agents.
-- Add write operations to the web API (create, approve and reject runs, with background jobs); the design is in `docs/phase-3-api-write-architecture.md`.
-- Build the React web interface described in `docs/react-frontend-plan.md`.
-- Support more project types and adapt generated code to the requirement instead of copying a template unchanged.
+### Legacy Streamlit interface
 
-## Extending AETHER
+```powershell
+python -m streamlit run app.py
+```
 
-- **Detect a new feature:** add keywords to `FEATURE_KEYWORDS` in `aether/feature_detection.py`, and steps with the same feature name to `FEATURE_STEPS` in `aether/planner.py`.
-- **Add a planner:** subclass `Planner`, implement `create_plan(brief) -> Plan`, add it to `build_planner()` in `aether/config.py`, and wrap it in `FallbackPlanner` to keep the rule-based safety net. The Manager and the data models do not change.
-- **Add an agent:** subclass `Agent` in `aether/agents.py` and return an `AgentResult`. Agents never change the shared context directly; the Manager applies their results and records them.
+This opens http://localhost:8501. It uses the same data as the API.
 
-## License and contributions
+### Configuration
+
+All settings are optional environment variables. The verification mode can also be changed on the Settings page.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `AETHER_PLANNER` | `rule` | `ollama` uses the local-model planner (with rule-based fallback) |
+| `AETHER_GENERATION` | `off` | `ollama` enables the Architect and model-written code |
+| `AETHER_VERIFICATION` | `off` | `review` or `review+test` adds the Reviewer, Documentation and (with tests) the Tester |
+| `AETHER_SANDBOX` | not set | `docker` or `podman` to run tests in a container |
+| `AETHER_ENGINEERING_TESTS` | not set | `restricted-process` lets engineering runs execute a project's `unittest` tests in a guarded local process (process-level hardening, not a security boundary) |
+| `AETHER_CODE_MODEL` | `llama3.2:1b` | A model registered for the code role in `aether/model_registry.py` |
+| `AETHER_MODEL_DEADLINE` | `900` | Overall time limit, in seconds, for a run's model stage |
+| `AETHER_RUNS_DIR` | `~/AETHER-projects` | Where runs, projects and generated files are stored (must be outside the AETHER folder) |
+| `AETHER_HISTORY_FILE` | `.aether/history.json` | Where run history is stored |
+
+Run data is stored outside the repository (`~/AETHER-projects`) and in `.aether/`, which is excluded from Git.
+
+## 9. Testing
+
+Backend (from the project folder, with both requirement files installed):
+
+```powershell
+python -m unittest discover -s tests
+```
+
+- Tests use temporary folders for runs, history and settings, so they never touch real data.
+- Language models are replaced by scripted test doubles, so Ollama is not needed.
+- Tests that need Docker/Podman, or a real model, are skipped or reported as not run.
+- The API tests (`test_api_*.py`) fail, rather than skip, if `requirements-api.txt` is not installed. `test_g1_integration.py` also starts real API servers on free local ports.
+- A single module: `python -m unittest discover -s tests -p test_reviewer.py -v` (run modules through discovery: some import helpers from the `tests` folder).
+
+Frontend (from `frontend/`):
+
+```powershell
+npx tsc -b        # type check
+npm run lint      # ESLint
+npm test          # Vitest component tests (mocked API, no browser)
+npm run build     # production build
+```
+
+End-to-end browser tests (Playwright, real API and Vite server, temporary data): `npm run e2e:isolated` runs them on separate ports beside any servers you already have running, using a fake Ollama. `npm run e2e` uses the default ports, which must be free.
+
+Engineering benchmark: `tests/test_benchmark_suite.py` validates the eight tasks with no model as part of the normal suite. `python -m benchmarks.engineering.run_real` measures a real model and needs `AETHER_BENCH_REAL=1` (see [benchmarks/engineering/README.md](benchmarks/engineering/README.md)).
+
+## 10. Current limitations
+
+- **Small local models.** With the default `llama3.2:1b` on a CPU-only machine, model-written projects and changes usually fail validation and fall back or stop. The design and validation pipeline is tested with scripted models, but real code-generation quality is limited by the model.
+- **Keyword-based understanding.** Feature detection and requirement coverage use fixed rules and English sentence patterns, not full language understanding.
+- **Three templates.** The reliable, template-based path covers a calculator, a to-do web app and a library REST API only.
+- **Test execution is not isolated by default.** Container execution was not verified on the development machine, which has no Docker or Podman. The restricted local process uses an audit hook and a Windows job object. That is hardening, not a secure sandbox.
+- **Static review.** The Reviewer and the database specialist are rule-based and never execute code or SQL. They find patterns, not semantic errors.
+- **Engineering scope.** Imported projects must be Python, up to 200 files and 5 MB. Changes cannot delete or rename files or modify dependencies.
+- **Single user, single computer.** There are no user accounts. The API accepts only local connections, and background jobs are held in memory, so a running job is forgotten when the API restarts (the run itself is kept and can be resumed).
+- **Windows-focused.** Development and testing were done on Windows 11. The Linux and macOS code paths exist but were not exercised.
+
+## License
 
 AETHER is released under the [MIT License](LICENSE). Copyright (c) 2026 Krithick Vivekananda.
-
-It is a student project and is not currently seeking outside contributions. Questions and bug reports are welcome as GitHub issues on the repository. If you fork it, please keep the license notice.

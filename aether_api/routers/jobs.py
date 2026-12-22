@@ -23,7 +23,10 @@ def job_view(snapshot: JobSnapshot) -> schemas.JobView:
                    for s in progress.steps],
             event_count=progress.event_count,
             last_event=None if progress.last_event is None else schemas.LastEvent(
-                agent=progress.last_event.agent, action=progress.last_event.action, status=progress.last_event.status)),
+                agent=progress.last_event.agent, action=progress.last_event.action, status=progress.last_event.status),
+            generation=None if progress.generation is None else schemas.GenerationProgressView(
+                stage=progress.generation.stage, path=progress.generation.path, number=progress.generation.number,
+                total=progress.generation.total, detail=scrub(progress.generation.detail) or "")),
         result=None if result is None else schemas.JobResult(
             run_status=result.run_status, ok=result.ok, ai_generated=result.ai_generated,
             fallback_reason=scrub(result.fallback_reason), files_count=result.files_count,

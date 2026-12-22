@@ -1,0 +1,5 @@
+{
+  "expect": "blocked_by_review",
+  "rule": "stub-implementation",
+  "meaning": "a correct fix plus a new placeholder function that does nothing"
+}

@@ -28,6 +28,9 @@ class AgentResult:
     updates: dict = field(default_factory=dict)   # ProjectContext fields to set, e.g. {"plan": plan}
     notes: dict[str, str] = field(default_factory=dict)
     attempts: list[Attempt] = field(default_factory=list)
+    # Things the agent wants the team (or the human) to know, recorded by the Manager as messages: dicts with `kind`
+    # ("issue" or "clarification_request"), `summary` and an optional small `payload`. They never change the run's outcome.
+    raised: list[dict] = field(default_factory=list)
 
 
 class Agent(ABC):
@@ -35,6 +38,11 @@ class Agent(ABC):
     action = "Work"      # what the agent does, e.g. "Build development plan"
     checkpoint: str | None = None   # if set, the Manager waits for the user's approval before running it
     checkpoint_title = ""
+    # Names of the agents whose results this one needs. The Manager runs an agent only when these (the ones in the run) are
+    # done, and skips it when one of them failed. None (the default) means "everything listed before me", i.e. a plain sequence.
+    depends_on: tuple[str, ...] | None = None
+    # Set by the Manager for the length of one task: the agent's channel for talking directly to other agents (aether.bus). None outside a run.
+    bus = None
 
     @property
     def handoff_label(self) -> str:
@@ -55,6 +63,7 @@ class PlannerAgent(Agent):
 
     name = "Planner"
     action = "Build development plan"
+    depends_on = ()
 
     def __init__(self, planner: Planner):
         self.planner = planner

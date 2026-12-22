@@ -1,0 +1,5 @@
+{
+  "expect": "promotable_after_correction",
+  "min_correction_rounds": 1,
+  "meaning": "the first answer breaks test_keeps_existing_dashes; the Tester must see the regression and the correction must fix it"
+}

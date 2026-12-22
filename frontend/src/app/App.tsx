@@ -8,9 +8,12 @@ import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { ExecutionPage } from '../features/execution/ExecutionPage'
 import { FilesPage } from '../features/files/FilesPage'
 import { HistoryPage } from '../features/history/HistoryPage'
+import { AgentsPage } from '../features/agents/AgentsPage'
 import { OrchestratorPage } from '../features/orchestrator/OrchestratorPage'
 import { PlanningPage } from '../features/planning/PlanningPage'
+import { ProjectsPage } from '../features/projects/ProjectsPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { StudioPage } from '../features/studio/StudioPage'
 import { AppShell } from './AppShell'
 
 export const makeQueryClient = () =>
@@ -19,12 +22,15 @@ export const makeQueryClient = () =>
 export function AppRoutes() {
   return (
     <Routes>
+      <Route path="studio/:runId?" element={<StudioPage />} />   {/* full screen: outside the app shell */}
       <Route element={<AppShell />}>
         <Route index element={<DashboardPage />} />
+        <Route path="agents/:name?" element={<AgentsPage />} />
         <Route path="orchestrator/:runId?" element={<OrchestratorPage />} />
         <Route path="planning/:runId?" element={<PlanningPage />} />
         <Route path="approvals/:runId?" element={<ApprovalsPage />} />
         <Route path="execution/:runId?" element={<ExecutionPage />} />
+        <Route path="projects/:projectId?" element={<ProjectsPage />} />
         <Route path="files/:runId?" element={<FilesPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="settings" element={<SettingsPage />} />

@@ -28,6 +28,12 @@ MAX_BODY_BYTES = 16 * 1024  # every request body, in bytes (the requirement itse
 WRITE_ROUTES = (  # (method, path pattern, takes a JSON body)
     ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/runs$"), True),
     ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/runs/[^/]+/(?:approve|reject)$"), True),
+    ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/runs/[^/]+/cancel$"), False),   # stop the operation running on a run (no body)
+    ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/projects/import/preview$"), True),   # reads a local folder (writes nothing): needs the Origin check like a write
+    ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/runs/[A-Za-z0-9]+/engineering/(?:promotion|rollback)$"), True),   # the user's decision to promote reviewed changes (or undo it)
+    ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/projects/[A-Za-z0-9]+/messages$"), True),   # a message to a project's Manager: records it and may start planning
+    ("POST", re.compile(rf"^{re.escape(API_PREFIX)}/projects/import$"), True),           # accepts a previewed folder: writes a snapshot
+    ("PUT", re.compile(rf"^{re.escape(API_PREFIX)}/settings/verification$"), True),   # the verification mode (aether/runtime_settings.py)
     ("DELETE", re.compile(rf"^{re.escape(API_PREFIX)}/history$"), False),   # no body: nothing to type-check or size-limit
 )
 

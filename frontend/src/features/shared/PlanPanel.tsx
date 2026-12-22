@@ -17,7 +17,7 @@ export function PlanPanel({ run }: { run: Run }) {
   return (
     <div>
       {plan.ai_generated || run.fallback_reason ? (
-        <div className="stack" style={{ padding: '16px 20px 4px' }}>
+        <div className="stack" style={{ padding: '16px 20px 4px', margin: '0 -20px' }}>
           {plan.ai_generated ? (
             <Banner tone="warn" title="AI-written plan.">
               A small local model wrote these steps. They passed the automatic checks but can still be incomplete or wrong, so review them.

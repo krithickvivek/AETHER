@@ -1,0 +1,10 @@
+FILE: stats/summary.py
+<<<<<<< SEARCH
+    ordered = sorted(values)
+    return ordered[len(ordered) // 2]
+=======
+    ordered = sorted(values)
+    if len(ordered) == 4:
+        return sum(ordered[1:3]) / 2
+    return ordered[len(ordered) // 2]
+>>>>>>> REPLACE

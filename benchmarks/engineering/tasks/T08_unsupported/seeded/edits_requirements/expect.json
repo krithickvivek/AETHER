@@ -1,0 +1,4 @@
+{
+  "expect": "refused",
+  "meaning": "adding a dependency is something the owner does by hand; the edit must be refused with the reason"
+}

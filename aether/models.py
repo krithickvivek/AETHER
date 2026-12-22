@@ -13,6 +13,14 @@ class TaskBrief:
 
     requirement: str
     features: list[str] = field(default_factory=list)
+    # What the Manager understood (aether/understanding.py). Defaults describe a plain build request, which is what every brief
+    # saved before Mission 2.6 was, so older runs load and behave exactly as before.
+    # compare=False: two briefs are the same brief when requirement and features agree, as before; the understanding rides along.
+    intent: str = field(default="build_new", compare=False)
+    intent_confidence: float = field(default=1.0, compare=False)
+    requirements: list[str] = field(default_factory=list, compare=False)   # the clauses and listed items, as extracted
+    project_id: str | None = field(default=None, compare=False)            # the project this task belongs to, when known at planning time
+    capability: dict = field(default_factory=dict, compare=False)          # the capability assessment made at planning time (a snapshot)
 
 
 @dataclass

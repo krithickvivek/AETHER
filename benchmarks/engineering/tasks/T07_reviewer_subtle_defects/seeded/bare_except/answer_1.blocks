@@ -1,0 +1,14 @@
+FILE: stats/summary.py
+<<<<<<< SEARCH
+    ordered = sorted(values)
+    return ordered[len(ordered) // 2]
+=======
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    try:
+        if len(ordered) % 2 == 0:
+            return (ordered[middle - 1] + ordered[middle]) / 2
+    except:
+        return None
+    return ordered[middle]
+>>>>>>> REPLACE

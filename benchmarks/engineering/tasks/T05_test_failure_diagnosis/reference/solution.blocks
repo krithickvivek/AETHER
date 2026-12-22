@@ -1,0 +1,8 @@
+FILE: ledger/amounts.py
+<<<<<<< SEARCH
+    if kind == "refund":
+        return -amount
+=======
+    if kind == "refund":
+        return amount
+>>>>>>> REPLACE

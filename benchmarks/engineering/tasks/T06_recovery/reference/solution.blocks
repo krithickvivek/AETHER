@@ -1,0 +1,14 @@
+FILE: slug/text.py
+<<<<<<< SEARCH
+"""Text helpers."""
+=======
+"""Text helpers."""
+import re
+>>>>>>> REPLACE
+FILE: slug/text.py
+<<<<<<< SEARCH
+    return text.strip().lower().replace(" ", "-")
+=======
+    words = re.findall(r"[a-z0-9-]+", text.lower())
+    return "-".join(words)
+>>>>>>> REPLACE

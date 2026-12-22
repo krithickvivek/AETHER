@@ -17,11 +17,11 @@ from typing import Callable
 from urllib.parse import urlparse
 
 from aether.feature_detection import EXTRA_KEYWORDS, FEATURE_KEYWORDS, mentions_feature  # noqa: F401 (re-exported)
+from aether.model_registry import PLANNER, UnknownModel, default_profile, get_profile
 from aether.models import Plan, PlanStep, TaskBrief
 from aether.planner import PHASES, Planner
 
-DEFAULT_MODEL = "llama3.2:1b"
-ALLOWED_MODELS = {DEFAULT_MODEL}  # the only model tested on this project's hardware
+DEFAULT_MODEL = default_profile(PLANNER).tag  # the planner role's baseline; the registry decides what else is allowed
 DEFAULT_URL = "http://127.0.0.1:11434"
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 # A plan needs about 300-600 tokens. The cap stops a model that keeps repeating itself
@@ -124,11 +124,12 @@ def check_local_url(base_url: str) -> str:
     return base_url.rstrip("/")
 
 
-def check_local_model(model: str) -> str:
-    """Allow only the approved local model (never an Ollama cloud model)."""
-    if model not in ALLOWED_MODELS:
-        raise ValueError(f"Model {model!r} is not allowed. Allowed local models: {', '.join(sorted(ALLOWED_MODELS))}.")
-    return model
+def check_local_model(model: str, role: str = PLANNER) -> str:
+    """Allow only a model registered for this role (never an arbitrary or cloud model)."""
+    try:
+        return get_profile(model, role).tag
+    except UnknownModel as error:
+        raise ValueError(str(error)) from error
 
 
 class OllamaPlanner(Planner):

@@ -1,0 +1,6 @@
+{
+  "id": "T05_test_failure_diagnosis",
+  "category": "test_failure_diagnosis",
+  "title": "a failing test whose cause is in another module",
+  "request": "The test test_balance_with_refunds is failing. Find the cause and fix the code, not the test."
+}

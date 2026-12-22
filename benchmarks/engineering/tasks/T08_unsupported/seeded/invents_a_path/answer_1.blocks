@@ -1,0 +1,8 @@
+FILE: inventory/db.py
+<<<<<<< SEARCH
+def connect():
+    pass
+=======
+def connect():
+    return None
+>>>>>>> REPLACE

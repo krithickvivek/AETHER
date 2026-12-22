@@ -1,0 +1,36 @@
+INTENT: 38/57 correct (67%)
+  build_new        8/11
+  design_only      2/3
+  explain          6/6
+  extend_existing  5/7
+  fix_defect       2/7
+  review           3/6
+  status_question  1/3
+  unclear          11/14
+  wrong:
+   - expected build_new, got unclear (0.2): I run a small bakery and would love a simple web page where customers can see today's brea
+   - expected build_new, got extend_existing (0.97): Need a tiny script to rename all my vacation photos by the date they were taken
+   - expected build_new, got unclear (0.2): A password strength checker that runs in the terminal
+   - expected extend_existing, got build_new (0.97): Make the dashboard load faster by caching the monthly totals
+   - expected extend_existing, got build_new (0.97): Rework the notifications module so emails are sent in the background
+   - expected fix_defect, got explain (0.89): When I upload a PDF larger than 5 MB the server returns a 500 and the log says MemoryError
+   - expected fix_defect, got build_new (0.79): Our nightly export sometimes writes the same row twice and I can't see why
+   - expected fix_defect, got explain (0.83): The date picker shows the wrong day for people in other time zones
+   - expected fix_defect, got explain (0.64): Why would a loop over my orders silently skip the last one? Here is the code: for i in ran
+   - expected fix_defect, got explain (0.97): Help, the app just shows a white page after login
+   - expected review, got explain (0.89): Could someone look at my authentication code and say if it is safe?
+   - expected review, got build_new (0.79): Give me a code review of the payments module, focusing on error handling
+   - expected review, got explain (0.64): Is my database schema normalized properly? I'd like a critical look at it.
+   - expected design_only, got build_new (0.94): Sketch the main screens and navigation for a fitness app
+   - expected status_question, got explain (0.89): What is the Reviewer saying about the latest task?
+   - expected status_question, got unclear (0.4): Is the developer still working or is it stuck?
+   - expected unclear, got build_new (0.97): make it better
+   - expected unclear, got build_new (0.97): Write me a poem about autumn
+   - expected unclear, got build_new (0.97): Book me a table for two tonight
+
+PROJECT MATCHING: 11/16 correct
+   - expected ('ask', None), got ('new', None): Explain how the login works
+   - expected ('ask', None), got ('new', None): Add a dark mode
+   - expected ('continue', 'pb'), got ('new', None): Update the order form so the phone number is required
+   - expected ('continue', 'pa'), got ('new', None): Now also let adopters upload documents
+   - expected ('continue', 'pa'), got ('ask', None): What did the Tester find in the shelter project?

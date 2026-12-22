@@ -17,7 +17,7 @@ export function EventTimeline({ events }: { events: EventView[] | null }) {
             <div className="tl-head">
               <span className="tl-action">{event.action}</span>
               <span className="tag">{event.agent}</span>
-              <StatusChip status={event.status} />
+              <StatusChip status={event.status} variant="text" />
               <span className="faint mono">{formatClock(event.time)}</span>
               {event.duration_ms !== null ? <span className="faint">{formatDuration(event.duration_ms)}</span> : null}
             </div>

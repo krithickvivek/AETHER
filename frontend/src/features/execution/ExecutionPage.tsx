@@ -9,6 +9,9 @@ import { Banner, EmptyState, ErrorBanner, LoadingBlock } from '../../components/
 import { ProgressStrip, StatusChip } from '../../components/ui/Status'
 import { formatBytes, formatRelative, plural, truncate } from '../../lib/format'
 import { EventTimeline } from '../shared/EventTimeline'
+import { MessageFeed } from '../shared/MessageFeed'
+import { ReviewPanel, TestPanel } from '../shared/VerificationPanel'
+import { ValidationPanel } from '../shared/ValidationPanel'
 import { JobPanel } from '../shared/JobPanel'
 
 function Detail({ run, jobParam }: { run: Run; jobParam: string | null }) {
@@ -21,7 +24,7 @@ function Detail({ run, jobParam }: { run: Run; jobParam: string | null }) {
     <div className="stack">
       <Panel>
         <div className="stack" style={{ gap: 12 }}>
-          <div className="spread"><h2 style={{ fontSize: 16 }}>{truncate(run.requirement, 150)}</h2><StatusChip status={run.approval_pending_resume && !run.active_job ? 'awaiting_approval' : run.status} label={run.approval_pending_resume && !run.active_job ? 'Approved, not finished' : undefined} /></div>
+          <div className="spread"><h2 style={{ fontSize: 16 }}>{truncate(run.requirement, 150)}</h2><StatusChip status={run.approval_pending_resume && !run.active_job ? 'awaiting_approval' : run.status} label={run.approval_pending_resume && !run.active_job ? 'Approved, not finished' : undefined} variant="tonal" /></div>
           <ProgressStrip steps={run.progress} />
           <span className="faint mono">run {runId} · started {formatRelative(run.started_at)}</span>
         </div>
@@ -29,7 +32,7 @@ function Detail({ run, jobParam }: { run: Run; jobParam: string | null }) {
 
       {run.status === 'completed' ? (
         <Banner tone="ok" title={`The Developer generated ${plural(run.files.length, 'file')}.`}>
-          {run.template_title ? `Template: ${run.template_title}. ` : ''}Generated code has not been run. Review it before you use it.
+          {run.generation?.strategy === 'generated' ? 'Written by the local language model and validated statically. ' : run.template_title ? `Template: ${run.template_title}. ` : ''}{run.tests?.executed ? 'Its own tests were run in an isolated sandbox, never on this computer. ' : 'Generated code has not been run. '}Review it before you use it.
         </Banner>
       ) : null}
       {run.status === 'failed' || run.developer_error ? (
@@ -44,7 +47,12 @@ function Detail({ run, jobParam }: { run: Run; jobParam: string | null }) {
       ) : null}
       {run.stale ? <Banner tone="warn" title="This run looks stuck.">It is marked running but nothing has happened for a while, and no job is working on it.</Banner> : null}
 
-      {jobId ? <Panel title="Developer job"><JobPanel jobId={jobId} slowAfterSeconds={20} /></Panel> : null}
+      {jobId ? <Panel title="Developer job"><JobPanel jobId={jobId} slowAfterSeconds={run.generation || run.architecture ? 120 : 20} /></Panel> : null}
+      {run.generation ? <Panel title="Generation and validation"><ValidationPanel generation={run.generation} /></Panel> : null}
+      {run.review ? <Panel title="Code review"><ReviewPanel review={run.review} /></Panel> : null}
+      {run.tests ? <Panel title="Tests"><TestPanel report={run.tests} /></Panel> : null}
+      {run.documentation ? <Panel title="Engineering report"><pre id="report" className="doc-text">{run.documentation}</pre></Panel> : null}
+      {(run.messages ?? []).length > 0 ? <Panel title={`Agent communication (${run.messages.length})`} flush actions={<Link className="btn btn-sm" to={`/orchestrator/${runId}`}>Open in Orchestrator</Link>}><MessageFeed messages={run.messages} /></Panel> : null}
 
       <Panel title={`Generated files (${run.files.length})`} flush actions={run.files.length ? <Link to={`/files/${runId}`} className="btn btn-sm"><FolderTree size={13} /> Browse files</Link> : undefined}>
         {run.files.length === 0 ? <EmptyState title="No files yet">Files appear here once the Developer has written them.</EmptyState> : (
@@ -57,7 +65,7 @@ function Detail({ run, jobParam }: { run: Run; jobParam: string | null }) {
                 ))}
               </tbody>
             </table>
-            <div className="faint" style={{ padding: '10px 20px' }}>{formatBytes(total)} in total{run.workspace ? ` · ${run.workspace.display_path}` : ''}</div>
+            <div className="faint" style={{ padding: '10px 20px', margin: '0 -20px' }}>{formatBytes(total)} in total{run.workspace ? ` · ${run.workspace.display_path}` : ''}</div>
           </div>
         )}
       </Panel>
@@ -83,7 +91,7 @@ export function ExecutionPage() {
 
   return (
     <div className="stack" style={{ gap: 28 }}>
-      <PageHead title="Execution" subtitle="The Developer builds the approved project from a tested template. Progress, results and any errors are shown as the API reports them." />
+      <PageHead title="Execution" subtitle="The Developer builds the approved project, from a tested template or with the local code model. Progress, validation results and any errors are shown as the API reports them." />
       <div className="grid-split">
         <Panel title="Runs" flush>
           {query.isPending ? <LoadingBlock rows={3} /> : query.isError ? <div style={{ padding: 16 }}><ErrorBanner error={query.error} onRetry={() => void query.refetch()} /></div> : executable.length === 0 ? (

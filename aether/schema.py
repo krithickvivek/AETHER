@@ -32,7 +32,8 @@ LEGACY_VERSION = 0   # records saved before schema versioning existed
 KIND_CONTEXT = "context"              # a run's context.json
 KIND_RUN_RESULT = "run_result"        # a RunResult (the UI's view of a run)
 KIND_HISTORY_ENTRY = "history_entry"  # one entry of .aether/history.json
-KINDS = (KIND_CONTEXT, KIND_RUN_RESULT, KIND_HISTORY_ENTRY)
+KIND_PROJECT = "project"              # a project's project.json (aether/projects.py)
+KINDS = (KIND_CONTEXT, KIND_RUN_RESULT, KIND_HISTORY_ENTRY, KIND_PROJECT)
 
 VERSION_KEY = "schema_version"
 

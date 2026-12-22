@@ -1,0 +1,227 @@
+{
+  "model": "llama3.2:1b",
+  "status": "completed",
+  "reason": null,
+  "started": "2026-12-05T09:01:27+00:00",
+  "profile": {
+    "tag": "llama3.2:1b",
+    "role": "code",
+    "status": "baseline",
+    "num_ctx": 4096,
+    "max_output_tokens": 1500,
+    "total_timeout": 300,
+    "idle_timeout": 240,
+    "min_free_ram_gb": 1.5,
+    "download_gb": 1.3,
+    "keep_alive": "5m",
+    "license_name": "Llama 3.2 Community License",
+    "license_note": "As above. Kept as the code-role baseline and fallback; it is not a capable code generator (see docs/model-evaluations/)."
+  },
+  "machine": {
+    "free_ram_gb": 0.33,
+    "total_ram_gb": 15.68
+  },
+  "runs": [
+    {
+      "requirement_id": "expense_tracker",
+      "complete": false,
+      "failure": "The time budget ran out while writing tests/test_core.py.",
+      "architect_by_model": false,
+      "architect_failure": "The model's architecture was not acceptable: Unsafe file in the architecture: File type '.sqlite3' is not allowed: 'db.sqlite3'.",
+      "files_planned": 7,
+      "files_generated": 0,
+      "first_attempt_accept": 0.0,
+      "rejected_attempts": 1,
+      "model_calls": 8,
+      "seconds": 941.0,
+      "blocked": null,
+      "failure_category": "time_budget",
+      "architect_seconds": 191.9,
+      "generation_seconds": 749.2,
+      "first_token_median_s": 3.4,
+      "first_token_max_s": 11.1,
+      "model_outputs": 6,
+      "valid_outputs": 5,
+      "valid_file_rate": 0.833,
+      "consistency": "not_reached",
+      "rejected_reasons": [
+        "tests/test_core.py: Your answer was cut off before the file was complete. Write a shorter, simpler version of the file."
+      ],
+      "template_fits": false,
+      "template_fallback_would_trigger": false,
+      "ram_min_free_gb": 0.13,
+      "ram_start_free_gb": 0.31,
+      "output_tokens": 6148,
+      "tokens_per_second": 6.8
+    },
+    {
+      "requirement_id": "student_attendance",
+      "complete": false,
+      "failure": "controllers.py could not be generated acceptably: Your answer was cut off before the file was complete. Write a shorter, simpler version of the file.",
+      "architect_by_model": true,
+      "architect_failure": null,
+      "files_planned": 14,
+      "files_generated": 0,
+      "first_attempt_accept": 0.0,
+      "rejected_attempts": 2,
+      "model_calls": 6,
+      "seconds": 701.9,
+      "blocked": null,
+      "failure_category": "truncated",
+      "architect_seconds": 103.6,
+      "generation_seconds": 598.3,
+      "first_token_median_s": 3.2,
+      "first_token_max_s": 11.2,
+      "model_outputs": 5,
+      "valid_outputs": 3,
+      "valid_file_rate": 0.6,
+      "consistency": "not_reached",
+      "rejected_reasons": [
+        "controllers.py: Your answer was cut off before the file was complete. Write a shorter, simpler version of the file.",
+        "controllers.py: Your answer was cut off before the file was complete. Write a shorter, simpler version of the file."
+      ],
+      "template_fits": false,
+      "template_fallback_would_trigger": false,
+      "ram_min_free_gb": 1.77,
+      "ram_start_free_gb": 2.16,
+      "output_tokens": 4913,
+      "tokens_per_second": 7.3
+    },
+    {
+      "requirement_id": "inventory_cli",
+      "complete": false,
+      "failure": "The time budget ran out while writing tests/test_inventory_manager.py.",
+      "architect_by_model": true,
+      "architect_failure": null,
+      "files_planned": 10,
+      "files_generated": 0,
+      "first_attempt_accept": 0.0,
+      "rejected_attempts": 2,
+      "model_calls": 7,
+      "seconds": 801.1,
+      "blocked": null,
+      "failure_category": "time_budget",
+      "architect_seconds": 62.4,
+      "generation_seconds": 738.6,
+      "first_token_median_s": 2.9,
+      "first_token_max_s": 14.7,
+      "model_outputs": 6,
+      "valid_outputs": 4,
+      "valid_file_rate": 0.667,
+      "consistency": "not_reached",
+      "rejected_reasons": [
+        "inventory_manager.py: Your answer was cut off before the file was complete. Write a shorter, simpler version of the file.",
+        "tests/test_inventory_manager.py: Your answer was cut off before the file was complete. Write a shorter, simpler version of the file."
+      ],
+      "template_fits": false,
+      "template_fallback_would_trigger": false,
+      "ram_min_free_gb": 1.62,
+      "ram_start_free_gb": 1.9,
+      "output_tokens": 5479,
+      "tokens_per_second": 7.2
+    },
+    {
+      "requirement_id": "notes_api",
+      "complete": false,
+      "failure": "The time budget ran out while writing tests/test_api_endpoints.py.",
+      "architect_by_model": true,
+      "architect_failure": null,
+      "files_planned": 13,
+      "files_generated": 0,
+      "first_attempt_accept": 0.0,
+      "rejected_attempts": 1,
+      "model_calls": 8,
+      "seconds": 709.8,
+      "blocked": null,
+      "failure_category": "time_budget",
+      "architect_seconds": 88.4,
+      "generation_seconds": 621.4,
+      "first_token_median_s": 3.4,
+      "first_token_max_s": 17.3,
+      "model_outputs": 7,
+      "valid_outputs": 6,
+      "valid_file_rate": 0.857,
+      "consistency": "not_reached",
+      "rejected_reasons": [
+        "tests/test_models.py: Python syntax error on line 1: invalid syntax"
+      ],
+      "template_fits": false,
+      "template_fallback_would_trigger": false,
+      "ram_min_free_gb": 0.36,
+      "ram_start_free_gb": 2.08,
+      "output_tokens": 4607,
+      "tokens_per_second": 7.0
+    }
+  ],
+  "verdict": {
+    "passed": false,
+    "failed": [
+      "complete_rate 0.0 < 0.75",
+      "median_first_attempt_accept 0.0 < 0.7"
+    ],
+    "measured": {
+      "complete_rate": 0.0,
+      "model_architect_rate": 0.75,
+      "median_first_attempt_accept": 0.0,
+      "median_seconds": 755.5
+    },
+    "criteria": {
+      "min_complete_rate": 0.75,
+      "min_model_architect_rate": 0.75,
+      "min_first_attempt_accept": 0.7,
+      "max_median_seconds": 1200.0
+    }
+  },
+  "summary": {
+    "requirements": 4,
+    "completed": 0,
+    "model_architect": 3,
+    "valid_file_rate": 0.75,
+    "model_outputs": 24,
+    "valid_outputs": 18,
+    "consistency_reached": 0,
+    "consistency_passed": 0,
+    "consistency_pass_rate_of_reached": null,
+    "template_fits": 0,
+    "template_fallback_would_trigger": 0,
+    "first_token_median_of_medians_s": 3.3,
+    "generation_tokens_per_second": 7.1,
+    "total_generation_seconds": 2707.5,
+    "total_output_tokens": 21147,
+    "ram_lowest_free_gb": 0.13,
+    "failure_categories": {
+      "time_budget": 3,
+      "truncated": 1
+    }
+  },
+  "reproducibility": {
+    "git_revision": "188ed8f06f76a09b3fbe9198b18fea47969de771",
+    "git_dirty": false,
+    "python": "3.11.9",
+    "os": "Windows-10-10.0.26300-SP0",
+    "ollama_version": "0.40.21",
+    "environment": {},
+    "requirements_sha256": "40b8f9718a0d292c",
+    "criteria": {
+      "min_complete_rate": 0.75,
+      "min_model_architect_rate": 0.75,
+      "min_first_attempt_accept": 0.7,
+      "max_median_seconds": 1200.0
+    },
+    "generator": {
+      "attempts_per_file": 2,
+      "repair_rounds": 1,
+      "time_budget_s": 600.0,
+      "file_timeout_s": null,
+      "architect_attempts": 2,
+      "architect_max_tokens": 1500,
+      "temperature": 0.2,
+      "prompt_budget_tokens": 2532
+    },
+    "prompt_sha256": {
+      "codegen_system": "969cd41814642195",
+      "architect_system": "c3797d779c5ef63f"
+    }
+  },
+  "note": "Static validation only: generated code was not executed. 'complete' means every file passed AETHER's syntax, forbidden-call and cross-file import checks."
+}

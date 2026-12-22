@@ -1,0 +1,2 @@
+# Recorded test fixtures are compared byte for byte (SHA-256): store and check them out unchanged.
+tests/data/*.json -text

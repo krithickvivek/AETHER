@@ -1,12 +1,15 @@
 import {
-  CheckCheck, FolderTree, GitBranch, History, LayoutDashboard, Menu, PencilRuler, Play, Settings, Workflow, X,
+  CheckCheck, FolderOpen, FolderTree, GitBranch, History, LayoutDashboard, PanelLeftClose, PanelLeftOpen, PencilRuler, Play, Plus, Settings, Users,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useHealth } from '../api/hooks'
+import { BrandLockup } from '../components/brand/BrandMark'
 import { Button } from '../components/ui/Button'
-import { shortId } from '../lib/format'
+import { ThemeToggle } from '../components/ui/ThemeToggle'
+import { mountDotField } from '../lib/dotField'
+import { mountNavSpotlight } from '../lib/navSpotlight'
 import { useRunGroups } from './derived'
 
 interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean; badge?: boolean }
@@ -14,6 +17,7 @@ interface NavItem { to: string; label: string; icon: LucideIcon; end?: boolean; 
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'Overview', items: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+    { to: '/agents', label: 'Agents', icon: Users },
     { to: '/orchestrator', label: 'Orchestrator', icon: GitBranch },
   ] },
   { group: 'Workflow', items: [
@@ -22,6 +26,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { to: '/execution', label: 'Execution', icon: Play },
   ] },
   { group: 'Project', items: [
+    { to: '/projects', label: 'Projects', icon: FolderOpen },
     { to: '/files', label: 'Files', icon: FolderTree },
     { to: '/history', label: 'History', icon: History },
   ] },
@@ -29,8 +34,8 @@ const NAV: { group: string; items: NavItem[] }[] = [
 ]
 
 const TITLES: Record<string, string> = {
-  '': 'Dashboard', orchestrator: 'Orchestrator', planning: 'Planning', approvals: 'Approvals', execution: 'Execution',
-  files: 'Files', history: 'History', settings: 'Settings',
+  '': 'Dashboard', agents: 'Agents', orchestrator: 'Orchestrator', planning: 'Planning', approvals: 'Approvals', execution: 'Execution',
+  projects: 'Projects', files: 'Files', history: 'History', settings: 'Settings',
 }
 
 export function ConnectionPill() {
@@ -38,54 +43,78 @@ export function ConnectionPill() {
   if (health.isPending) return <span className="pill"><span className="spinner" /> Connecting</span>
   if (health.isError) {
     return (
-      <span className="pill tone-fail" title="The AETHER API did not answer. Start it with: python -m aether_api --dev">
-        <span className="dot" style={{ background: 'var(--fail)' }} /> API offline
+      <span className="pill tone-fail" role="status" title="Unable to connect to the AETHER API. Start it with .\scripts\dev.ps1 or python -m aether_api --dev">
+        <span className="dot" /> API unreachable
       </span>
     )
   }
   const data = health.data
   return (
-    <span className="pill" title={`API ${data.api_version} · instance ${data.instance_id}`}>
-      <span className="dot" style={{ background: data.writes_enabled ? 'var(--done)' : 'var(--wait)' }} />
+    <span className={`pill ${data.writes_enabled ? 'tone-done' : 'tone-wait'}`} title={`API ${data.api_version} · instance ${data.instance_id}`}>
+      <span className="dot" />
       {data.writes_enabled ? 'API connected' : 'API read-only'}
     </span>
   )
 }
 
+/**
+ * The shell has no collapsible menu. On a wide screen the sidebar is always there; on a narrow one the same links become
+ * a row of tabs under the brand. Either way every page is one click away and there is no open/closed state to get wrong.
+ */
+const SIDEBAR_KEY = 'aether-sidebar'
+
+/** The sidebar is open by default. A person can close it to a slim icon rail (and reopen it); the choice is remembered. */
+function useSidebarCollapsed(): [boolean, () => void] {
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem(SIDEBAR_KEY) === 'closed' } catch { return false }
+  })
+  const toggle = () => setCollapsed((value) => {
+    try { localStorage.setItem(SIDEBAR_KEY, value ? 'open' : 'closed') } catch { /* the choice just is not remembered */ }
+    return !value
+  })
+  return [collapsed, toggle]
+}
+
 export function AppShell() {
+  const [collapsed, toggleSidebar] = useSidebarCollapsed()
   const location = useLocation()
-  // The mobile menu is "open for" one address, so moving to another page closes it without any effect.
-  const [openFor, setOpenFor] = useState<string | null>(null)
-  const open = openFor === location.pathname
-  const setOpen = (value: boolean | ((current: boolean) => boolean)) => {
-    const next = typeof value === 'function' ? value(open) : value
-    setOpenFor(next ? location.pathname : null)
-  }
   const navigate = useNavigate()
-  const health = useHealth()
   const { pending } = useRunGroups()
   const section = location.pathname.split('/')[1] ?? ''
+  // The active pill, hover well and the dots inside them run on their own animation loop (lib/navSpotlight.ts).
+  const navRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const nav = navRef.current
+    if (!nav || typeof window.matchMedia !== 'function') return undefined
+    return mountNavSpotlight(nav, window.matchMedia('(max-width: 980px)'))
+  }, [])
+  // The dotted ground behind every page reacts slightly to the pointer (lib/dotField.ts).
+  const dotsRef = useRef<HTMLCanvasElement>(null)
+  useEffect(() => (dotsRef.current ? mountDotField(dotsRef.current) : undefined), [])
+  // On a narrow screen the tabs scroll sideways: keep the current page's tab in view.
+  useEffect(() => {
+    document.querySelector('.nav-link.active')?.scrollIntoView?.({ inline: 'center', block: 'nearest' })
+  }, [section])
 
   return (
-    <div className={`shell${open ? ' nav-open' : ''}`}>
-      <aside className="sidebar" aria-label="Main navigation">
-        <NavLink to="/" className="brand" aria-label="AETHER home">
-          <span className="brand-mark" aria-hidden="true">
-            <Workflow size={15} color="var(--accent-text)" />
-          </span>
-          <span>
-            <div className="brand-name">AETHER</div>
-            <div className="brand-sub">Engineering workspace</div>
-          </span>
+    <div className="shell" data-collapsed={collapsed ? '' : undefined}>
+      <canvas className="dot-field" ref={dotsRef} aria-hidden="true" />
+      <aside className="sidebar" id="sidebar" aria-label="Main navigation">
+        <NavLink to="/" className="brand" aria-label="AETHER home" title="AETHER">
+          <BrandLockup />
         </NavLink>
-        <nav className="nav">
+        <nav className="nav" ref={navRef}>
+          <span className="spot-pill" data-spot-part="pill" aria-hidden="true" />
+          <span className="spot-well" data-spot-part="well" aria-hidden="true" />
+          <canvas className="spot-dots" data-spot-part="dots-pill" aria-hidden="true" />
+          <canvas className="spot-dots" data-spot-part="dots-well" aria-hidden="true" />
           {NAV.map((group) => (
             <div key={group.group} style={{ display: 'contents' }}>
               <div className="nav-group">{group.group}</div>
               {group.items.map((item) => (
-                <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+                <NavLink key={item.to} to={item.to} end={item.end} title={item.label} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
                   <item.icon size={16} aria-hidden="true" />
-                  {item.label}
+                  <span className="nav-label">{item.label}</span>
                   {item.badge && pending.length > 0 ? (
                     <span className="nav-badge" aria-label={`${pending.length} waiting`}>{pending.length}</span>
                   ) : null}
@@ -94,29 +123,21 @@ export function AppShell() {
             </div>
           ))}
         </nav>
-        <div className="sidebar-foot">
-          {health.data ? (
-            <>
-              <span>API {health.data.api_version} · {shortId(health.data.instance_id, 6)}</span>
-              <span>{health.data.writes_enabled ? 'Writes enabled' : 'Read-only mode'}</span>
-            </>
-          ) : (
-            <span>{health.isError ? 'API not reachable' : 'Connecting…'}</span>
-          )}
-          <a href="http://localhost:8501" target="_blank" rel="noreferrer" className="faint">Classic interface (Streamlit)</a>
-        </div>
       </aside>
-      {open ? <div className="scrim" onClick={() => setOpen(false)} aria-hidden="true" /> : null}
 
       <div className="main">
         <header className="topbar">
-          <Button variant="ghost" size="sm" className="menu-button btn-icon" aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen((value) => !value)} icon={open ? <X size={16} /> : <Menu size={16} />} />
+          <button type="button" className="btn btn-ghost btn-icon btn-sm sidebar-toggle" onClick={toggleSidebar} aria-expanded={!collapsed} aria-controls="sidebar"
+            aria-label={collapsed ? 'Open the side panel' : 'Close the side panel'} title={collapsed ? 'Open the side panel' : 'Close the side panel'}>
+            {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+          </button>
           <span className="topbar-title">{TITLES[section] ?? 'AETHER'}</span>
           <span className="topbar-spacer" />
           <ConnectionPill />
-          <Button variant="primary" size="sm" onClick={() => navigate('/planning')}>New plan</Button>
+          <ThemeToggle />
+          <Button variant="primary" size="sm" icon={<Plus size={15} />} onClick={() => navigate('/planning')}>New project</Button>
         </header>
-        <main className="page" id="content">
+        <main className="page" id="content" key={section}>
           <Outlet />
         </main>
       </div>

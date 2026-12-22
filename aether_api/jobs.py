@@ -73,11 +73,23 @@ class LastEvent:
 
 
 @dataclass(frozen=True)
+class GenerationProgress:
+    """Where file generation is: which file, how many of how many, and a one-line description."""
+
+    stage: str                  # file | retry | checking
+    path: Optional[str] = None
+    number: Optional[int] = None
+    total: Optional[int] = None
+    detail: str = ""
+
+
+@dataclass(frozen=True)
 class JobProgress:
     stage: str
     steps: tuple = ()
     event_count: int = 0
     last_event: Optional[LastEvent] = None
+    generation: Optional[GenerationProgress] = None
 
 
 @dataclass(frozen=True)
@@ -144,6 +156,10 @@ class JobsShuttingDown(AdmissionError):
     code = "shutting_down"
 
 
+class NotRunning(AdmissionError):
+    code = "not_running"
+
+
 class TooManyJobs(AdmissionError):
     code = "too_many_jobs"
 
@@ -158,6 +174,47 @@ class RunBusy(AdmissionError):
     def __init__(self, job_id: Optional[str] = None):
         super().__init__("This run already has an active operation.")
         self.details = {"job_id": job_id} if job_id else None
+
+
+class ProjectBusy(AdmissionError):
+    """Another task of the same project is executing, so this one cannot start modifying the project yet."""
+
+    code = "project_busy"
+
+    def __init__(self, active_run_id: Optional[str] = None):
+        super().__init__("Another task of this project is already executing.")
+        self.details = {"active_run_id": active_run_id} if active_run_id else None
+
+
+class ProjectChoiceRequired(AdmissionError):
+    """The request refers to existing work and more than one project could be meant, so nothing was started. The candidates are
+    returned so the client can ask which one (and re-submit with `project_id`, or `new_project`)."""
+
+    code = "project_choice_required"
+
+    def __init__(self, candidates: list[dict], question: str):
+        super().__init__(question)
+        self.details = {"candidates": candidates, "question": question}
+
+
+class ClarificationNeeded(AdmissionError):
+    """AETHER could not tell what the request asks for, so nothing was started. The questions say what is needed."""
+
+    code = "clarification_needed"
+
+    def __init__(self, questions: list[str], evidence: list[str]):
+        super().__init__("The request is not clear enough to act on.")
+        self.details = {"questions": questions, "evidence": evidence}
+
+
+class OutOfScope(AdmissionError):
+    """The request is not about software engineering, so AETHER did not start anything. Said plainly, not as a question."""
+
+    code = "out_of_scope"
+
+    def __init__(self, evidence: list[str]):
+        super().__init__("This is not a software-engineering request.")
+        self.details = {"evidence": evidence}
 
 
 class IdempotencyKeyReused(AdmissionError):
@@ -212,6 +269,9 @@ class JobContext:
     def set_progress(self, stage: str, steps=None, event_count: Optional[int] = None,
                      last_event: Optional[LastEvent] = None) -> None:
         self._registry._set_progress(self._job, stage, steps, event_count, last_event)
+
+    def set_generation(self, progress: GenerationProgress) -> None:
+        self._registry._set_generation(self._job, progress)
 
 
 class JobRegistry:
@@ -336,7 +396,8 @@ class JobRegistry:
         job.state, job.result, job.error = state, result, error
         job.finished_at = self._wall()
         job.duration_ms = round((self._clock() - job.t0) * 1000, 1)
-        job.progress = JobProgress("finished", job.progress.steps, job.progress.event_count, job.progress.last_event)
+        job.progress = JobProgress("finished", job.progress.steps, job.progress.event_count, job.progress.last_event,
+                                 job.progress.generation)
         self._active -= 1
         if job.uses_ollama:
             self._active_ollama -= 1
@@ -371,7 +432,14 @@ class JobRegistry:
             job.progress = JobProgress(
                 stage, old.steps if steps is None else tuple(steps),
                 old.event_count if event_count is None else event_count,
-                old.last_event if last_event is None else last_event)
+                old.last_event if last_event is None else last_event, old.generation)
+
+    def _set_generation(self, job: _Job, generation: GenerationProgress) -> None:
+        with self._lock:
+            if job.state != RUNNING:
+                return
+            old = job.progress
+            job.progress = JobProgress(old.stage, old.steps, old.event_count, old.last_event, generation)
 
     # -------------------------------------------------------------- reading
 
