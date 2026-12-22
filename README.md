@@ -89,7 +89,6 @@ AETHER/
 ├── requirements-api.txt    FastAPI, Uvicorn, httpx (web API and its tests)
 ├── AETHER_PROJECT_ARCHITECTURE.md      Detailed architecture and design decisions
 ├── AETHER_AGENT_CAPABILITY_MATRIX.md   What each agent does, its tests and known limits
-├── AETHER_DEVELOPMENT_LOG.txt          Development log
 └── LICENSE                 MIT License
 ```
 

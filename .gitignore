@@ -50,3 +50,6 @@ frontend/playwright-report/
 
 # Local benchmark output (python -m benchmarks.engineering.run_real --out ...)
 bench_results*.json
+
+# Local development log (kept on the development machine, not published)
+AETHER_DEVELOPMENT_LOG.txt

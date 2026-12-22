@@ -1,6 +1,6 @@
 # AETHER Project Groups, Rooms and Ingestion: Architecture Recommendation
 
-Status: design only; nothing implemented. Date 2026-12-15. Based on the code at HEAD `6101fec` + uncommitted Mission 3. Companion: `AETHER_MISSION_2_9_ROADMAP.md` (revised).
+Status: sections 1 to 11 are the original design (2026-12-15); sections 12 onwards describe what was built, and where they differ from the design they describe the code.
 
 ## 1. Decisions incorporated
 

@@ -1,7 +1,7 @@
 # AETHER 2.0 agent contracts and orchestration design
 
-Status: **design**. Only the Manager, Planner, Developer and the Architect foundation exist in code (see
-`AETHER_2_ARCHITECTURE_AUDIT.md`). Nothing below is implemented unless the audit's matrix says so.
+Status: **original design document** for the agent contracts. What is implemented today is described in
+`AETHER_AGENT_CAPABILITY_MATRIX.md` and `AETHER_PROJECT_ARCHITECTURE.md`; where they differ from this design, they describe the code.
 
 ## 1. The common contract (already in code)
 
